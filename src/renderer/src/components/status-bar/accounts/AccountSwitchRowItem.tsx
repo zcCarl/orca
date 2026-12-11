@@ -10,6 +10,7 @@ export function AccountSwitchRowItem({
   active,
   children,
   action,
+  icon,
   className,
   ...props
 }: Omit<React.ComponentProps<typeof DropdownMenuItem>, 'children'> & {
@@ -21,6 +22,8 @@ export function AccountSwitchRowItem({
   children?: React.ReactNode
   /** Rendered beside the item, not inside it, so its own menu item stays separately focusable. */
   action?: React.ReactNode
+  /** A logo before the label, e.g. a custom channel's provider. */
+  icon?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -47,6 +50,7 @@ export function AccountSwitchRowItem({
             </>
           ) : null}
         </span>
+        {icon}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">{label}</span>
           {detail ? (

@@ -22,11 +22,24 @@ export type AgentChannelHealth = {
   checkedAt: number
 }
 
+/** What the provider reports as left on the account or key. */
+export type AgentChannelBalance = {
+  ok: boolean
+  checkedAt: number
+  remaining?: number
+  total?: number
+  used?: number
+  /** ISO code such as CNY or USD. */
+  currency?: string
+  error?: string
+}
+
 export type AgentChannelRuntimeState = {
   hasKey: boolean
   cooldownUntil?: number
   stats: AgentChannelStats
   health?: AgentChannelHealth
+  balance?: AgentChannelBalance
 }
 
 export type AgentChannelRelayStatus = {
@@ -48,4 +61,22 @@ export function emptyAgentChannelStats(): AgentChannelStats {
     outputTokens: 0,
     totalLatencyMs: 0
   }
+}
+
+export type AgentChannelEndpointProbe = {
+  url: string
+  ok: boolean
+  status?: number
+  latencyMs?: number
+  error?: string
+}
+
+/** A channel being edited, for model listing before or after its key is saved. */
+export type AgentChannelModelQuery = {
+  protocol: 'anthropic' | 'openai'
+  baseUrl: string
+  authStyle?: 'x-api-key' | 'bearer' | 'both'
+  /** A key typed into the form; otherwise the saved key of channelId. */
+  key?: string
+  channelId?: string
 }

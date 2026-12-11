@@ -16,6 +16,21 @@ export type AgentChannel = {
   modelMap?: Record<string, string>
   /** When set, health checks send a 1-token request with this model instead of listing models. */
   testModel?: string
+  notes?: string
+  websiteUrl?: string
+  apiKeyUrl?: string
+  /** Preset logo key, and the brand color its letter badge falls back to. */
+  icon?: string
+  iconColor?: string
+  /** Upstream model per Claude role; OpenAI channels use only `main`. */
+  models?: AgentChannelModels
+}
+
+export type AgentChannelModels = {
+  main?: string
+  haiku?: string
+  sonnet?: string
+  opus?: string
 }
 
 export type AgentChannelRelaySettings = {
@@ -27,6 +42,8 @@ export type AgentChannelRelaySettings = {
   /** Manual mode uses only this channel; failover mode tries it first. */
   pinned: Partial<Record<AgentChannelProtocol, string>>
   cooldownSeconds: number
+  /** Agents that use their official account instead of the relay; switched from the status bar. */
+  official?: AgentChannelProtocol[]
 }
 
 export const DEFAULT_AGENT_CHANNEL_RELAY_PORT = 15721
@@ -58,7 +75,7 @@ export function defaultAgentChannelAuthStyle(
   return protocol === 'anthropic' ? 'both' : 'bearer'
 }
 
-function isAuthStyle(value: unknown): value is AgentChannelAuthStyle {
+export function isAgentChannelAuthStyle(value: unknown): value is AgentChannelAuthStyle {
   return value === 'x-api-key' || value === 'bearer' || value === 'both'
 }
 
@@ -93,16 +110,29 @@ function normalizeChannel(item: Record<string, unknown>): AgentChannel | null {
     return null
   }
   const modelMap = normalizeModelMap(item.modelMap)
-  const testModel = typeof item.testModel === 'string' ? item.testModel.trim() : ''
+  const models = normalizeModelMap(item.models)
+  const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+  const testModel = text(item.testModel)
+  const notes = text(item.notes)
+  const websiteUrl = normalizeAgentChannelBaseUrl(item.websiteUrl)
+  const apiKeyUrl = normalizeAgentChannelBaseUrl(item.apiKeyUrl)
+  const icon = /^[a-z0-9_-]{1,40}$/.test(text(item.icon)) ? text(item.icon) : ''
+  const iconColor = /^#[0-9a-f]{6}$/i.test(text(item.iconColor)) ? text(item.iconColor) : ''
   return {
     id,
     name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : baseUrl,
     protocol: item.protocol,
     baseUrl,
     enabled: item.enabled !== false,
-    ...(isAuthStyle(item.authStyle) ? { authStyle: item.authStyle } : {}),
+    ...(isAgentChannelAuthStyle(item.authStyle) ? { authStyle: item.authStyle } : {}),
     ...(modelMap ? { modelMap } : {}),
-    ...(testModel ? { testModel } : {})
+    ...(testModel ? { testModel } : {}),
+    ...(notes ? { notes } : {}),
+    ...(websiteUrl ? { websiteUrl } : {}),
+    ...(apiKeyUrl ? { apiKeyUrl } : {}),
+    ...(icon ? { icon } : {}),
+    ...(iconColor ? { iconColor } : {}),
+    ...(models ? { models: pickModelRoles(models) } : {})
   }
 }
 
@@ -146,13 +176,16 @@ export function normalizeAgentChannelRelay(
       pinned[protocol] = id
     }
   }
+  const officialRaw: unknown[] = Array.isArray(item.official) ? item.official : []
+  const official = AGENT_CHANNEL_PROTOCOLS.filter((protocol) => officialRaw.includes(protocol))
   return {
     enabled: item.enabled === true,
     port,
     token: typeof item.token === 'string' && item.token.length >= 16 ? item.token : createToken(),
     mode: item.mode === 'manual' ? 'manual' : 'failover',
     pinned,
-    cooldownSeconds: cooldown
+    cooldownSeconds: cooldown,
+    ...(official.length ? { official } : {})
   }
 }
 
@@ -171,7 +204,13 @@ export function agentChannelRelayEnv(
     ? AGENT_CHANNEL_AGENT_PROTOCOL[agent]
     : undefined
   // A remote agent cannot reach this host's loopback relay.
-  if (isRemote || !relay?.enabled || !relay.token || !protocol) {
+  if (
+    isRemote ||
+    !relay?.enabled ||
+    !relay.token ||
+    !protocol ||
+    relay.official?.includes(protocol)
+  ) {
     return {}
   }
   const hasChannel = (settings?.agentChannels ?? []).some(
@@ -211,12 +250,33 @@ export function agentChannelUpstreamUrl(baseUrl: string, path: string): string {
   return `${base}${rest}`
 }
 
+function pickModelRoles(models: Record<string, string>): AgentChannelModels {
+  return Object.fromEntries(
+    (['main', 'haiku', 'sonnet', 'opus'] as const).flatMap((role) =>
+      models[role] ? [[role, models[role]]] : []
+    )
+  )
+}
+
+/** Explicit mapping wins; otherwise Claude's model family picks the channel's role model. */
 export function mapAgentChannelModel(
   model: string,
-  modelMap: Readonly<Record<string, string>> | undefined
+  channel: Pick<AgentChannel, 'modelMap' | 'models'>
 ): string {
-  if (!modelMap) {
+  const mapped = channel.modelMap?.[model] ?? channel.modelMap?.['*']
+  if (mapped) {
+    return mapped
+  }
+  const roles = channel.models
+  if (!roles) {
     return model
   }
-  return modelMap[model] ?? modelMap['*'] ?? model
+  const family = /haiku/i.test(model)
+    ? roles.haiku
+    : /opus/i.test(model)
+      ? roles.opus
+      : /sonnet/i.test(model)
+        ? roles.sonnet
+        : undefined
+  return family ?? roles.main ?? model
 }

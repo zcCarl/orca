@@ -24,7 +24,7 @@ import {
   SettingsSwitchRow
 } from '../../form-controls/SettingsFormControls'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { AgentChannelEditor } from './AgentChannelEditor'
+import { AgentChannelDialog } from './AgentChannelDialog'
 import { AgentChannelRow } from './AgentChannelRow'
 
 type Props = {
@@ -159,186 +159,177 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
       .then(() => setTesting(false))
   }
 
-  const renderChannel = (channel: AgentChannel, index: number, count: number): React.ReactNode =>
-    editing?.id === channel.id ? (
-      <AgentChannelEditor
-        key={channel.id}
-        channel={editing}
-        hasKey={status?.channels[channel.id]?.hasKey ?? false}
-        onSave={saveEdited}
-        onCancel={() => setEditing(null)}
-      />
-    ) : (
-      <AgentChannelRow
-        key={channel.id}
-        channel={channel}
-        position={index}
-        count={count}
-        state={status?.channels[channel.id]}
-        preferred={relay.pinned[channel.protocol] === channel.id}
-        serving={status?.lastServed[channel.protocol] === channel.id}
-        testing={testing}
-        onTogglePreferred={() =>
-          updateRelay({
-            pinned: {
-              ...relay.pinned,
-              [channel.protocol]:
-                relay.pinned[channel.protocol] === channel.id ? undefined : channel.id
-            }
-          })
-        }
-        onTest={() => test([channel.id])}
-        onMove={(direction) => move(channel, direction)}
-        onEdit={() => setEditing(channel)}
-        onDelete={() => remove(channel)}
-        onEnabledChange={(enabled) =>
-          saveChannels(channels.map((c) => (c.id === channel.id ? { ...c, enabled } : c)))
-        }
-      />
-    )
+  const renderChannel = (channel: AgentChannel, index: number, count: number): React.ReactNode => (
+    <AgentChannelRow
+      key={channel.id}
+      channel={channel}
+      position={index}
+      count={count}
+      state={status?.channels[channel.id]}
+      preferred={relay.pinned[channel.protocol] === channel.id}
+      serving={status?.lastServed[channel.protocol] === channel.id}
+      testing={testing}
+      onTogglePreferred={() =>
+        updateRelay({
+          pinned: {
+            ...relay.pinned,
+            [channel.protocol]:
+              relay.pinned[channel.protocol] === channel.id ? undefined : channel.id
+          }
+        })
+      }
+      onTest={() => test([channel.id])}
+      onMove={(direction) => move(channel, direction)}
+      onEdit={() => setEditing(channel)}
+      onDelete={() => remove(channel)}
+      onEnabledChange={(enabled) =>
+        saveChannels(channels.map((c) => (c.id === channel.id ? { ...c, enabled } : c)))
+      }
+    />
+  )
 
   return (
-    <SettingsGroup
-      id="agent-channels"
-      title={t('agentChannels.title', 'Custom channels')}
-      description={t(
-        'agentChannels.description',
-        'Route Claude Code and Codex through your own API relays. Orca runs a local relay that fails over between channels, cools down failing ones, and counts usage. Running sessions switch without restarting.'
-      )}
-    >
-      <SettingsSwitchRow
-        label={t('agentChannels.relay.enable', 'Use custom channels')}
-        description={relayStateText(relay, status, t)}
-        checked={relay.enabled}
-        onChange={() => updateRelay({ enabled: !relay.enabled })}
-        ariaLabel={t('agentChannels.relay.enable', 'Use custom channels')}
-      />
-      <SettingsRow
-        label={t('agentChannels.mode.label', 'Switching')}
-        description={
-          relay.mode === 'failover'
-            ? t(
-                'agentChannels.mode.failoverHint',
-                'Try the preferred channel, then the rest in order when one errors, rate-limits or times out.'
-              )
-            : t(
-                'agentChannels.mode.manualHint',
-                'Use only the preferred channel (or the first one).'
-              )
-        }
-        control={
-          <SettingsSegmentedControl
-            value={relay.mode}
-            onChange={(mode) => updateRelay({ mode })}
-            size="sm"
-            options={[
-              { value: 'failover', label: t('agentChannels.mode.failover', 'Automatic') },
-              { value: 'manual', label: t('agentChannels.mode.manual', 'Manual') }
-            ]}
-          />
-        }
-      />
-      <NumberField
-        label={t('agentChannels.cooldown.label', 'Cooldown after failure')}
+    <>
+      <SettingsGroup
+        id="agent-channels"
+        title={t('agentChannels.title', 'Custom channels')}
         description={t(
-          'agentChannels.cooldown.hint',
-          'Seconds a failing channel is skipped. Authentication errors wait 10× longer.'
+          'agentChannels.description',
+          'Route Claude Code and Codex through your own API relays. Orca runs a local relay that fails over between channels, cools down failing ones, and counts usage. Running sessions switch without restarting.'
         )}
-        value={relay.cooldownSeconds}
-        defaultValue={DEFAULT_AGENT_CHANNEL_COOLDOWN_SECONDS}
-        min={0}
-        max={86400}
-        integer
-        onChange={(cooldownSeconds) => updateRelay({ cooldownSeconds })}
-      />
-      <NumberField
-        label={t('agentChannels.port.label', 'Relay port')}
-        description={t(
-          'agentChannels.port.hint',
-          'Local port on 127.0.0.1. Agents started before a port change keep the old address.'
-        )}
-        value={relay.port}
-        defaultValue={DEFAULT_AGENT_CHANNEL_RELAY_PORT}
-        min={1024}
-        max={65535}
-        integer
-        onChange={(port) => updateRelay({ port })}
-      />
-      {AGENT_CHANNEL_PROTOCOLS.map((protocol) => {
-        const list = channels.filter((c) => c.protocol === protocol)
-        const draft =
-          editing?.protocol === protocol && !channels.some((c) => c.id === editing.id)
-            ? editing
-            : null
-        return (
-          <div key={protocol} className="space-y-2 py-3">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">{PROTOCOL_LABEL[protocol]}</p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={editing !== null}
-                onClick={() =>
-                  setEditing({
-                    id: createNonSecureContextUuid(),
-                    name: '',
-                    protocol,
-                    baseUrl: '',
-                    enabled: true
-                  })
-                }
-              >
-                <Plus className="size-3.5" />
-                {t('agentChannels.add', 'Add channel')}
-              </Button>
-            </div>
-            {list.length === 0 && !draft ? (
-              <p className="text-xs text-muted-foreground">
-                {t('agentChannels.empty', 'No channels yet.')}
-              </p>
-            ) : null}
-            {list.map((channel, index) => renderChannel(channel, index, list.length))}
-            {draft ? (
-              <AgentChannelEditor
-                channel={draft}
-                hasKey={false}
-                onSave={saveEdited}
-                onCancel={() => setEditing(null)}
-              />
-            ) : null}
-          </div>
-        )
-      })}
-      <div className="flex items-center justify-between gap-2 py-3">
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'agentChannels.footer',
-            'Applies to agents started on this computer. Codex must use API-key sign-in to follow OPENAI_BASE_URL.'
+      >
+        <SettingsSwitchRow
+          label={t('agentChannels.relay.enable', 'Use custom channels')}
+          description={relayStateText(relay, status, t)}
+          checked={relay.enabled}
+          onChange={() => updateRelay({ enabled: !relay.enabled })}
+          ariaLabel={t('agentChannels.relay.enable', 'Use custom channels')}
+        />
+        <SettingsRow
+          label={t('agentChannels.mode.label', 'Switching')}
+          description={
+            relay.mode === 'failover'
+              ? t(
+                  'agentChannels.mode.failoverHint',
+                  'Try the preferred channel, then the rest in order when one errors, rate-limits or times out.'
+                )
+              : t(
+                  'agentChannels.mode.manualHint',
+                  'Use only the preferred channel (or the first one).'
+                )
+          }
+          control={
+            <SettingsSegmentedControl
+              value={relay.mode}
+              onChange={(mode) => updateRelay({ mode })}
+              size="sm"
+              options={[
+                { value: 'failover', label: t('agentChannels.mode.failover', 'Automatic') },
+                { value: 'manual', label: t('agentChannels.mode.manual', 'Manual') }
+              ]}
+            />
+          }
+        />
+        <NumberField
+          label={t('agentChannels.cooldown.label', 'Cooldown after failure')}
+          description={t(
+            'agentChannels.cooldown.hint',
+            'Seconds a failing channel is skipped. Authentication errors wait 10× longer.'
           )}
-        </p>
-        <div className="flex shrink-0 gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={testing || channels.length === 0}
-            onClick={() => test(channels.filter((c) => c.enabled).map((c) => c.id))}
-          >
-            <Zap className="size-3.5" />
-            {t('agentChannels.testAll', 'Test all')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void window.api.agentChannels.resetStats().then(setStatus)}
-          >
-            <RotateCcw className="size-3.5" />
-            {t('agentChannels.resetStats', 'Reset stats')}
-          </Button>
+          value={relay.cooldownSeconds}
+          defaultValue={DEFAULT_AGENT_CHANNEL_COOLDOWN_SECONDS}
+          min={0}
+          max={86400}
+          integer
+          onChange={(cooldownSeconds) => updateRelay({ cooldownSeconds })}
+        />
+        <NumberField
+          label={t('agentChannels.port.label', 'Relay port')}
+          description={t(
+            'agentChannels.port.hint',
+            'Local port on 127.0.0.1. Agents started before a port change keep the old address.'
+          )}
+          value={relay.port}
+          defaultValue={DEFAULT_AGENT_CHANNEL_RELAY_PORT}
+          min={1024}
+          max={65535}
+          integer
+          onChange={(port) => updateRelay({ port })}
+        />
+        {AGENT_CHANNEL_PROTOCOLS.map((protocol) => {
+          const list = channels.filter((c) => c.protocol === protocol)
+          return (
+            <div key={protocol} className="space-y-2 py-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">{PROTOCOL_LABEL[protocol]}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={editing !== null}
+                  onClick={() =>
+                    setEditing({
+                      id: createNonSecureContextUuid(),
+                      name: '',
+                      protocol,
+                      baseUrl: '',
+                      enabled: true
+                    })
+                  }
+                >
+                  <Plus className="size-3.5" />
+                  {t('agentChannels.add', 'Add channel')}
+                </Button>
+              </div>
+              {list.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('agentChannels.empty', 'No channels yet.')}
+                </p>
+              ) : null}
+              {list.map((channel, index) => renderChannel(channel, index, list.length))}
+            </div>
+          )
+        })}
+        <div className="flex items-center justify-between gap-2 py-3">
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'agentChannels.footer',
+              'Applies to agents started on this computer. Codex must use API-key sign-in to follow OPENAI_BASE_URL.'
+            )}
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={testing || channels.length === 0}
+              onClick={() => test(channels.filter((c) => c.enabled).map((c) => c.id))}
+            >
+              <Zap className="size-3.5" />
+              {t('agentChannels.testAll', 'Test all')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void window.api.agentChannels.resetStats().then(setStatus)}
+            >
+              <RotateCcw className="size-3.5" />
+              {t('agentChannels.resetStats', 'Reset stats')}
+            </Button>
+          </div>
         </div>
-      </div>
-    </SettingsGroup>
+      </SettingsGroup>
+      {editing ? (
+        <AgentChannelDialog
+          key={editing.id}
+          channel={editing}
+          isNew={!channels.some((c) => c.id === editing.id)}
+          hasKey={status?.channels[editing.id]?.hasKey ?? false}
+          onSave={saveEdited}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </>
   )
 }
