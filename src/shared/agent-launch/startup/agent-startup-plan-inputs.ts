@@ -8,6 +8,7 @@ import {
 import { resolveStartupShell, type AgentStartupShell } from './tui-agent-startup-shell'
 import { terminalSessionOptionInputs } from './tui-agent-launch-command'
 import { resolveLocalWindowsAgentStartupShell } from '../../shell/launch/windows-terminal-shell'
+import { agentChannelRelayEnv } from '../../agent-channels/agent-channel-types'
 
 /** The settings slice a launch reads; hosts pass their whole `GlobalSettings` row. */
 export type AgentStartupSettings = Partial<
@@ -20,6 +21,8 @@ export type AgentStartupSettings = Partial<
     | 'agentPermissionDefault'
     | 'agentPermissionOverrides'
     | 'terminalWindowsShell'
+    | 'agentChannels'
+    | 'agentChannelRelay'
   >
 >
 
@@ -77,7 +80,10 @@ export function resolveAgentStartupPlanInputs(args: {
     agent,
     cmdOverrides: settings.agentCmdOverrides ?? {},
     agentArgs: options.agentArgs ?? null,
-    agentEnv: resolveTuiAgentLaunchEnv(agent, settings, platform),
+    agentEnv: {
+      ...resolveTuiAgentLaunchEnv(agent, settings, platform),
+      ...agentChannelRelayEnv(agent, settings, isRemote)
+    },
     platform,
     shell,
     isRemote,

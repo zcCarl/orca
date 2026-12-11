@@ -1,4 +1,9 @@
 import { nativeTheme, type IpcMainInvokeEvent } from 'electron'
+import { randomBytes } from 'node:crypto'
+import {
+  normalizeAgentChannelRelay,
+  normalizeAgentChannels
+} from '../../../shared/agent-channels/agent-channel-types'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AgentAwakeService } from '../../power/agent-awake-service'
@@ -104,6 +109,14 @@ export async function handleSettingsSet(
   }
   if ('terminalLineHeight' in args) {
     sanitizedArgs.terminalLineHeight = normalizeTerminalLineHeight(args.terminalLineHeight)
+  }
+  if ('agentChannels' in args) {
+    sanitizedArgs.agentChannels = normalizeAgentChannels(args.agentChannels)
+  }
+  if ('agentChannelRelay' in args) {
+    sanitizedArgs.agentChannelRelay = normalizeAgentChannelRelay(args.agentChannelRelay, () =>
+      randomBytes(24).toString('base64url')
+    )
   }
   if ('uiLanguage' in args) {
     sanitizedArgs.uiLanguage = normalizeUiLanguage(args.uiLanguage)

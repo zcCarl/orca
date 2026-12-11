@@ -278,6 +278,7 @@ export function buildDefaultSettings(args: {
     agentDefaultArgs: {},
     agentLaunchChoices: {},
     agentDefaultEnv: {},
+    agentChannels: [],
     agentYoloDefaultsMigrated: true,
     agentPermissionDefault: 'full-access',
     agentPermissionOverrides: {},

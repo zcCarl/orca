@@ -1,12 +1,17 @@
 import { buildConfiguredProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
+import { agentChannelRelayEnv } from '../../../../shared/agent-channels/agent-channel-types'
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 
 export type StructuredAgentLaunchEnvSettings = Pick<
   GlobalSettings,
-  'agentDefaultEnv' | 'httpProxyUrl' | 'httpProxyBypassRules'
+  | 'agentDefaultEnv'
+  | 'httpProxyUrl'
+  | 'httpProxyBypassRules'
+  | 'agentChannels'
+  | 'agentChannelRelay'
 >
 
 /** The configured proxy minus every spelling of a variable an override sets; proxy readers prefer
@@ -33,7 +38,12 @@ export function structuredAgentLaunchEnv(
   accountEnv: Readonly<Record<string, string>>,
   platform: NodeJS.Platform = process.platform
 ): Record<string, string> {
-  const agentEnv = isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
+  const agentEnv = isTuiAgent(agent)
+    ? {
+        ...resolveTuiAgentLaunchEnv(agent, settings),
+        ...agentChannelRelayEnv(agent, settings, false)
+      }
+    : {}
   return overlayEnvironmentVariables(
     overlayEnvironmentVariables(
       configuredProxyEnvUnder(settings, [agentEnv, accountEnv]),

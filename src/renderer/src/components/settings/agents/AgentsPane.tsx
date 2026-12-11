@@ -34,6 +34,7 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
+import { AgentChannelsSection } from './channels/AgentChannelsSection'
 
 type AgentSettingProps = {
   settings: GlobalSettings
@@ -121,6 +122,10 @@ export function AgentsPane({
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
       </SettingsGroup>
+      {/* The relay runs on this desktop, so only its own local Settings manages channels. */}
+      {!isPairedWebClientWindow() && hostScope.target.kind === 'local' ? (
+        <AgentChannelsSection settings={settings} updateSettings={updateSettings} />
+      ) : null}
       <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
     </div>
   )

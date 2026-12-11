@@ -34012,5 +34012,84 @@
       "alwaysAllow": "Always allow {{host}}",
       "cancel": "Cancel"
     }
+  },
+  "agentChannels": {
+    "editor": {
+      "invalidUrl": "Enter a valid http(s) base URL",
+      "keyRequired": "Enter the API key for this channel",
+      "name": "Name",
+      "namePlaceholder": "My relay",
+      "baseUrl": "Base URL",
+      "apiKey": "API key",
+      "keyKept": "Saved. Leave empty to keep it",
+      "keyPlaceholder": "sk-...",
+      "keyHint": "Stored encrypted on this computer. Agents only ever see Orca’s local relay token.",
+      "authStyle": "Authentication header",
+      "authBoth": "Both",
+      "authApiKey": "x-api-key",
+      "authBearer": "Bearer",
+      "testModel": "Health check model",
+      "testModelPlaceholder": "Empty: list models only",
+      "modelMap": "Model mapping",
+      "modelMapPlaceholder": "claude-sonnet-4-5=relay-sonnet\n*=default-model",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "stats": {
+      "requests": "{{count}} requests",
+      "failures": "{{count}} failed",
+      "tokens": "↑{{input}} ↓{{output}} tokens",
+      "latency": "avg {{ms}} ms",
+      "lastError": "Last error: {{error}}"
+    },
+    "badge": {
+      "preferred": "Preferred",
+      "serving": "In use",
+      "cooling": "Cooling down",
+      "noKey": "No key"
+    },
+    "health": {
+      "ok": "Reachable · {{ms}} ms",
+      "failed": "Check failed{{status}}: {{error}}"
+    },
+    "action": {
+      "prefer": "Make preferred",
+      "test": "Test",
+      "up": "Move up",
+      "down": "Move down",
+      "edit": "Edit",
+      "delete": "Delete",
+      "enabled": "Enabled"
+    },
+    "relay": {
+      "off": "Off. Agents use their own configuration.",
+      "running": "Running at {{origin}}",
+      "error": "Not running: {{error}}",
+      "starting": "Starting…",
+      "enable": "Use custom channels"
+    },
+    "confirmDelete": "Delete channel “{{name}}” and its saved key?",
+    "title": "Custom channels",
+    "description": "Route Claude Code and Codex through your own API relays. Orca runs a local relay that fails over between channels, cools down failing ones, and counts usage. Running sessions switch without restarting.",
+    "mode": {
+      "label": "Switching",
+      "failoverHint": "Try the preferred channel, then the rest in order when one errors, rate-limits or times out.",
+      "manualHint": "Use only the preferred channel (or the first one).",
+      "failover": "Automatic",
+      "manual": "Manual"
+    },
+    "cooldown": {
+      "label": "Cooldown after failure",
+      "hint": "Seconds a failing channel is skipped. Authentication errors wait 10× longer."
+    },
+    "port": {
+      "label": "Relay port",
+      "hint": "Local port on 127.0.0.1. Agents started before a port change keep the old address."
+    },
+    "add": "Add channel",
+    "empty": "No channels yet.",
+    "footer": "Applies to agents started on this computer. Codex must use API-key sign-in to follow OPENAI_BASE_URL.",
+    "testAll": "Test all",
+    "resetStats": "Reset stats"
   }
 }
