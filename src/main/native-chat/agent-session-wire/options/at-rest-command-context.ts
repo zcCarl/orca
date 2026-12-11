@@ -15,6 +15,8 @@ const launchSettings = new Set([
   'agentCmdOverrides',
   'agentDefaultArgs',
   'agentDefaultEnv',
+  'agentChannels',
+  'agentChannelRelay',
   'agentPermissionDefault',
   'agentPermissionOverrides',
   'nativeChatInheritShellEnvironment',

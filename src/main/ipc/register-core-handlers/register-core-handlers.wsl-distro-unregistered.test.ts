@@ -29,6 +29,7 @@ vi.mock('../crash-reporting/lazy-crash-reporting-handlers', () => ({
   registerLazyCrashReportingHandlers: vi.fn()
 }))
 vi.mock('../stats', () => ({ registerStatsHandlers: vi.fn() }))
+vi.mock('../../agent-channels/agent-channel-service', () => ({ startAgentChannelService: vi.fn() }))
 vi.mock('../lazy-rate-limits-handlers', () => ({ registerLazyRateLimitHandlers: vi.fn() }))
 vi.mock('../runtime', () => ({ registerRuntimeHandlers: vi.fn() }))
 vi.mock('./runtime-host-handler-registration', () => ({

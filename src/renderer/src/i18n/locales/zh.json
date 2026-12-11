@@ -31792,5 +31792,84 @@
     "plugins": {
       "unavailableOnPage": "在此页面不可用"
     }
+  },
+  "agentChannels": {
+    "title": "自定义渠道",
+    "description": "让 Claude Code 和 Codex 走你自己的 API 中转。Orca 在本机运行一个中转服务，渠道出错时自动切换、让失败的渠道冷却，并统计用量；切换对运行中的会话立即生效，无需重启。",
+    "relay": {
+      "enable": "使用自定义渠道",
+      "off": "已关闭，代理使用各自的配置",
+      "running": "运行中：{{origin}}",
+      "error": "未运行：{{error}}",
+      "starting": "正在启动…"
+    },
+    "mode": {
+      "label": "切换方式",
+      "failover": "自动",
+      "manual": "手动",
+      "failoverHint": "优先使用首选渠道；出错、限流或超时时按顺序切换到下一个",
+      "manualHint": "只使用首选渠道（未设置时使用第一个）"
+    },
+    "cooldown": {
+      "label": "失败后冷却",
+      "hint": "失败的渠道在这段时间内被跳过（秒）。认证错误冷却 10 倍时长"
+    },
+    "port": {
+      "label": "中转端口",
+      "hint": "本机 127.0.0.1 上的端口。改端口前启动的代理仍使用旧地址"
+    },
+    "add": "添加渠道",
+    "empty": "还没有渠道",
+    "testAll": "全部测试",
+    "resetStats": "重置统计",
+    "footer": "仅对在本机启动的代理生效。Codex 需使用 API key 登录才会读取 OPENAI_BASE_URL",
+    "confirmDelete": "删除渠道“{{name}}”及其保存的 key？",
+    "badge": {
+      "preferred": "首选",
+      "serving": "使用中",
+      "cooling": "冷却中",
+      "noKey": "缺少 key"
+    },
+    "health": {
+      "ok": "可用 · {{ms}} ms",
+      "failed": "检测失败{{status}}：{{error}}"
+    },
+    "stats": {
+      "requests": "{{count}} 次请求",
+      "failures": "{{count}} 次失败",
+      "tokens": "↑{{input}} ↓{{output}} tokens",
+      "latency": "平均 {{ms}} ms",
+      "lastError": "最近错误：{{error}}"
+    },
+    "action": {
+      "prefer": "设为首选",
+      "test": "测试",
+      "up": "上移",
+      "down": "下移",
+      "edit": "编辑",
+      "delete": "删除",
+      "enabled": "启用"
+    },
+    "editor": {
+      "name": "名称",
+      "namePlaceholder": "我的中转",
+      "baseUrl": "接口地址",
+      "apiKey": "API key",
+      "keyKept": "已保存，留空则不修改",
+      "keyHint": "加密保存在本机。代理只会拿到 Orca 本地中转的令牌",
+      "authStyle": "认证请求头",
+      "authBoth": "两者都发",
+      "testModel": "健康检查模型",
+      "testModelPlaceholder": "留空则只请求模型列表",
+      "modelMap": "模型映射",
+      "invalidUrl": "请输入有效的 http(s) 接口地址",
+      "keyRequired": "请填写这个渠道的 API key",
+      "cancel": "取消",
+      "save": "保存",
+      "keyPlaceholder": "sk-...",
+      "authApiKey": "x-api-key",
+      "authBearer": "Bearer",
+      "modelMapPlaceholder": "claude-sonnet-4-5=中转模型名\n*=默认模型"
+    }
   }
 }

@@ -37,6 +37,8 @@ const SHELL_SETTINGS = ['terminalWindowsShell', 'terminalWindowsPowerShellImplem
 const HEALTH_SETTINGS = [
   'agentCmdOverrides',
   'agentDefaultEnv',
+  'agentChannels',
+  'agentChannelRelay',
   'nativeChatInheritShellEnvironment',
   'nativeChatShellEnvironmentVariables',
   // Why: the saved method picks the home new Antigravity chats run agy in (hostAlternative).
