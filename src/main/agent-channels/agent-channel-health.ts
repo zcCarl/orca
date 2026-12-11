@@ -1,11 +1,62 @@
 import {
   agentChannelUpstreamUrl,
+  isRecord,
   type AgentChannel
 } from '../../shared/agent-channels/agent-channel-types'
-import type { AgentChannelHealth } from '../../shared/agent-channels/agent-channel-status'
+import type {
+  AgentChannelEndpointProbe,
+  AgentChannelHealth
+} from '../../shared/agent-channels/agent-channel-status'
 import { agentChannelAuthHeaders } from './agent-channel-http'
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>
+
+/** Time to any HTTP answer from each endpoint; an error status still means it is reachable. */
+export async function probeAgentChannelEndpoints(
+  urls: readonly string[],
+  fetch: FetchLike,
+  now: () => number
+): Promise<AgentChannelEndpointProbe[]> {
+  return Promise.all(
+    urls.map(async (url) => {
+      const started = now()
+      try {
+        const response = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(8000) })
+        await response.body?.cancel().catch(() => undefined)
+        return { url, ok: true, status: response.status, latencyMs: now() - started }
+      } catch (error) {
+        return { url, ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    })
+  )
+}
+
+/** Model ids the channel lists at /v1/models, for the model pickers. */
+export async function listAgentChannelModels(
+  channel: Pick<AgentChannel, 'baseUrl' | 'protocol' | 'authStyle'>,
+  key: string,
+  fetch: FetchLike
+): Promise<string[]> {
+  const response = await fetch(agentChannelUpstreamUrl(channel.baseUrl, '/v1/models'), {
+    method: 'GET',
+    headers: {
+      ...agentChannelAuthHeaders(channel, key),
+      ...(channel.protocol === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {})
+    },
+    signal: AbortSignal.timeout(15_000)
+  })
+  if (!response.ok) {
+    throw new Error(
+      `HTTP ${response.status}: ${(await response.text().catch(() => '')).slice(0, 160)}`
+    )
+  }
+  const body: unknown = await response.json()
+  const data = isRecord(body) && Array.isArray(body.data) ? body.data : []
+  const ids = data.flatMap((item) =>
+    isRecord(item) && typeof item.id === 'string' ? [item.id] : []
+  )
+  return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+}
 
 /** Lists models, or sends a 1-token request when the channel names a test model. */
 export async function checkAgentChannelHealth(

@@ -143,7 +143,7 @@ export function rewriteRequestModel(
   channel: AgentChannel,
   contentType: string
 ): Buffer {
-  if (!channel.modelMap || !body.length || !contentType.includes('json')) {
+  if ((!channel.modelMap && !channel.models) || !body.length || !contentType.includes('json')) {
     return body
   }
   try {
@@ -151,7 +151,7 @@ export function rewriteRequestModel(
     if (!isRecord(parsed) || typeof parsed.model !== 'string') {
       return body
     }
-    const mapped = mapAgentChannelModel(parsed.model, channel.modelMap)
+    const mapped = mapAgentChannelModel(parsed.model, channel)
     return mapped === parsed.model
       ? body
       : Buffer.from(JSON.stringify({ ...parsed, model: mapped }))
@@ -199,7 +199,7 @@ export async function pipeUpstreamResponse(
 }
 
 export function agentChannelAuthHeaders(
-  channel: AgentChannel,
+  channel: Pick<AgentChannel, 'authStyle' | 'protocol'>,
   key: string
 ): Record<string, string> {
   const style = channel.authStyle ?? defaultAgentChannelAuthStyle(channel.protocol)

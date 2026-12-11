@@ -3,7 +3,7 @@ import { emptyAgentChannelStats } from '../../../../../../shared/agent-channels/
 import type { AgentChannelRelayStatus } from '../../../../../../shared/agent-channels/agent-channel-status'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { AgentChannelsSection } from './AgentChannelsSection'
-import { AgentChannelEditor } from './AgentChannelEditor'
+import { AgentChannelDialog } from './AgentChannelDialog'
 
 const settings = {
   ...getDefaultSettings('/home/fixture'),
@@ -13,6 +13,7 @@ const settings = {
       name: 'Relay A',
       protocol: 'anthropic' as const,
       baseUrl: 'https://relay-a.example.com',
+      icon: 'deepseek',
       enabled: true
     },
     {
@@ -20,6 +21,7 @@ const settings = {
       name: 'Relay B',
       protocol: 'anthropic' as const,
       baseUrl: 'https://relay-b.example.com',
+      iconColor: '#6366F1',
       enabled: true
     },
     {
@@ -27,6 +29,7 @@ const settings = {
       name: 'OpenAI relay',
       protocol: 'openai' as const,
       baseUrl: 'https://relay-c.example.com/v1',
+      icon: 'openrouter',
       enabled: true
     }
   ],
@@ -92,14 +95,54 @@ export const section = defineFixture({
   render: () => <AgentChannelsSection settings={settings} updateSettings={() => {}} />
 })
 
-export const editor = defineFixture({
-  width: 640,
+const dialogApi = {
+  agentChannels: {
+    getStatus: async () => status,
+    probeEndpoints: async (urls: string[]) =>
+      urls.map((url, index) => ({ url, ok: index !== 2, status: 200, latencyMs: 80 + index * 95 })),
+    listModels: async () => ['deepseek-chat', 'deepseek-flash', 'deepseek-reasoner']
+  }
+}
+
+export const addDialog = defineFixture({
+  width: 760,
+  setup: () => {
+    Object.assign(window.api, dialogApi)
+  },
   render: () => (
-    <AgentChannelEditor
-      channel={settings.agentChannels[0]}
+    <AgentChannelDialog
+      channel={{ id: 'new', name: '', protocol: 'anthropic', baseUrl: '', enabled: true }}
+      isNew
+      hasKey={false}
+      onSave={async () => {}}
+      onClose={() => {}}
+    />
+  ),
+  interact: () => {
+    // The dialog portals to <body>, outside the fixture frame.
+    const chip = [...document.querySelectorAll('button')].find((b) => b.textContent === 'DeepSeek')
+    chip?.click()
+  }
+})
+
+export const editDialog = defineFixture({
+  width: 760,
+  setup: () => {
+    Object.assign(window.api, dialogApi)
+  },
+  render: () => (
+    <AgentChannelDialog
+      channel={{
+        ...settings.agentChannels[0],
+        notes: 'Team account',
+        websiteUrl: 'https://relay-a.example.com',
+        icon: 'zhipu',
+        models: { main: 'glm-5.3', haiku: 'glm-5.3-flash' }
+      }}
+      isNew={false}
       hasKey
       onSave={async () => {}}
-      onCancel={() => {}}
+      onClose={() => {}}
     />
   )
 })

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { AgentChannelRelay } from './agent-channel-relay'
-import type { AgentChannelSettings } from '../../shared/agent-channels/agent-channel-types'
+import {
+  agentChannelRelayEnv,
+  mapAgentChannelModel,
+  type AgentChannelSettings
+} from '../../shared/agent-channels/agent-channel-types'
 
 const TOKEN = 'local-relay-token-0123456789'
 const PORT = 15791
@@ -53,6 +57,34 @@ function post(token: string): Promise<Response> {
     body: JSON.stringify({ model: 'claude-x', stream: true })
   })
 }
+
+describe('mapAgentChannelModel', () => {
+  it('maps Claude families to role models, falls back to main, and lets exact mappings win', () => {
+    const channel = {
+      models: { main: 'glm-main', haiku: 'glm-fast' },
+      modelMap: { 'claude-sonnet-5-5': 'exact-sonnet' }
+    }
+    expect(mapAgentChannelModel('claude-haiku-5-5', channel)).toBe('glm-fast')
+    expect(mapAgentChannelModel('claude-opus-5-5', channel)).toBe('glm-main')
+    expect(mapAgentChannelModel('claude-sonnet-5-5', channel)).toBe('exact-sonnet')
+    expect(mapAgentChannelModel('gpt-6', { models: { main: 'relay-gpt' } })).toBe('relay-gpt')
+    expect(mapAgentChannelModel('claude-haiku-5-5', {})).toBe('claude-haiku-5-5')
+  })
+})
+
+describe('agentChannelRelayEnv', () => {
+  it('routes an agent through the relay unless it is switched to its official account', () => {
+    const routed = settings()
+    expect(agentChannelRelayEnv('claude', routed, false)).toEqual({
+      ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORT}/anthropic`,
+      ANTHROPIC_AUTH_TOKEN: TOKEN
+    })
+    const official = settings()
+    official.agentChannelRelay = { ...official.agentChannelRelay!, official: ['anthropic'] }
+    expect(agentChannelRelayEnv('claude', official, false)).toEqual({})
+    expect(agentChannelRelayEnv('claude', routed, true)).toEqual({})
+  })
+})
 
 describe('AgentChannelRelay', () => {
   it('rejects requests without the local token and never calls upstream', async () => {

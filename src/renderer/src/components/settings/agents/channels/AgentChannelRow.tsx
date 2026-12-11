@@ -6,6 +6,8 @@ import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import { Switch } from '../../../ui/switch'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { AgentChannelIcon } from './AgentChannelIcon'
+import { agentChannelBalanceLabel } from '../../../status-bar/channels/agent-channel-balance-label'
 
 function formatTokens(value: number): string {
   if (value >= 1_000_000) {
@@ -58,6 +60,7 @@ export function AgentChannelRow(props: Props): React.JSX.Element {
   const { channel, state } = props
   const health = state?.health
   const line = statsLine(state, t)
+  const balance = agentChannelBalanceLabel(state?.balance)
   const iconButton = (
     label: string,
     icon: React.ReactNode,
@@ -77,43 +80,61 @@ export function AgentChannelRow(props: Props): React.JSX.Element {
     </Button>
   )
   return (
-    <div className="flex items-start justify-between gap-3 rounded-md border border-border/60 px-3 py-2">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{props.position + 1}.</span>
-          <span className="truncate text-sm font-medium">{channel.name}</span>
-          {props.preferred ? (
-            <Badge variant="secondary">{t('agentChannels.badge.preferred', 'Preferred')}</Badge>
+    <div className="flex items-start justify-between gap-3 rounded-md border border-border/60 px-3 py-2.5">
+      <div className="flex min-w-0 items-start gap-3">
+        <AgentChannelIcon
+          name={channel.name}
+          icon={channel.icon}
+          color={channel.iconColor}
+          className="mt-0.5 size-8 rounded-lg p-1.5 text-sm"
+        />
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">{props.position + 1}.</span>
+            <span className="truncate text-sm font-medium">{channel.name}</span>
+            {channel.notes ? (
+              <span className="truncate text-xs text-muted-foreground">{channel.notes}</span>
+            ) : null}
+            {props.preferred ? (
+              <Badge variant="secondary">{t('agentChannels.badge.preferred', 'Preferred')}</Badge>
+            ) : null}
+            {props.serving ? (
+              <Badge variant="outline">{t('agentChannels.badge.serving', 'In use')}</Badge>
+            ) : null}
+            {state?.cooldownUntil ? (
+              <Badge variant="outline">{t('agentChannels.badge.cooling', 'Cooling down')}</Badge>
+            ) : null}
+            {state && !state.hasKey ? (
+              <Badge variant="destructive">{t('agentChannels.badge.noKey', 'No key')}</Badge>
+            ) : null}
+          </div>
+          <p className="truncate font-mono text-xs text-muted-foreground">{channel.baseUrl}</p>
+          {health ? (
+            <p className={health.ok ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
+              {health.ok
+                ? t('agentChannels.health.ok', 'Reachable · {{ms}} ms', {
+                    ms: health.latencyMs ?? 0
+                  })
+                : t('agentChannels.health.failed', 'Check failed{{status}}: {{error}}', {
+                    status: health.status ? ` (HTTP ${health.status})` : '',
+                    error: health.error ?? ''
+                  })}
+            </p>
           ) : null}
-          {props.serving ? (
-            <Badge variant="outline">{t('agentChannels.badge.serving', 'In use')}</Badge>
+          {balance ? (
+            <p className="text-xs text-muted-foreground">
+              {t('agentChannels.balance.left', 'Balance {{amount}}', { amount: balance })}
+            </p>
           ) : null}
-          {state?.cooldownUntil ? (
-            <Badge variant="outline">{t('agentChannels.badge.cooling', 'Cooling down')}</Badge>
-          ) : null}
-          {state && !state.hasKey ? (
-            <Badge variant="destructive">{t('agentChannels.badge.noKey', 'No key')}</Badge>
+          {line ? <p className="text-xs text-muted-foreground">{line}</p> : null}
+          {state?.stats.lastError ? (
+            <p className="truncate text-xs text-muted-foreground" title={state.stats.lastError}>
+              {t('agentChannels.stats.lastError', 'Last error: {{error}}', {
+                error: state.stats.lastError
+              })}
+            </p>
           ) : null}
         </div>
-        <p className="truncate font-mono text-xs text-muted-foreground">{channel.baseUrl}</p>
-        {health ? (
-          <p className={health.ok ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
-            {health.ok
-              ? t('agentChannels.health.ok', 'Reachable · {{ms}} ms', { ms: health.latencyMs ?? 0 })
-              : t('agentChannels.health.failed', 'Check failed{{status}}: {{error}}', {
-                  status: health.status ? ` (HTTP ${health.status})` : '',
-                  error: health.error ?? ''
-                })}
-          </p>
-        ) : null}
-        {line ? <p className="text-xs text-muted-foreground">{line}</p> : null}
-        {state?.stats.lastError ? (
-          <p className="truncate text-xs text-muted-foreground" title={state.stats.lastError}>
-            {t('agentChannels.stats.lastError', 'Last error: {{error}}', {
-              error: state.stats.lastError
-            })}
-          </p>
-        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {iconButton(

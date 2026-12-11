@@ -31818,7 +31818,7 @@
       "label": "中转端口",
       "hint": "本机 127.0.0.1 上的端口。改端口前启动的代理仍使用旧地址"
     },
-    "add": "添加渠道",
+    "add": "添加供应商",
     "empty": "还没有渠道",
     "testAll": "全部测试",
     "resetStats": "重置统计",
@@ -31851,25 +31851,100 @@
       "enabled": "启用"
     },
     "editor": {
-      "name": "名称",
-      "namePlaceholder": "我的中转",
-      "baseUrl": "接口地址",
+      "name": "供应商名称",
+      "namePlaceholder": "例如：我的中转",
+      "baseUrl": "请求地址",
       "apiKey": "API key",
       "keyKept": "已保存，留空则不修改",
       "keyHint": "加密保存在本机。代理只会拿到 Orca 本地中转的令牌",
-      "authStyle": "认证请求头",
+      "authStyle": "认证字段",
       "authBoth": "两者都发",
       "testModel": "健康检查模型",
       "testModelPlaceholder": "留空则只请求模型列表",
-      "modelMap": "模型映射",
+      "modelMap": "精确模型映射",
       "invalidUrl": "请输入有效的 http(s) 接口地址",
       "keyRequired": "请填写这个渠道的 API key",
       "cancel": "取消",
       "save": "保存",
       "keyPlaceholder": "sk-...",
-      "authApiKey": "x-api-key",
-      "authBearer": "Bearer",
-      "modelMapPlaceholder": "claude-sonnet-4-5=中转模型名\n*=默认模型"
+      "authApiKey": "ANTHROPIC_API_KEY",
+      "authBearer": "ANTHROPIC_AUTH_TOKEN（默认）",
+      "modelMapPlaceholder": "claude-sonnet-4-5=中转模型名\n*=默认模型",
+      "nameRequired": "请填写供应商名称",
+      "notes": "备注",
+      "notesPlaceholder": "例如：公司账号",
+      "website": "官网地址",
+      "websitePlaceholder": "https://example.com（可选）",
+      "getKey": "获取 API Key",
+      "showKey": "显示 Key",
+      "hideKey": "隐藏 Key",
+      "authHint": "AUTH_TOKEN 以 Bearer 发给上游，API_KEY 以 x-api-key 发给上游；按供应商文档选择",
+      "advanced": "高级设置"
+    },
+    "preset": {
+      "title": "预设供应商",
+      "search": "搜索供应商",
+      "custom": "自定义配置",
+      "category": {
+        "cnOfficial": "国产官方",
+        "aggregator": "聚合平台",
+        "thirdParty": "第三方中转",
+        "cloud": "云服务商",
+        "local": "本地模型",
+        "all": "全部"
+      },
+      "presetHint": "💡 只需填写 API Key，请求地址已预设",
+      "customHint": "💡 自定义配置需手动填写所有必要字段"
+    },
+    "dialog": {
+      "addClaude": "添加 Claude Code 供应商",
+      "addCodex": "添加 Codex 供应商",
+      "edit": "编辑供应商",
+      "claudeApi": "Anthropic Messages API",
+      "codexApi": "OpenAI Responses API"
+    },
+    "endpoint": {
+      "manage": "管理与测速",
+      "test": "测速",
+      "add": "添加其他地址",
+      "unreachable": "不可达",
+      "hintClaude": "💡 填写兼容 Claude API 的服务端点地址，不要以斜杠结尾",
+      "hintCodex": "💡 填写兼容 OpenAI Responses API 的服务端点地址，通常以 /v1 结尾",
+      "placeholderClaude": "https://your-api-endpoint.com",
+      "placeholderCodex": "https://your-api-endpoint.com/v1",
+      "latency": "{{ms}} ms"
+    },
+    "models": {
+      "title": "模型配置",
+      "fetch": "获取模型列表",
+      "loaded": "共 {{count}} 个可用模型",
+      "main": "主模型",
+      "haiku": "Haiku 默认模型",
+      "sonnet": "Sonnet 默认模型",
+      "opus": "Opus 默认模型",
+      "model": "模型",
+      "placeholder": "可选",
+      "hint": "💡 留空则使用 Claude Code 请求的原模型；Haiku、Sonnet、Opus 请求分别使用对应的默认模型",
+      "hintOpenai": "💡 留空则使用 Codex 请求的原模型"
+    },
+    "section": {
+      "basics": "基本信息",
+      "connection": "连接"
+    },
+    "balance": {
+      "left": "余额 {{amount}}"
+    },
+    "statusBar": {
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "menu": "自定义渠道",
+      "official": "官方账号",
+      "officialDetail": "在 Orca 里登录的账号",
+      "balance": "余额",
+      "noBalance": "不支持",
+      "hint": "渠道之间切换立即生效；切到或切回官方账号，对之后新开的会话生效。",
+      "refresh": "刷新余额",
+      "manage": "管理渠道…"
     }
   }
 }

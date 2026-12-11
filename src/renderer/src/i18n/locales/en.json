@@ -34017,23 +34017,33 @@
     "editor": {
       "invalidUrl": "Enter a valid http(s) base URL",
       "keyRequired": "Enter the API key for this channel",
-      "name": "Name",
-      "namePlaceholder": "My relay",
-      "baseUrl": "Base URL",
+      "name": "Provider name",
+      "namePlaceholder": "e.g. My relay",
+      "baseUrl": "Request URL",
       "apiKey": "API key",
       "keyKept": "Saved. Leave empty to keep it",
       "keyPlaceholder": "sk-...",
       "keyHint": "Stored encrypted on this computer. Agents only ever see Orca’s local relay token.",
-      "authStyle": "Authentication header",
+      "authStyle": "Auth field",
       "authBoth": "Both",
-      "authApiKey": "x-api-key",
-      "authBearer": "Bearer",
+      "authApiKey": "ANTHROPIC_API_KEY",
+      "authBearer": "ANTHROPIC_AUTH_TOKEN (default)",
       "testModel": "Health check model",
       "testModelPlaceholder": "Empty: list models only",
-      "modelMap": "Model mapping",
+      "modelMap": "Exact model mapping",
       "modelMapPlaceholder": "claude-sonnet-4-5=relay-sonnet\n*=default-model",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "hideKey": "Hide key",
+      "showKey": "Show key",
+      "getKey": "Get API key",
+      "nameRequired": "Enter a provider name",
+      "notes": "Notes",
+      "notesPlaceholder": "e.g. company account",
+      "website": "Website",
+      "websitePlaceholder": "https://example.com (optional)",
+      "authHint": "AUTH_TOKEN is sent as a Bearer token and API_KEY as x-api-key; use what your provider documents.",
+      "advanced": "Advanced"
     },
     "stats": {
       "requests": "{{count}} requests",
@@ -34090,6 +34100,71 @@
     "empty": "No channels yet.",
     "footer": "Applies to agents started on this computer. Codex must use API-key sign-in to follow OPENAI_BASE_URL.",
     "testAll": "Test all",
-    "resetStats": "Reset stats"
+    "resetStats": "Reset stats",
+    "dialog": {
+      "addClaude": "Add Claude Code provider",
+      "addCodex": "Add Codex provider",
+      "edit": "Edit provider",
+      "claudeApi": "Anthropic Messages API",
+      "codexApi": "OpenAI Responses API"
+    },
+    "endpoint": {
+      "hintClaude": "💡 An address compatible with the Claude API, without a trailing slash.",
+      "hintCodex": "💡 An address compatible with the OpenAI Responses API, usually ending in /v1.",
+      "manage": "Manage & speed test",
+      "unreachable": "Unreachable",
+      "add": "Add another address",
+      "test": "Speed test",
+      "placeholderClaude": "https://your-api-endpoint.com",
+      "placeholderCodex": "https://your-api-endpoint.com/v1",
+      "latency": "{{ms}} ms"
+    },
+    "models": {
+      "main": "Main model",
+      "haiku": "Haiku default model",
+      "sonnet": "Sonnet default model",
+      "opus": "Opus default model",
+      "model": "Model",
+      "loaded": "{{count}} models available",
+      "title": "Models",
+      "fetch": "Fetch model list",
+      "placeholder": "Optional",
+      "hint": "💡 Empty keeps the model Claude Code asks for. Haiku, Sonnet and Opus requests use their own default.",
+      "hintOpenai": "💡 Empty keeps the model Codex asks for."
+    },
+    "preset": {
+      "category": {
+        "cnOfficial": "Model vendors",
+        "aggregator": "Aggregators",
+        "thirdParty": "Third-party relays",
+        "cloud": "Cloud providers",
+        "local": "Local models",
+        "all": "All"
+      },
+      "title": "Preset providers",
+      "search": "Search providers",
+      "custom": "Custom",
+      "presetHint": "💡 Only the API key is needed; the address is preset.",
+      "customHint": "💡 Custom channels need every required field filled in."
+    },
+    "section": {
+      "basics": "Basics",
+      "connection": "Connection"
+    },
+    "balance": {
+      "left": "Balance {{amount}}"
+    },
+    "statusBar": {
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "menu": "Custom channels",
+      "official": "Official account",
+      "balance": "Balance",
+      "officialDetail": "Accounts signed in to Orca",
+      "noBalance": "n/a",
+      "hint": "Switching between channels applies at once. Moving to or from the official account applies to sessions started after the switch.",
+      "refresh": "Refresh balances",
+      "manage": "Manage channels…"
+    }
   }
 }
