@@ -8,6 +8,8 @@ import type { AgentChannelSettings } from '../../shared/agent-channels/agent-cha
 import { createAgentModelCatalogService } from '../native-chat/agent-model-catalog/agent-model-catalog-service'
 import { AgentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
+import { withAgentChannelSelection } from './agent-channel-listed-selection'
+import { CODEX_STRUCTURED_AGENT } from '../codex/structured/launch/codex-structured-agent-definition'
 import { withAgentChannelCatalog } from './agent-channel-model-catalog'
 import { setAgentChannelFetch } from './agent-channel-service'
 import { readAgentChannelKey, saveAgentChannelKey } from './agent-channel-key-store'
@@ -56,7 +58,17 @@ it('admits saved channel models under their own scope and preserves unreadable c
   })
   const official = {
     origin: 'probe' as const,
-    models: [{ id: 'custom-one', label: 'Official model', isDefault: true, efforts: [] }]
+    models: [
+      {
+        id: 'custom-one',
+        label: 'Official model',
+        isDefault: true,
+        efforts: [
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' }
+        ]
+      }
+    ]
   }
   const original: AgentModelCatalogProbe = Object.assign(async () => official, {
     resolve: async () => ({
@@ -75,7 +87,19 @@ it('admits saved channel models under their own scope and preserves unreadable c
     probes: { codex: probe },
     listingNamesConfiguredModel: new Set(['codex'])
   })
-  setAgentChannelFetch(async () => new Response('', { status: 404 }))
+  setAgentChannelFetch(async (url) =>
+    url.startsWith('https://b.')
+      ? Response.json({
+          data: [
+            {
+              id: 'custom-one',
+              supported_reasoning_efforts: [{ effort: 'low' }, { effort: 'high' }],
+              default_reasoning_effort: 'low'
+            }
+          ]
+        })
+      : new Response('', { status: 404 })
+  )
   try {
     await Promise.all([
       saveAgentChannelKey('a', 'fixture-a'),
@@ -97,6 +121,19 @@ it('admits saved channel models under their own scope and preserves unreadable c
         { id: 'orca-channel:b:custom-one', isDefault: false, channel: { id: 'b', name: 'B' } }
       ]
     })
+    if (first.origin === 'unknown') {
+      throw new Error('Expected a channel catalog')
+    }
+    expect(first.models.map((row) => row.efforts.map((level) => level.value))).toEqual([
+      ['medium', 'high'],
+      ['medium', 'high'],
+      ['low', 'high']
+    ])
+    expect(first.models[2]?.defaultEffort).toBe('low')
+    const legacy = withAgentChannelSelection(CODEX_STRUCTURED_AGENT, () => settings)
+    expect(
+      legacy.restingOptions.listedSelection?.({ model: 'custom-one', effort: 'high' }, first.models)
+    ).toEqual({ model: 'orca-channel:a:custom-one', effort: 'high' })
     settings.agentChannels![0] = { ...settings.agentChannels![0], models: { main: 'custom-two' } }
     store.expireLaunchScopes((agent) => agent === 'codex')
     const second = await service.read({

@@ -89,3 +89,10 @@ export function confirmedCurrentOptions(
       : false
   )
 }
+
+export function withoutEffortChoices(models: AgentSessionModelOption[]): AgentSessionModelOption[] {
+  return models.map(({ effortsKnown: _unknown, chatEfforts: _chat, ...row }) => ({
+    ...row,
+    efforts: []
+  }))
+}

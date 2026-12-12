@@ -31,13 +31,12 @@ export async function probeAgentChannelEndpoints(
   )
 }
 
-/** Model ids the channel lists at /v1/models, for the model pickers. */
-export async function listAgentChannelModels(
+export async function readAgentChannelModelRows(
   channel: Pick<AgentChannel, 'baseUrl' | 'protocol' | 'authStyle'>,
   key: string,
   fetch: FetchLike,
   signal?: AbortSignal
-): Promise<string[]> {
+): Promise<Map<string, Record<string, unknown>>> {
   const response = await fetch(agentChannelUpstreamUrl(channel.baseUrl, '/v1/models'), {
     method: 'GET',
     headers: {
@@ -55,10 +54,19 @@ export async function listAgentChannelModels(
   }
   const body: unknown = await response.json()
   const data = isRecord(body) && Array.isArray(body.data) ? body.data : []
-  const ids = data.flatMap((item) =>
-    isRecord(item) && typeof item.id === 'string' ? [item.id] : []
-  )
-  return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+  const rows = new Map<string, Record<string, unknown>>()
+  for (const item of data) {
+    if (isRecord(item) && typeof item.id === 'string' && item.id.trim()) {
+      rows.set(item.id, item)
+    }
+  }
+  return new Map([...rows].sort(([a], [b]) => a.localeCompare(b)))
+}
+
+export async function listAgentChannelModels(
+  ...args: Parameters<typeof readAgentChannelModelRows>
+): Promise<string[]> {
+  return [...(await readAgentChannelModelRows(...args)).keys()]
 }
 
 /** Lists models, or sends a 1-token request when the channel names a test model. */

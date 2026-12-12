@@ -23,6 +23,7 @@ import type {
 import { journalOpenReadRefusal } from '../../agent-session-journal/replay/journal-open-failure'
 import {
   confirmedCurrentOptions,
+  withoutEffortChoices,
   structuredAgentSessionCapabilityView,
   type StructuredAgentSessionLiveOptions,
   type StructuredAgentSessionRestingOptions as RestingOptions
@@ -165,7 +166,12 @@ export async function readStructuredAgentSessionOptions(
       : undefined
   const stored = record?.options ?? {}
   const { effort: storedEffort, ...choices } =
-    agents.definition(agent)?.restingOptions.listedSelection?.(stored, options.models) ?? stored
+    agents
+      .definition(agent)
+      ?.restingOptions.listedSelection?.(
+        stored,
+        independent ? restingOptions.models : options.models
+      ) ?? stored
   const model = choices.model ?? (options.current.model || selected.current.model || displayDefault)
   // A saved effort the saved model's listing lacks is no input; that model's own default runs.
   const effort = savedEffectiveEffort({ model, effort: storedEffort }, agent, restingOptions)
@@ -264,14 +270,7 @@ export async function readStructuredAgentSessionOptions(
           ? (live?.forkSupport ?? readAcpForkSupport(agent))
           : 'unsupported',
     ...(supportsSessionAccountUsage(record) ? { accountUsage: true as const } : {}),
-    ...(live?.effortFixed
-      ? {
-          models: options.models.map(({ effortsKnown: _unknown, ...row }) => ({
-            ...row,
-            efforts: []
-          }))
-        }
-      : {}),
+    models: live?.effortFixed ? withoutEffortChoices(options.models) : options.models,
     current: {
       ...current,
       acceptedInputSources,
@@ -280,11 +279,8 @@ export async function readStructuredAgentSessionOptions(
       defaulted,
       confirmed,
       ...(options.current.fastModeState ? { fastModeState: options.current.fastModeState } : {}),
-      ...(confirmed?.length ? { confirmed } : {}),
       ...(permissionMode ? { permissionMode } : {}),
-      ...(live && options.current.reportedPermissionMode !== undefined
-        ? { reportedPermissionMode: options.current.reportedPermissionMode }
-        : { reportedPermissionMode: undefined })
+      reportedPermissionMode: live ? options.current.reportedPermissionMode : undefined
     },
     rewind:
       phase === 'prepared' || phase === 'provider-succeeded'

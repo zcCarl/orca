@@ -38,6 +38,7 @@ import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-sessi
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
 import { toolFreeSession } from '../../../bots/bot-look-around-policy'
+import { channelRegistration } from '../../../agent-channels/agent-channel-listed-selection'
 import { wireSessionShell } from '../../../agent-shell/session-shell-wiring'
 
 export async function installOnJournal(
@@ -73,9 +74,7 @@ export async function installOnJournal(
     }),
     host: () => host
   }
-  const registrations = STRUCTURED_AGENT_RUNTIME_REGISTRATIONS.map(
-    ({ definition, createAdapter }) => ({ definition, adapter: createAdapter(context) })
-  )
+  const registrations = STRUCTURED_AGENT_RUNTIME_REGISTRATIONS.map(channelRegistration(context))
   const agents = new StructuredAgentRegistry(registrations)
   const adapter = new StructuredAgentSessionAdapterRouter(agents, async () => {
     await Promise.all(registrations.map((registration) => registration.adapter.closeAll()))

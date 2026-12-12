@@ -14,14 +14,12 @@ import type {
 } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 import type { AgentModelCatalogSuccess } from '../native-chat/agent-model-catalog/agent-model-catalog-entry'
 import type { AgentSessionModelOption } from '../../shared/agent-session/options/model-catalog/agent-session-model-option'
-import { listAgentChannelModels } from './agent-channel-health'
+import { readAgentChannelModelRows } from './agent-channel-health'
+import { channelModelEfforts } from './agent-channel-model-efforts'
 import { fetchAgentChannel } from './agent-channel-service'
 import { readAgentChannelKey } from './agent-channel-key-store'
 
-async function channelListing(
-  channel: AgentChannel,
-  signal?: AbortSignal
-): Promise<AgentModelCatalogSuccess> {
+async function channelListing(channel: AgentChannel, signal?: AbortSignal) {
   signal?.throwIfAborted()
   const declared = [
     ...Object.values(channel.models ?? {}),
@@ -29,31 +27,33 @@ async function channelListing(
     ...Object.keys(channel.modelMap ?? {}).filter((id) => id !== '*')
   ]
   const key = await readAgentChannelKey(channel.id)
-  let listed: string[] = []
+  let listed = new Map<string, Record<string, unknown>>()
   try {
     if (!key) {
       throw new Error('Save an API key for this channel.')
     }
-    listed = await listAgentChannelModels(channel, key, fetchAgentChannel, signal)
+    listed = await readAgentChannelModelRows(channel, key, fetchAgentChannel, signal)
   } catch (error) {
     signal?.throwIfAborted()
     if (!declared.length) {
       throw error
     }
   }
-  return {
-    models: [...new Set([...declared, ...listed].filter(Boolean))].map((id) => ({
-      id: agentChannelModelId(channel.id, id),
-      label: id,
-      channel: { id: channel.id, name: channel.name },
-      isDefault: false,
-      efforts: [],
-      effortsKnown: false
-    })),
-    origin: 'probe',
-    complete: true,
-    accountKnown: true
-  }
+  const ids = [...new Set([...declared, ...listed.keys()].filter(Boolean))]
+  return { ids, channel, listed }
+}
+
+function channelModels(
+  { ids, channel, listed }: Awaited<ReturnType<typeof channelListing>>,
+  official: readonly AgentSessionModelOption[]
+): AgentSessionModelOption[] {
+  return ids.map((id) => ({
+    id: agentChannelModelId(channel.id, id),
+    label: id,
+    channel: { id: channel.id, name: channel.name },
+    isDefault: false,
+    ...channelModelEfforts(channel, id, listed, official)
+  }))
 }
 
 export function withAgentChannelCatalog(
@@ -77,12 +77,11 @@ export function withAgentChannelCatalog(
     if (!saved.length) {
       return official()
     }
-    const results = await Promise.allSettled([
-      official(),
-      ...saved.map((channel) => channelListing(channel, signal))
+    const [[first], results] = await Promise.all([
+      Promise.allSettled([official()]),
+      Promise.allSettled(saved.map((channel) => channelListing(channel, signal)))
     ])
     signal?.throwIfAborted()
-    const first = results[0]!
     const base = first.status === 'fulfilled' ? first.value : undefined
     const models: AgentSessionModelOption[] = (base?.models ?? []).map((model) => ({
       ...model,
@@ -92,9 +91,9 @@ export function withAgentChannelCatalog(
         : {}),
       channel: { id: null, name: 'Official' }
     }))
-    for (const result of results.slice(1)) {
+    for (const result of results) {
       if (result.status === 'fulfilled') {
-        models.push(...result.value.models)
+        models.push(...channelModels(result.value, base?.models ?? []))
       }
     }
     if (!models.length && first.status === 'rejected') {
@@ -120,7 +119,9 @@ export function withAgentChannelCatalog(
       models.some((model) => model.channel?.id !== null)
         ? { unavailable: undefined }
         : {}),
-      ...(defaultModel ? { configured: { ...base?.configured, model: defaultModel } } : {})
+      ...(defaultModel
+        ? { configured: { ...(active?.models?.main ? {} : base?.configured), model: defaultModel } }
+        : {})
     }
   }
   const resolve = async (
@@ -137,6 +138,7 @@ export function withAgentChannelCatalog(
     const keys = await Promise.all(channels().map((channel) => readAgentChannelKey(channel.id)))
     const identity = {
       official: 'value' in resolved ? resolved.value.identity : null,
+      channelModelVersion: 2,
       channels: snapshot.agentChannels,
       relay: snapshot.agentChannelRelay?.port
     }
