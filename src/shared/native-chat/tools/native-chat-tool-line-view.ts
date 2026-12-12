@@ -1,4 +1,5 @@
-import { agentShellResult, isAgentShellTool } from './agent-shell-output'
+import { agentShellResult } from './agent-shell-output'
+import { isAgentShellTool } from './agent-shell-identity'
 import { agentJournalToolCallLifecycle } from '../../agent-session/journal/agent-journal-tool-call-lifecycle'
 import {
   isToolCallBlock,

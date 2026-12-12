@@ -1,13 +1,5 @@
 import type { NativeChatToolResultBlock } from '../native-chat-types'
 import { isRecord } from '../../agent-channels/agent-channel-types'
-import type { NativeChatMcpIdentity } from './native-chat-tool-identity'
-
-export function isAgentShellTool(name: string, identity?: NativeChatMcpIdentity): boolean {
-  return (
-    /^mcp__orca-agent-shell__shell_(run|batch)$/.test(name) ||
-    (identity?.server === 'orca-agent-shell' && /^shell_(run|batch)$/.test(identity.tool))
-  )
-}
 
 export function agentShellOutput(output: string): { text: string; failed: boolean } | null {
   try {

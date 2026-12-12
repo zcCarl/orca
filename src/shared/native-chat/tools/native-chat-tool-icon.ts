@@ -1,4 +1,4 @@
-import { isAgentShellTool } from './agent-shell-output'
+import { isAgentShellTool } from './agent-shell-identity'
 import { mcpToolIdentity, type NativeChatMcpIdentity } from './native-chat-tool-identity'
 /** Share category glyphs across lifecycle states; change tone/failure marks only, preserving identity.
  * Glyphs are decorative: render the identifying tool word alongside them, never alone. */

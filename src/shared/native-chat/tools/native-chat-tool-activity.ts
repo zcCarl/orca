@@ -1,4 +1,4 @@
-import { isAgentShellTool } from './agent-shell-output'
+import { isAgentShellTool } from './agent-shell-identity'
 // Shared tool activity/copy for direct English mobile rows and desktop i18n fallbacks.
 
 import { createToolInputDisplay } from './native-chat-tool-summary'
