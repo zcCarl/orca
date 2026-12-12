@@ -1,3 +1,7 @@
+import {
+  agentShellOutput,
+  hasAgentShellOutput
+} from '../../../../../../shared/native-chat/tools/agent-shell-output'
 import { useNativeChatPaneLifetimeEffect } from '../../pane/ownership/native-chat-pane-lifetime'
 import { useCallback, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -84,7 +88,13 @@ export function NativeChatToolOutput({
           body.isError ? 'text-destructive' : 'text-chat-foreground'
         )}
       >
-        {full ? full.head : expanded ? body.output : truncateToolDetail(body.output)}
+        {full
+          ? hasAgentShellOutput(body)
+            ? (agentShellOutput(full.head)?.text ?? full.head)
+            : full.head
+          : expanded
+            ? body.output
+            : truncateToolDetail(body.output)}
       </pre>
       {partial ? (
         <p className="text-xs text-chat-foreground-faint">

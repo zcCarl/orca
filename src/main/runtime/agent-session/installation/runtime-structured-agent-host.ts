@@ -1,3 +1,4 @@
+import { agentChannelService } from '../../../agent-channels/agent-channel-service'
 import type { AgentTransitionDetector } from '../../../agent-hooks/observations/agent-transition-detector'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import type { TeammateHomeBots } from '../records/agent-session-record-home-names'
@@ -105,8 +106,10 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
         resolveStructuredAgentCommandAsync('claude', this.requireStore().getSettings(), options),
       resolveCodexCommand: (options) =>
         resolveStructuredAgentCommandAsync('codex', this.requireStore().getSettings(), options),
-      resolveLaunchArgs: (agent) =>
-        structuredAgentConfiguredArgs(agent, this.requireStore().getSettings()),
+      resolveLaunchArgs: async (agent) => {
+        await agentChannelService(this.requireStore()).ready(agent)
+        return structuredAgentConfiguredArgs(agent, this.requireStore().getSettings())
+      },
       resolveShellEnvironmentPolicy: () =>
         nativeChatShellEnvironmentPolicy(this.requireStore().getSettings()),
       resolveClaudeAuthPolicy: () =>

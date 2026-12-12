@@ -17,6 +17,17 @@ export function sharedCodexServersSettingAvailable(): boolean {
 export const getExperimentalSearchEntry = createLocalizedCatalog(
   () =>
     ({
+      agentShell: {
+        title: translate('settings.experimental.agentShell.title', 'Agent command acceleration'),
+        description: translate(
+          'settings.experimental.agentShell.search',
+          'Run independent commands in reusable Bash workers on the execution host.'
+        ),
+        keywords: translateSearchKeyword(
+          'settings.experimental.agentShell.keywords',
+          'shell bash batch fastshell command acceleration'
+        )
+      },
       pet: {
         title: translate('auto.components.settings.experimental.search.87d99e634b', 'Pet'),
         description: translate(

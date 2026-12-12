@@ -35,7 +35,8 @@ export async function probeAgentChannelEndpoints(
 export async function listAgentChannelModels(
   channel: Pick<AgentChannel, 'baseUrl' | 'protocol' | 'authStyle'>,
   key: string,
-  fetch: FetchLike
+  fetch: FetchLike,
+  signal?: AbortSignal
 ): Promise<string[]> {
   const response = await fetch(agentChannelUpstreamUrl(channel.baseUrl, '/v1/models'), {
     method: 'GET',
@@ -43,7 +44,9 @@ export async function listAgentChannelModels(
       ...agentChannelAuthHeaders(channel, key),
       ...(channel.protocol === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {})
     },
-    signal: AbortSignal.timeout(15_000)
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+      : AbortSignal.timeout(15_000)
   })
   if (!response.ok) {
     throw new Error(
@@ -68,9 +71,13 @@ export async function checkAgentChannelHealth(
   const checkedAt = now()
   const model = channel.testModel
   const anthropic = channel.protocol === 'anthropic'
-  const path = model ? (anthropic ? '/v1/messages' : '/v1/chat/completions') : '/v1/models'
+  const path = model ? (anthropic ? '/v1/messages' : '/v1/responses') : '/v1/models'
   const body = model
-    ? JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] })
+    ? JSON.stringify(
+        anthropic
+          ? { model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }
+          : { model, max_output_tokens: 16, input: 'ping' }
+      )
     : undefined
   const timeout = AbortSignal.timeout(20_000)
   const started = now()

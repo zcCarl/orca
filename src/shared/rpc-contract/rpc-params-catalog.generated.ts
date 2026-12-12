@@ -408,6 +408,15 @@ import {
 } from './browser/browser-screencast-params'
 import { BrowserOpenUrlParams, BrowserTabCreateParams } from './browser/browser-tab-create-params'
 import {
+  AgentShellUpdate,
+  ChannelEndpoints,
+  ChannelId,
+  ChannelKey,
+  ChannelModels,
+  ChannelUpdate,
+  OptionalChannelId
+} from './client-ui/agent-channel-params'
+import {
   ClaimLegacyJournalRetirementParams,
   ClientEventsSubscribeParams,
   ClientEventsUnsubscribeParams
@@ -2368,6 +2377,18 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribe': SessionTabsUnsubscribe,
   'session.tabs.unsubscribeAll': SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': UpdatePaneLayout,
+  'settings.agentChannels.clearKey': ChannelId,
+  'settings.agentChannels.get': null,
+  'settings.agentChannels.getStatus': null,
+  'settings.agentChannels.listModels': ChannelModels,
+  'settings.agentChannels.probeEndpoints': ChannelEndpoints,
+  'settings.agentChannels.refreshBalance': OptionalChannelId,
+  'settings.agentChannels.resetStats': OptionalChannelId,
+  'settings.agentChannels.saveKey': ChannelKey,
+  'settings.agentChannels.test': ChannelId,
+  'settings.agentChannels.update': ChannelUpdate,
+  'settings.agentShell.get': null,
+  'settings.agentShell.update': AgentShellUpdate,
   'settings.get': null,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,

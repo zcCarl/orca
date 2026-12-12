@@ -1,3 +1,5 @@
+import { useAgentChannelsApi } from './agent-channels-api'
+import type { AgentChannelsApi } from '../../../../../../preload/api/agent-channels/agent-channels-bridge'
 import { useEffect, useState } from 'react'
 import type React from 'react'
 import { Plus, RotateCcw, Zap } from 'lucide-react'
@@ -9,6 +11,7 @@ import {
   DEFAULT_AGENT_CHANNEL_RELAY_PORT,
   agentChannelRelayOrigin,
   type AgentChannel,
+  type AgentChannelSettings,
   type AgentChannelProtocol,
   type AgentChannelRelaySettings
 } from '../../../../../../shared/agent-channels/agent-channel-types'
@@ -28,7 +31,7 @@ import { AgentChannelDialog } from './AgentChannelDialog'
 import { AgentChannelRow } from './AgentChannelRow'
 
 type Props = {
-  settings: GlobalSettings
+  settings: AgentChannelSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }
 
@@ -37,7 +40,7 @@ const PROTOCOL_LABEL: Record<AgentChannelProtocol, string> = {
   openai: 'OpenAI · Codex'
 }
 
-function relayOf(settings: GlobalSettings): AgentChannelRelaySettings {
+function relayOf(settings: AgentChannelSettings): AgentChannelRelaySettings {
   return (
     settings.agentChannelRelay ?? {
       enabled: false,
@@ -52,11 +55,12 @@ function relayOf(settings: GlobalSettings): AgentChannelRelaySettings {
 }
 
 async function runChannelTests(
+  api: AgentChannelsApi,
   ids: readonly string[],
   setStatus: (status: AgentChannelRelayStatus) => void
 ): Promise<void> {
   for (const id of ids) {
-    setStatus(await window.api.agentChannels.test(id))
+    setStatus(await api.test(id))
   }
 }
 
@@ -80,6 +84,7 @@ function relayStateText(
 
 export function AgentChannelsSection({ settings, updateSettings }: Props): React.JSX.Element {
   const t = useTranslate()
+  const api = useAgentChannelsApi()
   const channels = settings.agentChannels ?? []
   const relay = relayOf(settings)
   const [status, setStatus] = useState<AgentChannelRelayStatus | null>(null)
@@ -92,28 +97,28 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
         intervalMs: 3000,
         slowWhileUnfocused: true,
         run: () => {
-          void window.api.agentChannels
+          void api
             .getStatus()
             .then(setStatus)
             .catch(() => undefined)
         }
       }),
-    []
+    [api]
   )
 
   const updateRelay = (patch: Partial<AgentChannelRelaySettings>): void => {
     void updateSettings({ agentChannelRelay: { ...relay, ...patch } })
   }
-  const saveChannels = (next: AgentChannel[]): void => {
-    void updateSettings({ agentChannels: next })
+  const saveChannels = async (next: AgentChannel[]): Promise<void> => {
+    await updateSettings({ agentChannels: next })
   }
 
   const saveEdited = async (channel: AgentChannel, key: string | null): Promise<void> => {
     if (key) {
-      setStatus(await window.api.agentChannels.saveKey(channel.id, key))
+      setStatus(await api.saveKey(channel.id, key))
     }
     const exists = channels.some((c) => c.id === channel.id)
-    saveChannels(
+    await saveChannels(
       exists ? channels.map((c) => (c.id === channel.id ? channel : c)) : [...channels, channel]
     )
     if (!settings.agentChannelRelay) {
@@ -154,7 +159,7 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
 
   const test = (ids: readonly string[]): void => {
     setTesting(true)
-    void runChannelTests(ids, setStatus)
+    void runChannelTests(api, ids, setStatus)
       .catch((error) => toast.error(error instanceof Error ? error.message : String(error)))
       .then(() => setTesting(false))
   }
@@ -195,7 +200,7 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
         title={t('agentChannels.title', 'Custom channels')}
         description={t(
           'agentChannels.description',
-          'Route Claude Code and Codex through your own API relays. Orca runs a local relay that fails over between channels, cools down failing ones, and counts usage. Running sessions switch without restarting.'
+          'Route Claude Code and Codex through your own API relays, with failover, cooldown and usage tracking. Restart existing agents after changing provider or model defaults.'
         )}
       >
         <SettingsSwitchRow
@@ -281,6 +286,25 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
                   {t('agentChannels.add', 'Add channel')}
                 </Button>
               </div>
+              <SettingsSegmentedControl
+                value={relay.official?.includes(protocol) ? 'official' : 'channel'}
+                onChange={(value) =>
+                  updateRelay({
+                    official:
+                      value === 'official'
+                        ? [...new Set([...(relay.official ?? []), protocol])]
+                        : (relay.official ?? []).filter((p) => p !== protocol)
+                  })
+                }
+                size="sm"
+                options={[
+                  {
+                    value: 'official',
+                    label: t('agentChannels.statusBar.official', 'Official account')
+                  },
+                  { value: 'channel', label: t('agentChannels.title', 'Custom channels') }
+                ]}
+              />
               {list.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   {t('agentChannels.empty', 'No channels yet.')}
@@ -290,11 +314,11 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
             </div>
           )
         })}
-        <div className="flex items-center justify-between gap-2 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
           <p className="text-xs text-muted-foreground">
             {t(
               'agentChannels.footer',
-              'Applies to agents started on this computer. Codex must use API-key sign-in to follow OPENAI_BASE_URL.'
+              'Applies to conversations running on the selected host, including conversations opened from your phone.'
             )}
           </p>
           <div className="flex shrink-0 gap-2">
@@ -312,7 +336,7 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void window.api.agentChannels.resetStats().then(setStatus)}
+              onClick={() => void api.resetStats().then(setStatus)}
             >
               <RotateCcw className="size-3.5" />
               {t('agentChannels.resetStats', 'Reset stats')}

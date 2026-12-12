@@ -1,3 +1,5 @@
+import { useAgentChannelsApi } from './agent-channels-api'
+import type { AgentChannelsApi } from '../../../../../../preload/api/agent-channels/agent-channels-bridge'
 import { useState } from 'react'
 import type React from 'react'
 import { Boxes, ListRestart } from 'lucide-react'
@@ -21,13 +23,14 @@ type Props = {
 }
 
 async function fetchModels(
+  api: AgentChannelsApi,
   channel: AgentChannel,
   key: string,
   done: (models: string[] | null, error?: string) => void
 ): Promise<void> {
   try {
     done(
-      await window.api.agentChannels.listModels({
+      await api.listModels({
         protocol: channel.protocol,
         baseUrl: channel.baseUrl,
         authStyle: channel.authStyle,
@@ -43,6 +46,7 @@ async function fetchModels(
 /** cc-switch's model block: main plus per-family defaults, with the channel's model list as suggestions. */
 export function AgentChannelModelFields({ channel, draftKey, onChange }: Props): React.JSX.Element {
   const t = useTranslate()
+  const api = useAgentChannelsApi()
   const [available, setAvailable] = useState<string[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -59,7 +63,7 @@ export function AgentChannelModelFields({ channel, draftKey, onChange }: Props):
   const load = (): void => {
     setLoading(true)
     setStatus(null)
-    void fetchModels(channel, draftKey.trim(), (models, error) => {
+    void fetchModels(api, channel, draftKey.trim(), (models, error) => {
       setLoading(false)
       if (models) {
         setAvailable(models)

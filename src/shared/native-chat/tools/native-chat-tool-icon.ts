@@ -1,3 +1,4 @@
+import { isAgentShellTool } from './agent-shell-output'
 import { mcpToolIdentity, type NativeChatMcpIdentity } from './native-chat-tool-identity'
 /** Share category glyphs across lifecycle states; change tone/failure marks only, preserving identity.
  * Glyphs are decorative: render the identifying tool word alongside them, never alone. */
@@ -132,6 +133,9 @@ export function nativeChatToolCategory(
   mcpIdentity?: NativeChatMcpIdentity,
   input?: unknown
 ): NativeChatToolCategory | null {
+  if (isAgentShellTool(rowWord, mcpIdentity)) {
+    return 'unknown'
+  }
   const word = rowWord.trim().toLowerCase()
   if (word.startsWith(MCP_TOOL_PREFIX) || mcpToolIdentity(rowWord, mcpIdentity) !== null) {
     return 'mcpToolCall'

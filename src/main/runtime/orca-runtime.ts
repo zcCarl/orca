@@ -1,3 +1,4 @@
+import { agentChannelService } from '../agent-channels/agent-channel-service'
 import { announceAgentCliUpdatesFinished } from '../agent-cli-update/agent-cli-update-events'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import { chatMailPlace } from '../external-conversations/external-conversation-links'
@@ -196,6 +197,10 @@ class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
 
   findWorkspaceReferences(params: RuntimeReferenceFindParams) {
     return this.references.find(params)
+  }
+
+  getAgentChannelService() {
+    return agentChannelService(this.requireStore())
   }
 
   constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithClosedTabReopen>) {

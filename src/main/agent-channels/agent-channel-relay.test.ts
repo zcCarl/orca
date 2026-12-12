@@ -1,3 +1,6 @@
+import { agentChannelLaunchArgs } from '../../shared/agent-channels/agent-channel-launch'
+import { structuredAgentLaunchEnv } from '../runtime/agent-session/environment/structured-agent-launch-env'
+import { codexStructuredLaunchArgs } from '../codex/structured/launch/codex-structured-launch-args'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AgentChannelRelay } from './agent-channel-relay'
 import {
@@ -67,7 +70,7 @@ describe('mapAgentChannelModel', () => {
     expect(mapAgentChannelModel('claude-haiku-5-5', channel)).toBe('glm-fast')
     expect(mapAgentChannelModel('claude-opus-5-5', channel)).toBe('glm-main')
     expect(mapAgentChannelModel('claude-sonnet-5-5', channel)).toBe('exact-sonnet')
-    expect(mapAgentChannelModel('gpt-6', { models: { main: 'relay-gpt' } })).toBe('relay-gpt')
+    expect(mapAgentChannelModel('gpt-6', { models: { main: 'relay-gpt' } })).toBe('gpt-6')
     expect(mapAgentChannelModel('claude-haiku-5-5', {})).toBe('claude-haiku-5-5')
   })
 })
@@ -77,7 +80,9 @@ describe('agentChannelRelayEnv', () => {
     const routed = settings()
     expect(agentChannelRelayEnv('claude', routed, false)).toEqual({
       ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORT}/anthropic`,
-      ANTHROPIC_AUTH_TOKEN: TOKEN
+      ANTHROPIC_AUTH_TOKEN: TOKEN,
+      ANTHROPIC_API_KEY: TOKEN,
+      CLAUDE_CODE_OAUTH_TOKEN: ''
     })
     const official = settings()
     official.agentChannelRelay = { ...official.agentChannelRelay!, official: ['anthropic'] }
@@ -157,5 +162,54 @@ describe('AgentChannelRelay', () => {
     calls.length = 0
     await (await post(TOKEN)).text()
     expect(calls[0].url).toBe('https://a.test/v1/messages')
+  })
+})
+
+it('routes a selected Codex model through Responses with channel auth despite account overrides', async () => {
+  const configured = settings()
+  configured.agentChannels = [
+    {
+      id: 'codex',
+      name: 'Codex test',
+      protocol: 'openai',
+      enabled: true,
+      baseUrl: 'https://channel.test/v1',
+      models: { main: 'default-model' }
+    }
+  ]
+  const env = structuredAgentLaunchEnv('codex', configured, {
+    OPENAI_API_KEY: 'account-key',
+    OPENAI_BASE_URL: 'https://account.test'
+  })
+  const args = codexStructuredLaunchArgs(agentChannelLaunchArgs('codex', configured))
+  expect(args).toContain('model_provider="orca_channel"')
+  expect(args).toContain('model_providers.orca_channel.requires_openai_auth=false')
+  let upstream: { url: string; auth: string | null; model: string } | undefined
+  relay = new AgentChannelRelay({
+    fetch: async (url, init) => {
+      const body =
+        init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init.body)
+      upstream = {
+        url,
+        auth: new Headers(init.headers).get('authorization'),
+        model: JSON.parse(body).model
+      }
+      return Response.json({ id: 'response', output: [] })
+    },
+    readKey: async () => 'upstream-key',
+    keyIds: async () => new Set(['codex'])
+  })
+  await relay.apply(configured)
+  const response = await fetch(`${env.OPENAI_BASE_URL}/responses`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'selected-model', input: 'hello' })
+  })
+  expect(response.status).toBe(200)
+  await response.text()
+  expect(upstream).toEqual({
+    url: 'https://channel.test/v1/responses',
+    auth: 'Bearer upstream-key',
+    model: 'selected-model'
   })
 })

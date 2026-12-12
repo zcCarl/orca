@@ -179,6 +179,18 @@ export class SessionMcpTools {
     return this.front === null && this.usesRelay
   }
 
+  withSessionServer(server: BotToolServer): SessionMcpTools {
+    return new SessionMcpTools(
+      [...this.servers.filter((s) => s.name !== server.name), server],
+      this.env,
+      this.commandEnv,
+      true,
+      new Set([...this.hostNames, server.name]),
+      null,
+      this.botId
+    )
+  }
+
   /** Something the agent gets reaches the relay (a token, or a server addressed through it). */
   get usesRelay(): boolean {
     return (

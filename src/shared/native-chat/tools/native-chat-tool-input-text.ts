@@ -1,7 +1,7 @@
 import { unwrapLoginShellCommand } from './native-chat-tool-preview-prefix'
 import { normalizeToolInput } from './native-chat-tool-summary'
 
-type NativeChatTextInputKey = 'command' | 'cmd' | 'description' | 'url'
+type NativeChatTextInputKey = 'command' | 'cmd' | 'cmds' | 'description' | 'url'
 type NativeChatTextInput = Partial<Record<NativeChatTextInputKey, unknown>>
 
 function isNativeChatTextInput(value: unknown): value is NativeChatTextInput {
@@ -28,6 +28,9 @@ export function nativeChatToolInputText(
   if (typeof field === 'string') {
     return field
   }
+  if (key === 'cmds' && Array.isArray(field) && field.every((part) => typeof part === 'string')) {
+    return field.join('\n')
+  }
   return (key === 'command' || key === 'cmd') &&
     Array.isArray(field) &&
     field.every((part) => typeof part === 'string')
@@ -36,7 +39,10 @@ export function nativeChatToolInputText(
 }
 
 export function nativeChatFullCommand(input: unknown): string | null {
-  const command = nativeChatToolInputText(input, 'command') || nativeChatToolInputText(input, 'cmd')
+  const command =
+    nativeChatToolInputText(input, 'command') ||
+    nativeChatToolInputText(input, 'cmd') ||
+    nativeChatToolInputText(input, 'cmds')
   return command?.trim() ? unwrapLoginShellCommand(command).trim() : null
 }
 

@@ -219,9 +219,21 @@ export function agentChannelRelayEnv(
   if (!hasChannel) {
     return {}
   }
+  const channel = orderAgentChannelCandidates(settings?.agentChannels ?? [], relay, protocol)[0]
   const origin = agentChannelRelayOrigin(relay)
   return protocol === 'anthropic'
-    ? { ANTHROPIC_BASE_URL: `${origin}/anthropic`, ANTHROPIC_AUTH_TOKEN: relay.token }
+    ? {
+        ANTHROPIC_BASE_URL: `${origin}/anthropic`,
+        ANTHROPIC_AUTH_TOKEN: relay.token,
+        ANTHROPIC_API_KEY: relay.token,
+        CLAUDE_CODE_OAUTH_TOKEN: '',
+        ...(channel?.models?.main ? { ANTHROPIC_MODEL: channel.models.main } : {}),
+        ...(channel?.models?.haiku ? { ANTHROPIC_DEFAULT_HAIKU_MODEL: channel.models.haiku } : {}),
+        ...(channel?.models?.sonnet
+          ? { ANTHROPIC_DEFAULT_SONNET_MODEL: channel.models.sonnet }
+          : {}),
+        ...(channel?.models?.opus ? { ANTHROPIC_DEFAULT_OPUS_MODEL: channel.models.opus } : {})
+      }
     : { OPENAI_BASE_URL: `${origin}/openai/v1`, OPENAI_API_KEY: relay.token }
 }
 
@@ -268,7 +280,7 @@ export function mapAgentChannelModel(
     return mapped
   }
   const roles = channel.models
-  if (!roles) {
+  if (!roles || Object.values(roles).includes(model)) {
     return model
   }
   const family = /haiku/i.test(model)
@@ -278,5 +290,5 @@ export function mapAgentChannelModel(
       : /sonnet/i.test(model)
         ? roles.sonnet
         : undefined
-  return family ?? roles.main ?? model
+  return family ?? (/^claude[-.]/i.test(model) ? roles.main : undefined) ?? model
 }

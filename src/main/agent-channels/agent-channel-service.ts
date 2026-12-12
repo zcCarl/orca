@@ -1,7 +1,14 @@
-import { app, ipcMain, net } from 'electron'
+import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
+import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
+import { randomUUID } from 'node:crypto'
+import {
+  normalizeAgentChannels,
+  normalizeAgentChannelRelay
+} from '../../shared/agent-channels/agent-channel-types'
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Store } from '../persistence/loading-store/store'
+import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type {
   AgentChannelBalance,
@@ -30,7 +37,7 @@ import {
 } from './agent-channel-key-store'
 
 function statsPath(): string {
-  return join(app.getPath('userData'), 'agent-channel-stats.json')
+  return join(getAppEnvironment().getPath('userData'), 'agent-channel-stats.json')
 }
 
 function isStats(value: unknown): value is AgentChannelStats {
@@ -60,7 +67,12 @@ async function saveStats(stats: Record<string, AgentChannelStats>): Promise<void
 }
 
 // Electron's fetch follows Orca's proxy settings, unlike Node's.
-const fetchUpstream: FetchLike = (url, init) => net.fetch(url, init)
+let fetchUpstream: FetchLike = (url, init) => fetch(url, init)
+
+export function setAgentChannelFetch(value: FetchLike): void {
+  fetchUpstream = value
+}
+export const fetchAgentChannel: FetchLike = (url, init) => fetchUpstream(url, init)
 
 function modelQueryChannel(query: Record<string, unknown>) {
   const baseUrl = normalizeAgentChannelBaseUrl(query.baseUrl)
@@ -79,7 +91,7 @@ class BalanceBook {
   private readonly balances = new Map<string, AgentChannelBalance>()
   private readonly pending = new Map<string, Promise<void>>()
 
-  constructor(private readonly store: Store) {}
+  constructor(private readonly store: ChannelStore) {}
 
   refresh(id: string): Promise<void> {
     const running = this.pending.get(id)
@@ -123,97 +135,175 @@ class BalanceBook {
   }
 }
 
-function channelSettings(settings: GlobalSettings): AgentChannelSettings {
+function channelSettings(
+  settings: Pick<GlobalSettings, 'agentChannels' | 'agentChannelRelay'>
+): AgentChannelSettings {
   return { agentChannels: settings.agentChannels, agentChannelRelay: settings.agentChannelRelay }
 }
 
 /** Runs the custom-channel relay for this app and serves its Settings IPC. */
-export function startAgentChannelService(store: Store): void {
+type ChannelStore = Pick<
+  RuntimeStore,
+  'getSettings' | 'onSettingsChanged' | 'updateSettings' | 'runDurableMutation'
+>
+const services = new Map<ChannelStore, ReturnType<typeof createAgentChannelService>>()
+
+export function agentChannelService(store: ChannelStore) {
+  let service = services.get(store)
+  if (!service) {
+    service = createAgentChannelService(store)
+    services.set(store, service)
+  }
+  return service
+}
+
+function createAgentChannelService(store: ChannelStore) {
+  getAppEnvironment().onWillQuit(() => {
+    void services.get(store)?.close()
+  })
   const relay = new AgentChannelRelay({
-    fetch: fetchUpstream,
+    fetch: fetchAgentChannel,
     readKey: readAgentChannelKey,
     keyIds: agentChannelKeyIds,
     loadStats,
     saveStats
   })
+  let pending = Promise.resolve()
   const apply = (): void => {
-    void relay.apply(channelSettings(store.getSettings())).catch((error) => {
+    const snapshot = channelSettings(store.getSettings())
+    pending = pending.catch(() => undefined).then(() => relay.apply(snapshot))
+    void pending.catch((error) =>
       console.warn('[agent-channels] failed to apply relay settings', error)
-    })
+    )
   }
   const balances = new BalanceBook(store)
-  const status = async (): Promise<AgentChannelRelayStatus> => balances.attach(await relay.status())
+  const status = async (): Promise<AgentChannelRelayStatus> => {
+    await pending
+    return balances.attach(await relay.status())
+  }
   apply()
-  store.onSettingsChanged((updates) => {
+  const unbind = store.onSettingsChanged?.((updates) => {
     if ('agentChannels' in updates || 'agentChannelRelay' in updates) {
       apply()
-    }
-    if ('agentChannels' in updates) {
-      const ids = new Set((store.getSettings().agentChannels ?? []).map((c) => c.id))
-      void clearAgentChannelKeys(null, ids).catch((error) =>
-        console.warn('[agent-channels] failed to drop removed channel keys', error)
-      )
+      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
     }
   })
-  app.once('will-quit', () => {
-    void relay.dispose()
-  })
-
-  ipcMain.handle('agentChannels:getStatus', () => status())
-  ipcMain.handle('agentChannels:refreshBalance', async (_event, id: unknown) => {
-    await (typeof id === 'string' ? balances.refresh(id) : balances.refreshAll())
-    return status()
-  })
-  ipcMain.handle('agentChannels:saveKey', async (_event, id: unknown, key: unknown) => {
-    if (typeof id !== 'string') {
-      throw new Error('Channel id must be a string')
+  return {
+    ready: async (agent: string) => {
+      await pending
+      if (activeAgentChannel(agent, channelSettings(store.getSettings()))) {
+        const current = await relay.status()
+        if (!current.running) {
+          throw new Error(current.error ?? 'Custom channel relay could not start')
+        }
+      }
+    },
+    settings: () => {
+      const settings = channelSettings(store.getSettings())
+      return {
+        ...settings,
+        agentChannelRelay: settings.agentChannelRelay
+          ? { ...settings.agentChannelRelay, token: '' }
+          : undefined
+      }
+    },
+    update: async (patch: { agentChannels?: unknown; agentChannelRelay?: unknown }) => {
+      if (!store.updateSettings || !store.runDurableMutation) {
+        throw new Error('Host settings are unavailable')
+      }
+      const priorIds = (store.getSettings().agentChannels ?? []).map((c) => c.id)
+      const update = store.updateSettings.bind(store)
+      await store.runDurableMutation(() => {
+        const before = store.getSettings()
+        update(
+          {
+            ...(patch.agentChannels !== undefined
+              ? { agentChannels: normalizeAgentChannels(patch.agentChannels) }
+              : {}),
+            ...(isRecord(patch.agentChannelRelay)
+              ? {
+                  agentChannelRelay: normalizeAgentChannelRelay(
+                    { ...patch.agentChannelRelay, token: before.agentChannelRelay?.token },
+                    randomUUID
+                  )
+                }
+              : {})
+          },
+          { notifyListeners: true }
+        )
+        return {
+          value: undefined,
+          rollback: () => update(channelSettings(before), { notifyListeners: true })
+        }
+      })
+      const currentIds = new Set((store.getSettings().agentChannels ?? []).map((c) => c.id))
+      await clearAgentChannelKeys(priorIds.filter((id) => !currentIds.has(id)))
+      await pending
+    },
+    close: async () => {
+      unbind?.()
+      await pending.catch(() => undefined)
+      await relay.dispose()
+      services.delete(store)
+    },
+    getStatus: status,
+    refreshBalance: async (id: unknown) => {
+      await (typeof id === 'string' ? balances.refresh(id) : balances.refreshAll())
+      return status()
+    },
+    saveKey: async (id: unknown, key: unknown) => {
+      if (typeof id !== 'string') {
+        throw new Error('Channel id must be a string')
+      }
+      await saveAgentChannelKey(id, key)
+      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
+      relay.clearCooldown(id)
+      void balances.refresh(id).catch(() => undefined)
+      return status()
+    },
+    clearKey: async (id: unknown) => {
+      if (typeof id !== 'string') {
+        throw new Error('Channel id must be a string')
+      }
+      await clearAgentChannelKeys([id])
+      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
+      return status()
+    },
+    test: async (id: unknown) => {
+      if (typeof id !== 'string') {
+        throw new Error('Channel id must be a string')
+      }
+      await relay.test(id)
+      return status()
+    },
+    probeEndpoints: async (urls: unknown) => {
+      const valid = Array.isArray(urls)
+        ? urls.flatMap((url) => {
+            const normalized = normalizeAgentChannelBaseUrl(url)
+            return normalized ? [normalized] : []
+          })
+        : []
+      return probeAgentChannelEndpoints(valid.slice(0, 16), fetchUpstream, Date.now)
+    },
+    listModels: async (query: unknown) => {
+      const channel = isRecord(query) ? modelQueryChannel(query) : null
+      if (!channel) {
+        throw new Error('Enter a valid base URL first')
+      }
+      const typed = isRecord(query) && typeof query.key === 'string' ? query.key.trim() : ''
+      const saved =
+        isRecord(query) && typeof query.channelId === 'string'
+          ? await readAgentChannelKey(query.channelId)
+          : null
+      const key = typed || saved
+      if (!key) {
+        throw new Error('Enter the API key first')
+      }
+      return listAgentChannelModels(channel, key, fetchUpstream)
+    },
+    resetStats: async (id: unknown) => {
+      relay.resetStats(typeof id === 'string' ? id : undefined)
+      return status()
     }
-    await saveAgentChannelKey(id, key)
-    relay.clearCooldown(id)
-    void balances.refresh(id).catch(() => undefined)
-    return status()
-  })
-  ipcMain.handle('agentChannels:clearKey', async (_event, id: unknown) => {
-    if (typeof id !== 'string') {
-      throw new Error('Channel id must be a string')
-    }
-    await clearAgentChannelKeys([id])
-    return status()
-  })
-  ipcMain.handle('agentChannels:test', async (_event, id: unknown) => {
-    if (typeof id !== 'string') {
-      throw new Error('Channel id must be a string')
-    }
-    await relay.test(id)
-    return status()
-  })
-  ipcMain.handle('agentChannels:probeEndpoints', (_event, urls: unknown) => {
-    const valid = Array.isArray(urls)
-      ? urls.flatMap((url) => {
-          const normalized = normalizeAgentChannelBaseUrl(url)
-          return normalized ? [normalized] : []
-        })
-      : []
-    return probeAgentChannelEndpoints(valid.slice(0, 16), fetchUpstream, Date.now)
-  })
-  ipcMain.handle('agentChannels:listModels', async (_event, query: unknown) => {
-    const channel = isRecord(query) ? modelQueryChannel(query) : null
-    if (!channel) {
-      throw new Error('Enter a valid base URL first')
-    }
-    const typed = isRecord(query) && typeof query.key === 'string' ? query.key.trim() : ''
-    const saved =
-      isRecord(query) && typeof query.channelId === 'string'
-        ? await readAgentChannelKey(query.channelId)
-        : null
-    const key = typed || saved
-    if (!key) {
-      throw new Error('Enter the API key first')
-    }
-    return listAgentChannelModels(channel, key, fetchUpstream)
-  })
-  ipcMain.handle('agentChannels:resetStats', (_event, id: unknown) => {
-    relay.resetStats(typeof id === 'string' ? id : undefined)
-    return status()
-  })
+  }
 }

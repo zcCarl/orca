@@ -1,3 +1,4 @@
+import { isAgentShellTool } from './agent-shell-output'
 // Shared tool activity/copy for direct English mobile rows and desktop i18n fallbacks.
 
 import { createToolInputDisplay } from './native-chat-tool-summary'
@@ -41,7 +42,7 @@ export const COMMAND_TOOL_NAMES: ReadonlySet<string> = new Set([
 ])
 
 export function isCommandToolName(name: string): boolean {
-  return COMMAND_TOOL_NAMES.has(name.trim().toLowerCase())
+  return isAgentShellTool(name) || COMMAND_TOOL_NAMES.has(name.trim().toLowerCase())
 }
 
 export type NativeChatActiveToolDescriptor = {

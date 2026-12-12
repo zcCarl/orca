@@ -1,3 +1,5 @@
+import { RefreshingIcon } from './channels/RefreshingIcon'
+import { MobileChannelsSection } from './channels/MobileChannelsSection'
 import { useEffect, useState, useCallback } from 'react'
 import { View, ScrollView, ActivityIndicator } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -358,6 +360,7 @@ export function MobileAccountsScreen() {
           { paddingBottom: insets.bottom + spacing.xl }
         ]}
       >
+        <MobileChannelsSection key={hostId} client={client} connected={connState === 'connected'} />
         {!showsAccounts ? (
           <MobileAccountsLoadState
             connState={connState}
@@ -416,8 +419,4 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
-}
-
-function RefreshingIcon({ color }: { color?: string }) {
-  return <ActivityIndicator size="small" color={color} />
 }

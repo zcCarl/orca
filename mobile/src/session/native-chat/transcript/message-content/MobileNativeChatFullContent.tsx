@@ -1,3 +1,7 @@
+import {
+  agentShellOutput,
+  hasAgentShellOutput
+} from '../../../../../../src/shared/native-chat/tools/agent-shell-output'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Pressable, Text, View, type TextStyle } from 'react-native'
 import { truncateToolDetail } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-summary'
@@ -128,7 +132,13 @@ export function MobileNativeChatToolOutput({
           selectable={INLINE_TEXT_SELECTION}
           style={[toolStyles.codeText, type, isError && toolStyles.errorText]}
         >
-          {full ? full.head : expanded ? output : truncateToolDetail(output)}
+          {full
+            ? hasAgentShellOutput(body)
+              ? (agentShellOutput(full.head)?.text ?? full.head)
+              : full.head
+            : expanded
+              ? output
+              : truncateToolDetail(output)}
         </Text>
       </MobileNativeChatOwnedScrollView>
       {partial ? (

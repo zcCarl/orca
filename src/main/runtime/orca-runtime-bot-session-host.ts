@@ -49,6 +49,10 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
   /** The structured host's bot side: their sessions' tools and memory, Look around, and the queued-message gate. */
   protected botStructuredSessionHostDeps(store: () => RuntimeStore) {
     return {
+      agentShell: {
+        enabled: () => store().getSettings().experimentalAgentShell === true,
+        subscribe: (listener: () => void) => store().onSettingsChanged?.(listener) ?? (() => {})
+      },
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
         this.botItems.owedCommentAttachmentUploads(stateDirectory, root),
       ...botStructuredSessionWiring({

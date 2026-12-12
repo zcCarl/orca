@@ -1,3 +1,4 @@
+import { agentShellResult, isAgentShellTool } from './agent-shell-output'
 import { agentJournalToolCallLifecycle } from '../../agent-session/journal/agent-journal-tool-call-lifecycle'
 import {
   isToolCallBlock,
@@ -32,11 +33,14 @@ export function nativeChatToolLineView(
   result?: NativeChatToolResultBlock
 ): NativeChatToolLineView {
   const call = isToolCallBlock(block) ? block : undefined
-  const label = call ? nativeChatToolLineLabel(call, result) : null
-  const body = call ? result : block.type === 'tool-result' ? block : undefined
+  let body = call ? result : block.type === 'tool-result' ? block : undefined
+  if (call && body && isAgentShellTool(call.name, call.mcpIdentity)) {
+    body = agentShellResult(body)
+  }
+  const label = call ? nativeChatToolLineLabel(call, body) : null
   // A call the reader stopped was cut short, not failed.
   const lifecycle = call ? agentJournalToolCallLifecycle(call) : null
-  const failed = lifecycle === 'failed' || (lifecycle !== 'interrupted' && result?.isError === true)
+  const failed = lifecycle === 'failed' || (lifecycle !== 'interrupted' && body?.isError === true)
   const results = call ? toolWebSearchResults(call.webSearchResults) : NO_SEARCH_RESULTS
   // An edit that has not landed has no output yet, but the change it proposes is worth opening.
   const hasDetail =

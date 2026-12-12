@@ -1,3 +1,5 @@
+import { useAgentChannelsApi } from './agent-channels-api'
+import type { AgentChannelsApi } from '../../../../../../preload/api/agent-channels/agent-channels-bridge'
 import { useState } from 'react'
 import type React from 'react'
 import { Check, Gauge, Plus } from 'lucide-react'
@@ -19,11 +21,12 @@ type Props = {
 }
 
 async function probe(
+  api: AgentChannelsApi,
   urls: readonly string[],
   done: (results: AgentChannelEndpointProbe[]) => void
 ): Promise<void> {
   try {
-    done(await window.api.agentChannels.probeEndpoints([...urls]))
+    done(await api.probeEndpoints([...urls]))
   } catch {
     done(urls.map((url) => ({ url, ok: false })))
   }
@@ -32,6 +35,7 @@ async function probe(
 /** Request address plus cc-switch's "manage and speed test" list of candidate endpoints. */
 export function AgentChannelEndpointField(props: Props): React.JSX.Element {
   const t = useTranslate()
+  const api = useAgentChannelsApi()
   const [open, setOpen] = useState(false)
   const [extra, setExtra] = useState<string[]>([])
   const [draft, setDraft] = useState('')
@@ -41,7 +45,7 @@ export function AgentChannelEndpointField(props: Props): React.JSX.Element {
   const urls = [...new Set([...(current ? [current] : []), ...props.candidates, ...extra])]
   const runTest = (): void => {
     setTesting(true)
-    void probe(urls, (list) => {
+    void probe(api, urls, (list) => {
       setResults(Object.fromEntries(list.map((r) => [r.url, r])))
       setTesting(false)
     })

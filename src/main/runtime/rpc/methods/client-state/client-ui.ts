@@ -1,3 +1,4 @@
+import { AGENT_CHANNEL_METHODS } from './agent-channels'
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
 import { JiraQuickFilterStateParam } from '../../../../../shared/rpc-contract/jira/jira-quick-filter-params'
 import {
@@ -50,6 +51,7 @@ function uiForCaller(
 }
 
 export const CLIENT_UI_METHODS = [
+  ...AGENT_CHANNEL_METHODS,
   defineMethod({
     name: 'ui.getJiraQuickFilters',
     permission: 'workspace',
@@ -121,6 +123,9 @@ export const CLIENT_UI_METHODS = [
     params: SettingsUpdate,
     handler: async (params, context) => {
       const { runtime, callerScope, clientKind, caller, plugin } = context
+      if (params.experimentalAgentShell !== undefined && (!isPersonCaller(context) || plugin)) {
+        throw new InvalidArgumentError('Change command acceleration from Orca Settings.')
+      }
       // A person at a paired desktop app: never the orca CLI (this host's or a pairing's), a phone or a browser.
       if (
         PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS.some((key) => params[key] !== undefined) &&

@@ -1,3 +1,8 @@
+import { AgentShellSetting } from './AgentShellSetting'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
@@ -27,6 +32,7 @@ import {
 const MS_PER_MINUTE = 60 * 1000
 
 type ExperimentalPaneProps = {
+  hostScope?: SettingsHostScope
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
   /** Unlocked by Option-clicking the Experimental title. */
@@ -38,6 +44,7 @@ type ExperimentalPaneProps = {
 export function ExperimentalPane({
   settings,
   updateSettings,
+  hostScope = LOCAL_SETTINGS_HOST_SCOPE,
   hiddenExperimentalUnlocked = false,
   optInOnlyExperimentRows
 }: ExperimentalPaneProps): React.JSX.Element {
@@ -67,6 +74,13 @@ export function ExperimentalPane({
   return (
     <div className="space-y-8">
       <SettingsGroup>
+        {matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().agentShell]) ? (
+          <AgentShellSetting
+            settings={settings}
+            updateSettings={updateSettings}
+            hostScope={hostScope}
+          />
+        ) : null}
         {showAgentDashboard ? (
           <AgentDashboardExperimentalSetting settings={settings} updateSettings={updateSettings} />
         ) : null}

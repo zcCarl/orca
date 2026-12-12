@@ -1,4 +1,5 @@
 import type { AgentModelCatalogRunningAccountDeps } from '../../../native-chat/agent-model-catalog/agent-model-catalog-running-account'
+import { withAgentChannelCatalog } from '../../../agent-channels/agent-channel-model-catalog'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentSessionPinnedLaunchDirectory } from '../records/agent-session-record-launch-directory'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -58,7 +59,11 @@ export function registeredModelCatalogDiscovery(
     const { agent } = registration.definition
     const discovery = registration.modelCatalog(context)
     if (discovery.kind === 'probe') {
-      probes[agent] = discovery.probe
+      probes[agent] = withAgentChannelCatalog(
+        agent,
+        discovery.probe,
+        () => context.deps.resolveAgentCommandSettings?.() ?? {}
+      )
       if (discovery.listingNamesConfiguredModel) {
         listingNamesConfiguredModel.add(agent)
       }
@@ -87,27 +92,26 @@ export async function modelCatalogHostDeps(input: {
   if (!deps.resolveAgentAccountHome) {
     return {}
   }
-  return {
-    modelCatalog: createAgentModelCatalogService({
-      store: agentModelCatalogStore,
-      getConversation: (id) => input.store.getConversation(id) ?? undefined,
-      getRecord: (id) => input.store.getRecord(id) ?? undefined,
-      drivesRecord: (record) => agentDrivesSession(input.agents, record),
-      resolveAccountHome: deps.resolveAgentAccountHome,
-      ...structuredAgentModelCatalogAccountReads(input.host),
-      recordWorkspacePath: async (record) =>
-        agentSessionPinnedLaunchDirectory(record) ??
-        (await deps.resolveWorkspacePath(record.location.workspaceId).catch(() => null)),
-      agentReadsProjectModelConfig,
-      workspaceMayOverrideDefaultModel,
-      hasChatRecords: (agent) =>
-        input.store.listConversations().some((record) => record.provider === agent),
-      ...registeredModelCatalogDiscovery(input.registrations, {
-        deps,
-        environment: input.environment
-      })
+  const modelCatalog = createAgentModelCatalogService({
+    store: agentModelCatalogStore,
+    getConversation: (id) => input.store.getConversation(id) ?? undefined,
+    getRecord: (id) => input.store.getRecord(id) ?? undefined,
+    drivesRecord: (record) => agentDrivesSession(input.agents, record),
+    resolveAccountHome: deps.resolveAgentAccountHome,
+    ...structuredAgentModelCatalogAccountReads(input.host),
+    recordWorkspacePath: async (record) =>
+      agentSessionPinnedLaunchDirectory(record) ??
+      (await deps.resolveWorkspacePath(record.location.workspaceId).catch(() => null)),
+    agentReadsProjectModelConfig,
+    workspaceMayOverrideDefaultModel,
+    hasChatRecords: (agent) =>
+      input.store.listConversations().some((record) => record.provider === agent),
+    ...registeredModelCatalogDiscovery(input.registrations, {
+      deps,
+      environment: input.environment
     })
-  }
+  })
+  return { modelCatalog }
 }
 
 type SessionAccess = {

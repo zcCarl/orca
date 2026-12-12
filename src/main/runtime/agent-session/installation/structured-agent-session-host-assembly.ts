@@ -38,12 +38,15 @@ import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-sessi
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
 import { toolFreeSession } from '../../../bots/bot-look-around-policy'
+import { wireSessionShell } from '../../../agent-shell/session-shell-wiring'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
   { journalDatabase, store }: OpenedAgentSessionRecordStore,
   catalogOwner: CatalogOwner
 ): Promise<InstalledRuntime> {
+  const shell = wireSessionShell(deps, store)
+  deps = { ...deps, resolveSessionToolServers: shell.resolve }
   const envResolvers = catalogOwner.environment
   let host: StructuredAgentSessionHost | null = null
   let chatFileCleanup: ChatFileCleanup | null = null
@@ -120,11 +123,20 @@ export async function installOnJournal(
     ...(deps.onIdleProviderDeath ? { onIdleProviderDeath: deps.onIdleProviderDeath } : {}),
     ...(deps.onUserClosedProvider ? { onUserClosedProvider: deps.onUserClosedProvider } : {}),
     onChildEnded: (sessionId) => {
+      shell.service.release(sessionId)
       const record = store.getRecord(sessionId)
       return record && chatFileCleanup ? chatFileCleanup.chatAgentEnded(record) : Promise.resolve()
     },
     observeCommittedRows: observePRWatchCommittedRows,
-    ...(deps.onSessionStatusChanged ? { onSessionStatusChanged: deps.onSessionStatusChanged } : {}),
+    onSessionStatusChanged: (summary, options) => {
+      if (summary.stopping) {
+        shell.service.endTurn(summary.sessionId, true)
+      } else if (summary.hostExecutionOwned && summary.status === 'working') {
+        shell.service.beginTurn(summary.sessionId)
+        void shell.service.prewarm(summary.sessionId)
+      }
+      deps.onSessionStatusChanged?.(summary, options)
+    },
     ...(deps.readWorkerDockPresence ? { readWorkerDockPresence: deps.readWorkerDockPresence } : {}),
     ...(deps.sessionMembershipCurrent
       ? { sessionMembershipCurrent: deps.sessionMembershipCurrent }
@@ -221,6 +233,7 @@ export async function installOnJournal(
   let stopCommands: (() => void) | undefined
   let detachCatalog: (() => void) | undefined
   try {
+    shell.bindCompletions(host)
     turnAttention = deps.createTurnAttention?.()
     if (turnAttention) {
       const installed = host
@@ -262,6 +275,7 @@ export async function installOnJournal(
     setStructuredAgentSessionHost(host)
     turnAttention?.start()
   } catch (error) {
+    await shell.close()
     turnAttention?.stop()
     stopTurnAttention?.()
     detachCatalog?.()
@@ -287,7 +301,7 @@ export async function installOnJournal(
       detachCatalog?.()
       stopCommands?.()
       stopChatFileSweep?.()
-      return namingStopped
+      return Promise.all([namingStopped, shell.close()]).then(() => undefined)
     }
   }
 }

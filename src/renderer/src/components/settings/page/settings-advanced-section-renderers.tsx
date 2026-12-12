@@ -91,6 +91,7 @@ export function renderExperimentalSettingsSection(
     >
       {view.isSectionMounted('experimental') ? (
         <ExperimentalPane
+          hostScope={model.settingsHostScope}
           settings={model.settings}
           updateSettings={model.updateSettings}
           hiddenExperimentalUnlocked={model.hiddenExperimentalUnlocked}

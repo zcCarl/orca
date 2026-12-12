@@ -1714,6 +1714,14 @@
         "loadFailed": "无法加载此主机保存的 Gitea 服务器 URL。",
         "retryLoad": "重试"
       }
+    },
+    "experimental": {
+      "agentShell": {
+        "title": "Agent 命令加速",
+        "description": "在当前主机复用 Bash 工作进程执行独立命令和批量命令。对新启动的 Agent 生效；受限会话仅允许简单的工作区读取，其他命令仍使用原有审批流程。需要 Bash。",
+        "search": "在执行主机上复用 Bash 工作进程，执行独立命令。",
+        "keywords": "shell bash batch fastshell 命令加速 快速命令"
+      }
     }
   },
   "menu": {
@@ -31795,7 +31803,7 @@
   },
   "agentChannels": {
     "title": "自定义渠道",
-    "description": "让 Claude Code 和 Codex 走你自己的 API 中转。Orca 在本机运行一个中转服务，渠道出错时自动切换、让失败的渠道冷却，并统计用量；切换对运行中的会话立即生效，无需重启。",
+    "description": "让 Claude Code 和 Codex 使用你自己的 API 中转，支持故障切换、失败冷却和用量统计。切换提供方或默认模型后，请重启已有 Agent 进程。",
     "relay": {
       "enable": "使用自定义渠道",
       "off": "已关闭，代理使用各自的配置",
@@ -31822,7 +31830,7 @@
     "empty": "还没有渠道",
     "testAll": "全部测试",
     "resetStats": "重置统计",
-    "footer": "仅对在本机启动的代理生效。Codex 需使用 API key 登录才会读取 OPENAI_BASE_URL",
+    "footer": "适用于在所选主机运行的对话，包括从手机打开的对话。",
     "confirmDelete": "删除渠道“{{name}}”及其保存的 key？",
     "badge": {
       "preferred": "首选",
@@ -31945,6 +31953,8 @@
       "hint": "渠道之间切换立即生效；切到或切回官方账号，对之后新开的会话生效。",
       "refresh": "刷新余额",
       "manage": "管理渠道…"
-    }
+    },
+    "hostUnavailable": "当前主机不可用。",
+    "loading": "正在加载自定义渠道…"
   }
 }

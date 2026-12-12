@@ -9,39 +9,37 @@ const store = createEncryptedApiKeyFileStore({
   logScope: 'agent-channels'
 })
 
-let cache: Record<string, string> | null = null
+let writing = Promise.resolve()
+function mutateKeys(action: () => Promise<void>): Promise<void> {
+  const next = writing.catch(() => undefined).then(action)
+  writing = next
+  return next
+}
 
 async function readAll(): Promise<Record<string, string>> {
-  if (cache) {
-    return cache
+  const raw = await store.read()
+  const parsed: unknown = raw ? JSON.parse(raw) : {}
+  if (!isRecord(parsed) || Object.values(parsed).some((key) => typeof key !== 'string')) {
+    throw new Error('Saved channel keys could not be read. The original file has been preserved.')
   }
-  let parsed: unknown = {}
-  try {
-    const raw = await store.read()
-    parsed = raw ? JSON.parse(raw) : {}
-  } catch (error) {
-    // Sealed by another Orca profile or machine: those keys cannot be used here, so start empty and let a re-save overwrite.
-    console.warn('[agent-channels] saved channel keys are unreadable here', error)
-    parsed = {}
-  }
-  const entries = isRecord(parsed)
-    ? Object.entries(parsed).filter((e): e is [string, string] => typeof e[1] === 'string')
-    : []
-  cache = Object.fromEntries(entries)
-  return cache
+  return Object.fromEntries(
+    Object.entries(parsed).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string'
+    )
+  )
 }
 
 async function writeAll(keys: Record<string, string>): Promise<void> {
-  cache = null
   await (Object.keys(keys).length === 0 ? store.clear() : store.save(JSON.stringify(keys)))
-  cache = keys
 }
 
 export async function readAgentChannelKey(id: string): Promise<string | null> {
+  await writing.catch(() => undefined)
   return (await readAll())[id] ?? null
 }
 
 export async function agentChannelKeyIds(): Promise<Set<string>> {
+  await writing.catch(() => undefined)
   return new Set(Object.keys(await readAll()))
 }
 
@@ -53,7 +51,7 @@ export async function saveAgentChannelKey(id: string, key: unknown): Promise<voi
   if (!trimmed || /[\r\n]/.test(trimmed)) {
     throw new Error('Channel key must be a single non-empty line')
   }
-  await writeAll({ ...(await readAll()), [id]: trimmed })
+  await mutateKeys(async () => writeAll({ ...(await readAll()), [id]: trimmed }))
 }
 
 /** Drops keys for removed channels too, when given the ids still saved. */
@@ -61,11 +59,16 @@ export async function clearAgentChannelKeys(
   ids: readonly string[] | null,
   keep?: Set<string>
 ): Promise<void> {
-  const current = { ...(await readAll()) }
-  for (const id of Object.keys(current)) {
-    if ((ids && ids.includes(id)) || (keep && !keep.has(id))) {
-      delete current[id]
-    }
+  if (ids?.length === 0 && !keep) {
+    return
   }
-  await writeAll(current)
+  await mutateKeys(async () => {
+    const current = { ...(await readAll()) }
+    for (const id of Object.keys(current)) {
+      if ((ids && ids.includes(id)) || (keep && !keep.has(id))) {
+        delete current[id]
+      }
+    }
+    await writeAll(current)
+  })
 }

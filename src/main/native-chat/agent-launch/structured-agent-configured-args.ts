@@ -8,11 +8,15 @@ import {
 import { tokenizeStartupCommand } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { resolveLocalWindowsAgentStartupShell } from '../../../shared/shell/launch/windows-terminal-shell'
 import { resolveCachedWindowsTerminalShell } from '../../pty/shell-startup/git-bash'
+import { agentChannelLaunchArgs } from '../../../shared/agent-channels/agent-channel-launch'
+import type { AgentChannelSettings } from '../../../shared/agent-channels/agent-channel-types'
 
 /** Match terminal argument grouping before filtering provider-owned flags. */
 export function structuredAgentConfiguredArgs(
   agent: string,
-  settings: AgentLaunchProfileSettings & Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
+  settings: AgentLaunchProfileSettings &
+    AgentChannelSettings &
+    Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
   platform: NodeJS.Platform = process.platform
 ): string[] {
   const shell =
@@ -37,5 +41,5 @@ export function structuredAgentConfiguredArgs(
   if (!parsed.ok) {
     throw new Error(`${agent} Arguments are invalid: ${parsed.error}`)
   }
-  return parsed.tokens
+  return [...parsed.tokens, ...agentChannelLaunchArgs(agent, settings)]
 }

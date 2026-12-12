@@ -44,7 +44,7 @@ export function structuredAgentLaunchEnv(
         ...agentChannelRelayEnv(agent, settings, false)
       }
     : {}
-  return overlayEnvironmentVariables(
+  const merged = overlayEnvironmentVariables(
     overlayEnvironmentVariables(
       configuredProxyEnvUnder(settings, [agentEnv, accountEnv]),
       agentEnv,
@@ -53,6 +53,7 @@ export function structuredAgentLaunchEnv(
     accountEnv,
     platform
   )
+  return overlayEnvironmentVariables(merged, agentChannelRelayEnv(agent, settings, false), platform)
 }
 
 /** The same overlay for a launch that has no account binding yet. */
