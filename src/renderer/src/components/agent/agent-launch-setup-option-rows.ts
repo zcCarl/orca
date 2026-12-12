@@ -269,7 +269,10 @@ export function agentLaunchSetupModelRows(
   legacyExpanded: boolean,
   modelInArguments: boolean
 ) {
-  type Row = { id: string; label: string; description?: string; legacy?: boolean; unlisted?: true }
+  type Row = Pick<AgentPickerModel, 'id' | 'label' | 'description' | 'channel'> & {
+    legacy?: boolean
+    unlisted?: true
+  }
   const sections = modelPickerSections({
     models,
     current: currentModel,
@@ -292,6 +295,7 @@ export function agentLaunchSetupModelRows(
   const details = nativeChatModelDuplicateNameDetails(
     [...rows, ...shownLegacy].map((row) => ({
       value: row.id,
+      channel: row.channel,
       label: row.label,
       description: row.description
     })),

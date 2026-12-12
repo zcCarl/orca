@@ -13,7 +13,8 @@ export function mergedAgentModelCatalogModels(
   configured: AgentModelCatalogConfiguredDefault | null,
   modelSpecificEfforts = false
 ): AgentSessionModelOption[] {
-  const liveIsNewer = live !== null && (discovered === null || live.at >= discovered.at)
+  const grouped = discovered?.models.some((model) => model.channel !== undefined)
+  const liveIsNewer = !grouped && live !== null && (discovered === null || live.at >= discovered.at)
   const newer = liveIsNewer ? live : discovered
   const older = liveIsNewer ? discovered : live
   return (newer?.models ?? []).map((model) => {

@@ -179,6 +179,7 @@ export type StructuredAgentSessionAcquireInput = Pick<
     recordPhase?: AgentSessionCreatePhaseRecorder
     /** Persist process identity before handshake so mid-start crashes leave a recoverable owner; returned process must match. */
     onSpawned?: (process: AgentSessionProcessIdentity) => Promise<void>
+    channelSelection?: { model: string; useDefault: boolean }
   }
 
 export type StructuredAgentSessionSetOptionInput = {

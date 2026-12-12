@@ -20,6 +20,7 @@ import {
 import { mobileNativeChatSessionOptionSay } from './native-chat-session-option-copy'
 import {
   browsedSelectItems,
+  channelSelectItems,
   selectItemRow,
   selectListItemKey,
   type SelectListItem
@@ -68,14 +69,16 @@ export function MobileNativeChatModelSearchList({
     const texts = nativeChatModelSearchIndex(choices, (choice) =>
       nativeChatSessionChoiceLabel(choice, say, model.id)
     )
-    items = modelPickerSections({
-      models: choices.filter((choice) => matches(texts.get(choice.value) ?? '')),
-      current: [
-        model.fallbackModel,
-        model.kind.type === 'select' ? model.kind.currentValue : undefined
-      ],
-      query
-    }).rows
+    items = channelSelectItems(
+      modelPickerSections({
+        models: choices.filter((choice) => matches(texts.get(choice.value) ?? '')),
+        current: [
+          model.fallbackModel,
+          model.kind.type === 'select' ? model.kind.currentValue : undefined
+        ],
+        query
+      }).rows
+    )
   } else {
     items = browsedSelectItems(model, moreChoices)
   }
@@ -83,7 +86,8 @@ export function MobileNativeChatModelSearchList({
     Keyboard.dismiss()
     onSetOption(value)
   }
-  const only = matches && items.length === 1 ? items[0] : undefined
+  const selectable = items.filter((item) => typeof item !== 'string' && !('heading' in item))
+  const only = matches && selectable.length === 1 ? selectable[0] : undefined
   return (
     <>
       <MobileSearchField
@@ -93,7 +97,13 @@ export function MobileNativeChatModelSearchList({
         autoFocus={autoFocus}
         returnKeyType="done"
         onSubmitEditing={() => {
-          if (only && typeof only !== 'string' && !disabled && model.settable) {
+          if (
+            only &&
+            typeof only !== 'string' &&
+            !('heading' in only) &&
+            !disabled &&
+            model.settable
+          ) {
             pick(only.value)
           }
         }}

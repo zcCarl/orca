@@ -46,15 +46,24 @@ it('admits saved channel models under their own scope and preserves unreadable c
       cooldownSeconds: 60
     }
   }
-  const original: AgentModelCatalogProbe = Object.assign(
-    async () => ({ origin: 'probe' as const, models: [] }),
-    {
-      resolve: async () => ({
-        identity: 'official',
-        run: async () => ({ origin: 'probe' as const, models: [] })
-      })
-    }
-  )
+  settings.agentChannels!.push({
+    id: 'b',
+    name: 'B',
+    enabled: true,
+    protocol: 'openai',
+    baseUrl: 'https://b.fixture.test',
+    models: { main: 'custom-one' }
+  })
+  const official = {
+    origin: 'probe' as const,
+    models: [{ id: 'custom-one', label: 'Official model', isDefault: true, efforts: [] }]
+  }
+  const original: AgentModelCatalogProbe = Object.assign(async () => official, {
+    resolve: async () => ({
+      identity: 'official',
+      run: async () => official
+    })
+  })
   const probe = withAgentChannelCatalog('codex', original, () => settings)
   const store = new AgentModelCatalogStore()
   const service = createAgentModelCatalogService({
@@ -82,7 +91,11 @@ it('admits saved channel models under their own scope and preserves unreadable c
     })
     expect(first).toMatchObject({
       origin: 'probe',
-      models: [{ id: 'custom-one', isDefault: true }]
+      models: [
+        { id: 'orca-channel::custom-one', isDefault: false, channel: { id: null } },
+        { id: 'orca-channel:a:custom-one', isDefault: true, channel: { id: 'a', name: 'A' } },
+        { id: 'orca-channel:b:custom-one', isDefault: false, channel: { id: 'b', name: 'B' } }
+      ]
     })
     settings.agentChannels![0] = { ...settings.agentChannels![0], models: { main: 'custom-two' } }
     store.expireLaunchScopes((agent) => agent === 'codex')
@@ -94,11 +107,31 @@ it('admits saved channel models under their own scope and preserves unreadable c
     })
     expect(second).toMatchObject({
       origin: 'probe',
-      models: [{ id: 'custom-two', isDefault: true }]
+      models: [
+        { id: 'orca-channel::custom-one', isDefault: false },
+        { id: 'orca-channel:a:custom-two', isDefault: true },
+        { id: 'orca-channel:b:custom-one', isDefault: false }
+      ]
     })
     if (second.origin !== 'unknown') {
-      expect(second.models.map((model) => model.id)).toEqual(['custom-two'])
+      expect(second.models.map((model) => model.id)).toEqual([
+        'orca-channel::custom-one',
+        'orca-channel:a:custom-two',
+        'orca-channel:b:custom-one'
+      ])
     }
+    const unavailableOfficial = withAgentChannelCatalog(
+      'codex',
+      async () => {
+        throw new Error('Official account unavailable')
+      },
+      () => settings
+    )
+    expect(await unavailableOfficial({ variable: 'CODEX_HOME', path: home.path })).toMatchObject({
+      complete: true,
+      accountKnown: true,
+      models: [{ id: 'orca-channel:a:custom-two' }, { id: 'orca-channel:b:custom-one' }]
+    })
     const path = join(home.path, '.orca', 'agent-channel-keys.enc')
     await writeFile(path, 'unreadable-original-credentials')
     await expect(saveAgentChannelKey('a', 'replacement')).rejects.toThrow()

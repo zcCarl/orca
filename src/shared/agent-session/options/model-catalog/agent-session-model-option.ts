@@ -1,6 +1,7 @@
 import type { AgentSessionOptionChoice } from '../../agent-session-wire'
 
 export type AgentSessionModelOption = {
+  channel?: { id: string | null; name: string }
   resolvedModel?: string | null
   effortsKnown?: false
   id: string

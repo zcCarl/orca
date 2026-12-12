@@ -30,6 +30,7 @@ import {
   tokenizeStartupCommand
 } from '../../../agent-launch/startup/tui-agent-startup-shell'
 import { decodeCatalogOptionValue } from '../selection/structured-agent-session-option-codec'
+import { parseAgentChannelModelId } from '../../../agent-channels/agent-channel-model-selection'
 
 export type ResolvedSessionOptionLaunch = {
   args: string[]
@@ -129,14 +130,21 @@ export function resolveAgentSessionOptionLaunch(
   permissionTrailingArgs = trailingAgentArgs,
   modelContext?: string
 ): ResolvedSessionOptionLaunch {
+  const channelModel =
+    (agent === 'claude' || agent === 'codex') && typeof values?.model === 'string'
+      ? parseAgentChannelModelId(values.model)
+      : null
   const resolved = resolveModelOptionLaunch(
     agent,
-    values,
+    channelModel ? { ...values, model: channelModel.model } : values,
     trailingAgentArgs,
     includeCatalogDefaults,
     permissionTrailingArgs,
     modelContext
   )
+  if (channelModel && values?.model && resolved.appliedValues.model !== undefined) {
+    resolved.appliedValues.model = values.model
+  }
   const permission = readLaunchPermissionChoice(values)
   if (!permission || !isTuiAgent(agent) || !agentPermissionHasTerminalChoice(agent, permission)) {
     return resolved

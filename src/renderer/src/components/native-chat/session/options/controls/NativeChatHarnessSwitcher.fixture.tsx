@@ -1,3 +1,4 @@
+import { agentChannelModelId } from '../../../../../../../shared/agent-channels/agent-channel-model-selection'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
@@ -179,8 +180,8 @@ export const customChannel = defineFixture({
           valueSource: 'reported',
           kind: {
             type: 'select',
-            currentValue: 'channel-model-one',
-            choices: [{ value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' }]
+            currentValue: agentChannelModelId('team', 'gpt-6.2-sol'),
+            choices: [{ value: agentChannelModelId('team', 'gpt-6.2-sol'), label: 'GPT-6.2-Sol' }]
           }
         }
       ]}
@@ -191,17 +192,24 @@ export const customChannel = defineFixture({
         switching: false,
         entries: [
           {
-            ...makeEntry('codex', 'Codex', [], 'channel-model-one'),
+            ...makeEntry('codex', 'Codex', [], agentChannelModelId('team', 'gpt-6.2-sol')),
             catalog: {
               origin: 'probe',
               fetchedAt: 1,
-              models: ['channel-model-one', 'channel-model-two'].map((id) => ({
-                id,
-                label: id,
-                isDefault: id === 'channel-model-one',
-                efforts: [],
-                effortsKnown: false
-              }))
+              models: [
+                { id: null, name: 'Official' },
+                { id: 'team', name: 'Team API' },
+                { id: 'backup', name: 'Personal API' }
+              ].flatMap((channel) =>
+                ['gpt-6.2-sol', 'gpt-6-mini'].map((id) => ({
+                  id: agentChannelModelId(channel.id, id),
+                  label: id,
+                  channel,
+                  isDefault: channel.id === null && id === 'gpt-6.2-sol',
+                  efforts: [],
+                  effortsKnown: false as const
+                }))
+              )
             }
           }
         ],

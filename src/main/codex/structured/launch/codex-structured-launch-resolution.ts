@@ -1,4 +1,5 @@
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
+import { parseAgentChannelModelId } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { pinProviderRelayFront } from '../../../provider-relay/provider-relay-front-pins'
 import { agentOwnMcpServerNames } from '../../../mcp-servers/agent-own-mcp-server-names'
@@ -50,7 +51,7 @@ import {
 } from '../../../native-chat/agent-session-journal/journal-provider-turn-saved'
 
 export type CodexStructuredLaunchPartDeps = {
-  resolveLaunchArgs: () => Promise<string[]> | string[]
+  resolveLaunchArgs: (selectedModel?: string) => Promise<string[]> | string[]
   savedSession: SavedProviderTurnReads
   /** The selected account's home, prepared for this start in `launchDirectory`; null keeps the record's. */
   prepareLaunchAccountHome?: (
@@ -153,11 +154,12 @@ export function codexStructuredLaunchPart(
       resolveEnvironment: basis.environment
     })
     const environment = await basis.environment()
-    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
+    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs(basis.selectedModel))
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
     // Match the first turn's model to avoid duplicate prompt injection on a model switch.
     const model = record.options?.model
+    const channel = parseAgentChannelModelId(basis.selectedModel)
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
     const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
@@ -237,6 +239,9 @@ export function codexStructuredLaunchPart(
           ? {}
           : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }),
         ...(model ? { model } : {}),
+        ...(channel
+          ? { modelProvider: channel.channelId === null ? 'openai' : 'orca_channel' }
+          : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),
         // Refused even empty: a project linked later must then reach it as a list with paths.

@@ -1,5 +1,9 @@
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
+import {
+  agentChannelSelectionSettings,
+  parseAgentChannelModelId
+} from '../../shared/agent-channels/agent-channel-model-selection'
 import { randomUUID } from 'node:crypto'
 import {
   normalizeAgentChannels,
@@ -189,9 +193,17 @@ function createAgentChannelService(store: ChannelStore) {
     }
   })
   return {
-    ready: async (agent: string) => {
+    ready: async (agent: string, model?: string) => {
+      if (parseAgentChannelModelId(model)?.channelId === null) {
+        return
+      }
       await pending
-      if (activeAgentChannel(agent, channelSettings(store.getSettings()))) {
+      if (
+        activeAgentChannel(
+          agent,
+          agentChannelSelectionSettings(agent, channelSettings(store.getSettings()), model)
+        )
+      ) {
         const current = await relay.status()
         if (!current.running) {
           throw new Error(current.error ?? 'Custom channel relay could not start')

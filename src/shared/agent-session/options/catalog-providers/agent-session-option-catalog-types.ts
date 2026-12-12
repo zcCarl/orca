@@ -47,6 +47,7 @@ export type CatalogOption = {
 }
 
 export type CatalogModel = {
+  channel?: { id: string | null; name: string }
   effortsKnown?: false
   declaredDefaultEffort?: string | null
   id: string

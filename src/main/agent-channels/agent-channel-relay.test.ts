@@ -1,4 +1,5 @@
 import { agentChannelLaunchArgs } from '../../shared/agent-channels/agent-channel-launch'
+import { agentChannelModelId } from '../../shared/agent-channels/agent-channel-model-selection'
 import { structuredAgentLaunchEnv } from '../runtime/agent-session/environment/structured-agent-launch-env'
 import { codexStructuredLaunchArgs } from '../codex/structured/launch/codex-structured-launch-args'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -92,6 +93,44 @@ describe('agentChannelRelayEnv', () => {
 })
 
 describe('AgentChannelRelay', () => {
+  it('pins a named route and never sends its request or credentials to a fallback channel', async () => {
+    const calls: { url: string; key: string | null }[] = []
+    relay = new AgentChannelRelay({
+      fetch: async (url, init) => {
+        calls.push({ url, key: new Headers(init.headers).get('x-api-key') })
+        return new Response('unavailable', { status: 503 })
+      },
+      readKey: async (id) => `key-${id}`,
+      keyIds: async () => new Set(['a', 'b'])
+    })
+    const configured = settings()
+    configured.agentChannelRelay!.official = ['anthropic']
+    await relay.apply(configured)
+    const env = agentChannelRelayEnv(
+      'claude',
+      configured,
+      false,
+      agentChannelModelId('b', 'claude-x')
+    )
+    expect(env.ANTHROPIC_BASE_URL).toBe(`http://127.0.0.1:${PORT}/anthropic/channel/b`)
+    const response = await fetch(`${env.ANTHROPIC_BASE_URL}/v1/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: '{}'
+    })
+    expect(response.status).toBe(503)
+    await response.text()
+    expect(calls).toEqual([{ url: 'https://b.test/v1/messages', key: 'key-b' }])
+    const missing = await fetch(`http://127.0.0.1:${PORT}/anthropic/channel/deleted/v1/models`, {
+      headers: { authorization: `Bearer ${TOKEN}` }
+    })
+    expect(missing.status).toBe(503)
+    await missing.text()
+    expect(calls).toHaveLength(1)
+    expect(
+      agentChannelRelayEnv('claude', configured, false, agentChannelModelId(null, 'claude-x'))
+    ).toEqual({})
+  })
   it('rejects requests without the local token and never calls upstream', async () => {
     const calls: string[] = []
     relay = new AgentChannelRelay({

@@ -1,87 +1,181 @@
 import { createHash } from 'node:crypto'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
+import {
+  agentChannelModelId,
+  nativeAgentChannelModel
+} from '../../shared/agent-channels/agent-channel-model-selection'
 import type {
   AgentChannel,
   AgentChannelSettings
 } from '../../shared/agent-channels/agent-channel-types'
-import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
+import type {
+  AgentModelCatalogProbe,
+  AgentModelCatalogResolvedProbe
+} from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 import type { AgentModelCatalogSuccess } from '../native-chat/agent-model-catalog/agent-model-catalog-entry'
+import type { AgentSessionModelOption } from '../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import { listAgentChannelModels } from './agent-channel-health'
 import { fetchAgentChannel } from './agent-channel-service'
 import { readAgentChannelKey } from './agent-channel-key-store'
+
+async function channelListing(
+  channel: AgentChannel,
+  signal?: AbortSignal
+): Promise<AgentModelCatalogSuccess> {
+  signal?.throwIfAborted()
+  const declared = [
+    ...Object.values(channel.models ?? {}),
+    ...Object.values(channel.modelMap ?? {}),
+    ...Object.keys(channel.modelMap ?? {}).filter((id) => id !== '*')
+  ]
+  const key = await readAgentChannelKey(channel.id)
+  let listed: string[] = []
+  try {
+    if (!key) {
+      throw new Error('Save an API key for this channel.')
+    }
+    listed = await listAgentChannelModels(channel, key, fetchAgentChannel, signal)
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (!declared.length) {
+      throw error
+    }
+  }
+  return {
+    models: [...new Set([...declared, ...listed].filter(Boolean))].map((id) => ({
+      id: agentChannelModelId(channel.id, id),
+      label: id,
+      channel: { id: channel.id, name: channel.name },
+      isDefault: false,
+      efforts: [],
+      effortsKnown: false
+    })),
+    origin: 'probe',
+    complete: true,
+    accountKnown: true
+  }
+}
 
 export function withAgentChannelCatalog(
   agent: string,
   original: AgentModelCatalogProbe,
   settings: () => AgentChannelSettings
 ): AgentModelCatalogProbe {
-  const configured = () => activeAgentChannel(agent, settings())
-  const resolveChannel = async (channel: AgentChannel) => {
-    const identity = { channel, relay: settings().agentChannelRelay?.port }
-    const key = await readAgentChannelKey(channel.id)
+  if (agent !== 'codex' && agent !== 'claude') {
+    return original
+  }
+  const channels = () =>
+    (settings().agentChannels ?? []).filter(
+      (channel) =>
+        channel.enabled && channel.protocol === (agent === 'claude' ? 'anthropic' : 'openai')
+    )
+  const aggregate = async (
+    official: () => Promise<AgentModelCatalogSuccess>,
+    signal?: AbortSignal
+  ): Promise<AgentModelCatalogSuccess> => {
+    const saved = channels()
+    if (!saved.length) {
+      return official()
+    }
+    const results = await Promise.allSettled([
+      official(),
+      ...saved.map((channel) => channelListing(channel, signal))
+    ])
+    signal?.throwIfAborted()
+    const first = results[0]!
+    const base = first.status === 'fulfilled' ? first.value : undefined
+    const models: AgentSessionModelOption[] = (base?.models ?? []).map((model) => ({
+      ...model,
+      id: agentChannelModelId(null, model.id),
+      ...(model.resolvedModel
+        ? { resolvedModel: agentChannelModelId(null, model.resolvedModel) }
+        : {}),
+      channel: { id: null, name: 'Official' }
+    }))
+    for (const result of results.slice(1)) {
+      if (result.status === 'fulfilled') {
+        models.push(...result.value.models)
+      }
+    }
+    if (!models.length && first.status === 'rejected') {
+      throw first.reason
+    }
+    const active = activeAgentChannel(agent, settings())
+    const defaultModel = active?.models?.main
+      ? agentChannelModelId(active.id, active.models.main)
+      : base?.configured?.model
+        ? agentChannelModelId(null, base.configured.model)
+        : undefined
+    return {
+      ...base,
+      models: models.map((model) => ({
+        ...model,
+        isDefault: defaultModel ? model.id === defaultModel : model.isDefault
+      })),
+      origin: 'probe',
+      complete: base?.complete !== false,
+      accountKnown:
+        models.some((model) => model.channel?.id !== null) || (base?.accountKnown ?? true),
+      ...(base?.unavailable?.reason === 'notSignedIn' &&
+      models.some((model) => model.channel?.id !== null)
+        ? { unavailable: undefined }
+        : {}),
+      ...(defaultModel ? { configured: { ...base?.configured, model: defaultModel } } : {})
+    }
+  }
+  const resolve = async (
+    official: () => Promise<AgentModelCatalogResolvedProbe>
+  ): Promise<AgentModelCatalogResolvedProbe> => {
+    if (!channels().length) {
+      return official()
+    }
+    const resolved = await official().then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error })
+    )
+    const snapshot = settings()
+    const keys = await Promise.all(channels().map((channel) => readAgentChannelKey(channel.id)))
+    const identity = {
+      official: 'value' in resolved ? resolved.value.identity : null,
+      channels: snapshot.agentChannels,
+      relay: snapshot.agentChannelRelay?.port
+    }
     return {
       identity,
       inputStamp: createHash('sha256')
-        .update(JSON.stringify({ ...identity, key }))
+        .update(
+          JSON.stringify({
+            identity,
+            relay: snapshot.agentChannelRelay,
+            keys,
+            stamp: 'value' in resolved ? resolved.value.inputStamp : null
+          })
+        )
         .digest('hex'),
-      run: (signal?: AbortSignal) => listing(channel, signal)
+      run: (signal, operation, selected) =>
+        aggregate(async () => {
+          if ('error' in resolved) {
+            throw resolved.error
+          }
+          return resolved.value.run(signal, operation, selected?.map(nativeAgentChannelModel))
+        }, signal)
     }
   }
-  const listing = async (
-    channel: AgentChannel,
-    signal?: AbortSignal
-  ): Promise<AgentModelCatalogSuccess> => {
-    signal?.throwIfAborted()
-    const key = await readAgentChannelKey(channel.id)
-    if (!key) {
-      throw new Error('Save an API key for the selected channel.')
-    }
-    const declared = [
-      ...Object.values(channel.models ?? {}),
-      ...Object.values(channel.modelMap ?? {}),
-      ...Object.keys(channel.modelMap ?? {}).filter((id) => id !== '*')
-    ]
-    let listed: string[] = []
-    try {
-      listed = await listAgentChannelModels(channel, key, fetchAgentChannel, signal)
-    } catch (error) {
-      signal?.throwIfAborted()
-      if (declared.length === 0) {
-        throw error
-      }
-    }
-    const ids = [...new Set([...declared, ...listed].filter(Boolean))]
-    const defaultModel = channel.models?.main
-    return {
-      models: ids.map((id) => ({
-        id,
-        label: id,
-        isDefault: id === defaultModel,
-        efforts: [],
-        effortsKnown: false
-      })),
-      configured: { model: defaultModel },
-      origin: 'probe',
-      // Saved model declarations are authoritative for channels without a listing endpoint.
-      complete: true,
-      accountKnown: true
-    }
-  }
-  const probe: AgentModelCatalogProbe = (home, options) => {
-    const channel = configured()
-    return channel ? listing(channel, options?.signal) : original(home, options)
-  }
+  const probe: AgentModelCatalogProbe = (home, options) =>
+    aggregate(
+      () =>
+        original(home, {
+          ...options,
+          publish: undefined,
+          selectedModels: options?.selectedModels?.map(nativeAgentChannelModel)
+        }),
+      options?.signal
+    )
   if (original.resolve) {
-    probe.resolve = async (...args) => {
-      const channel = configured()
-      return channel ? resolveChannel(channel) : original.resolve!(...args)
-    }
+    probe.resolve = (...args) => resolve(() => original.resolve!(...args))
   }
   if (original.resolveLegacy) {
-    probe.resolveLegacy = async (...args) => {
-      const channel = configured()
-      return channel ? resolveChannel(channel) : original.resolveLegacy!(...args)
-    }
+    probe.resolveLegacy = (...args) => resolve(() => original.resolveLegacy!(...args))
   }
   return probe
 }

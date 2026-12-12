@@ -123,6 +123,7 @@ export async function acquireCodexStructuredSession(input: {
       .resolveLaunch({
         identity: acquireInput.identity,
         spawnToken: acquireInput.spawnToken,
+        channelSelection: acquireInput.channelSelection,
         ...(acquireInput.permissionMode ? { permissionMode: acquireInput.permissionMode } : {})
       })
       .catch((error: unknown) => {

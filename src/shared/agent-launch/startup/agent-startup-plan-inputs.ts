@@ -5,10 +5,16 @@ import {
   agentLaunchPermissionSettings,
   resolveTuiAgentLaunchEnv
 } from '../choices/tui-agent-launch-defaults'
-import { resolveStartupShell, type AgentStartupShell } from './tui-agent-startup-shell'
+import {
+  quoteStartupArg,
+  resolveStartupShell,
+  type AgentStartupShell
+} from './tui-agent-startup-shell'
 import { terminalSessionOptionInputs } from './tui-agent-launch-command'
 import { resolveLocalWindowsAgentStartupShell } from '../../shell/launch/windows-terminal-shell'
 import { agentChannelRelayEnv } from '../../agent-channels/agent-channel-types'
+import { agentChannelLaunchArgs } from '../../agent-channels/agent-channel-launch'
+import { parseAgentChannelModelId } from '../../agent-channels/agent-channel-model-selection'
 
 /** The settings slice a launch reads; hosts pass their whole `GlobalSettings` row. */
 export type AgentStartupSettings = Partial<
@@ -76,13 +82,29 @@ export function resolveAgentStartupPlanInputs(args: {
     extraAgentArgs: args.extraAgentArgs,
     shell: resolveStartupShell(platform, shell)
   })
+  const selectedModel =
+    typeof options.sessionOptions?.model === 'string' ? options.sessionOptions.model : undefined
+  if (parseAgentChannelModelId(selectedModel)?.channelId && isRemote) {
+    throw new Error('Launch this channel from a chat on its execution host.')
+  }
+  const channelArgs = agentChannelLaunchArgs(agent, settings, selectedModel)
+  if (channelArgs.length) {
+    options.agentArgs = [
+      options.agentArgs,
+      channelArgs
+        .map((token) => quoteStartupArg(token, resolveStartupShell(platform, shell)))
+        .join(' ')
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
   return {
     agent,
     cmdOverrides: settings.agentCmdOverrides ?? {},
     agentArgs: options.agentArgs ?? null,
     agentEnv: {
       ...resolveTuiAgentLaunchEnv(agent, settings, platform),
-      ...agentChannelRelayEnv(agent, settings, isRemote)
+      ...agentChannelRelayEnv(agent, settings, isRemote, selectedModel)
     },
     platform,
     shell,

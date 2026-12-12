@@ -13,7 +13,7 @@ export function nativeChatModelDuplicateNameDetails(
   const details = new Map<string, string>()
   for (const row of rows) {
     if ((counts.get(name(row)) ?? 0) > 1) {
-      details.set(row.value, row.description?.trim() || row.value)
+      details.set(row.value, row.channel?.name || row.description?.trim() || row.value)
     }
   }
   return details

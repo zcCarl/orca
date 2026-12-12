@@ -3,6 +3,10 @@ import {
   orderAgentChannelCandidates,
   type AgentChannelSettings
 } from './agent-channel-types'
+import {
+  agentChannelSelectionSettings,
+  parseAgentChannelModelId
+} from './agent-channel-model-selection'
 
 export function activeAgentChannel(agent: string, settings: AgentChannelSettings) {
   if (Object.keys(agentChannelRelayEnv(agent, settings, false)).length === 0) {
@@ -19,12 +23,20 @@ export function activeAgentChannel(agent: string, settings: AgentChannelSettings
 }
 
 /** A separate provider prevents a saved ChatGPT login from overriding channel authentication. */
-export function agentChannelLaunchArgs(agent: string, settings: AgentChannelSettings): string[] {
+export function agentChannelLaunchArgs(
+  agent: string,
+  settings: AgentChannelSettings,
+  selectedModel?: string
+): string[] {
+  if (agent === 'codex' && parseAgentChannelModelId(selectedModel)?.channelId === null) {
+    return ['-c', 'model_provider="openai"']
+  }
+  settings = agentChannelSelectionSettings(agent, settings, selectedModel)
   const channel = activeAgentChannel(agent, settings)
   if (!channel) {
     return []
   }
-  const env = agentChannelRelayEnv(agent, settings, false)
+  const env = agentChannelRelayEnv(agent, settings, false, selectedModel)
   if (agent !== 'codex') {
     return []
   }

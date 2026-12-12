@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
+import { agentChannelModelGroups } from '../../../../../../src/shared/agent-channels/agent-channel-model-groups'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronDown, ShieldAlert, type LucideIcon } from 'lucide-react-native'
 import { pressedStyle, radii, spacing, typography } from '../../../../theme/mobile-theme'
@@ -253,10 +254,26 @@ export function descriptorRowElements(
 
 const MORE_CHOICES = 'more-choices'
 /** A row of a select's list: one of its choices, or the More models toggle. */
-export type SelectListItem = SessionOptionSelectChoice | typeof MORE_CHOICES
+export type SelectListItem =
+  | SessionOptionSelectChoice
+  | typeof MORE_CHOICES
+  | { heading: { id: string | null; name: string } }
 
 export function selectListItemKey(item: SelectListItem): string {
-  return item === MORE_CHOICES ? MORE_CHOICES : item.value
+  return item === MORE_CHOICES
+    ? MORE_CHOICES
+    : 'heading' in item
+      ? `channel:${JSON.stringify(item.heading.id)}`
+      : item.value
+}
+
+export function channelSelectItems(
+  choices: readonly SessionOptionSelectChoice[]
+): SelectListItem[] {
+  return agentChannelModelGroups(choices).flatMap((group): SelectListItem[] => [
+    ...(group.channel ? [{ heading: group.channel }] : []),
+    ...group.models
+  ])
 }
 
 /** A select's list while browsing: search-only choices stay out; folded ones follow a More models toggle. */
@@ -277,7 +294,9 @@ export function browsedSelectItems(
     current: [currentValue, kind.currentValue],
     expanded: moreChoices?.shown ?? false
   })
-  return legacy && moreChoices ? [...rows, ...legacy.rows, MORE_CHOICES] : rows
+  return legacy && moreChoices
+    ? [...channelSelectItems([...rows, ...legacy.rows]), MORE_CHOICES]
+    : channelSelectItems(rows)
 }
 
 /** One row of a select's list: a choice, checked when it is the one running, or the More models toggle. */
@@ -298,6 +317,15 @@ export function selectItemRow(
         }
         onPress={moreChoices?.onToggle}
       />
+    )
+  }
+  if ('heading' in item) {
+    return (
+      <SessionOptionCaption key={selectListItemKey(item)}>
+        {item.heading.id === null
+          ? t('agentPicker.officialChannel', 'Official channel')
+          : item.heading.name}
+      </SessionOptionCaption>
     )
   }
   if (

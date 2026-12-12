@@ -1,4 +1,4 @@
-import { agentChannelService } from '../../../agent-channels/agent-channel-service'
+import { agentChannelLaunchArguments } from '../../../agent-channels/agent-channel-launch-arguments'
 import type { AgentTransitionDetector } from '../../../agent-hooks/observations/agent-transition-detector'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import type { TeammateHomeBots } from '../records/agent-session-record-home-names'
@@ -14,7 +14,6 @@ import { resolveStructuredCodexAccountKind } from '../environment/structured-age
 import { nativeChatShellEnvironmentPolicy } from '../../../../shared/native-chat/settings/native-chat-shell-environment'
 import { claudeStructuredAuthPolicyForSettings } from '../../../claude-accounts/runtime-auth/claude-structured-auth-policy'
 import { resolveStructuredAgentCommandAsync } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
-import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch/structured-agent-configured-args'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import {
@@ -95,6 +94,7 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
 
   protected structuredAgentCatalogDependencies(): StructuredAgentModelCatalogDeps &
     Pick<StructuredAgentSessionRuntimeDeps, 'bindClaudeRateLimits'> {
+    const settings = () => this.requireStore().getSettings()
     return {
       stateDirectory: getProfileUserDataPath(),
       // Resolve plain folder workspaces as well as git worktrees (using TaskFolder root for multi-repo workspaces).
@@ -103,24 +103,25 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
         return resolved.worktree.taskFolderRoot ?? resolved.worktree.path
       },
       resolveClaudeCommand: (options) =>
-        resolveStructuredAgentCommandAsync('claude', this.requireStore().getSettings(), options),
+        resolveStructuredAgentCommandAsync('claude', settings(), options),
       resolveCodexCommand: (options) =>
-        resolveStructuredAgentCommandAsync('codex', this.requireStore().getSettings(), options),
-      resolveLaunchArgs: async (agent) => {
-        await agentChannelService(this.requireStore()).ready(agent)
-        return structuredAgentConfiguredArgs(agent, this.requireStore().getSettings())
-      },
-      resolveShellEnvironmentPolicy: () =>
-        nativeChatShellEnvironmentPolicy(this.requireStore().getSettings()),
-      resolveClaudeAuthPolicy: () =>
-        claudeStructuredAuthPolicyForSettings(this.requireStore().getSettings()),
-      resolveAgentLaunchEnv: (agent) =>
+        resolveStructuredAgentCommandAsync('codex', settings(), options),
+      resolveLaunchArgs: (agent, model) =>
+        agentChannelLaunchArguments(this.requireStore(), agent, model),
+      resolveShellEnvironmentPolicy: () => nativeChatShellEnvironmentPolicy(settings()),
+      resolveClaudeAuthPolicy: () => claudeStructuredAuthPolicyForSettings(settings()),
+      resolveAgentLaunchEnv: (agent, selectedModel) =>
         isTuiAgent(agent)
-          ? this.structuredAgentLaunchEnv(agent, this.requireStore().getSettings())
+          ? structuredAgentLaunchEnv(
+              agent,
+              settings(),
+              this.accounts.hostLaunchEnvFor(agent),
+              process.platform,
+              selectedModel
+            )
           : {},
-      resolveAgentCommandSettings: () => this.requireStore().getSettings(),
-      resolveCodexAccountKind: (home) =>
-        resolveStructuredCodexAccountKind(home, this.requireStore().getSettings()),
+      resolveAgentCommandSettings: () => settings(),
+      resolveCodexAccountKind: (home) => resolveStructuredCodexAccountKind(home, settings()),
       bindClaudeRateLimits: (home, accountId) =>
         this.accounts.usageRateLimits()?.bindClaudeRateLimits(home, accountId),
       resolveAgentAccountHome: (agent) => this.resolveStructuredAgentAccountHome(agent, 'catalog'),

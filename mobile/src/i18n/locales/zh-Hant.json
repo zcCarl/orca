@@ -1,4 +1,7 @@
 {
+  "agentPicker": {
+    "officialChannel": "官方渠道"
+  },
   "accounts": {
     "screen": {
       "agentLogin": "使用代理程式本身的登入資訊",

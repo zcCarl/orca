@@ -70,7 +70,7 @@ export const CLAUDE_STRUCTURED_BASE_OPTIONS: ClaudeStructuredSdkOptions = {
 }
 
 export type ClaudeStructuredLaunchPartDeps = {
-  resolveLaunchArgs: () => Promise<string[]> | string[]
+  resolveLaunchArgs: (selectedModel?: string) => Promise<string[]> | string[]
   resolveCommand?: ClaudeEnvDeps['resolveCommand']
   /** Explicit policy identifies the account for sign-in errors; use claudeStructuredAuthPolicyForSettings. */
   resolveAuthPolicy: () => Promise<ClaudeStructuredAuthPolicy> | ClaudeStructuredAuthPolicy
@@ -166,7 +166,7 @@ export function claudeStructuredLaunchPart(
       record.sessionId,
       probeLaunch
     )
-    const launchArgs = await deps.resolveLaunchArgs()
+    const launchArgs = await deps.resolveLaunchArgs(basis.selectedModel)
     const flags = await launchFlags
     const { thinkingDisplayArgs, visuals, promptSuggestions, refused } = flags
     noteClaudeMcpConfigRefused(refused.mcpConfig)

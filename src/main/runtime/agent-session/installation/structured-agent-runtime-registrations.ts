@@ -1,3 +1,4 @@
+import { createAgentChannelSessionAdapter } from '../../../agent-channels/agent-channel-session-adapter'
 import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-markers'
 import { AcpAtRestCommandCatalog } from '../../../acp/discovery/acp-at-rest-commands'
 import { resolveNativeChatVisualsSkillLocation } from '../../../native-chat/conversation-files/native-chat-visuals-skill-location'
@@ -81,7 +82,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
         CODEX_STRUCTURED_AGENT,
         structuredAgentLaunchSources(context),
         codexStructuredLaunchPart({
-          resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
+          resolveLaunchArgs: (model) => deps.resolveLaunchArgs('codex', model),
           savedSession: savedProviderTurns(context),
           ...(deps.prepareLaunchAccountHome
             ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
@@ -102,8 +103,10 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
       ? { promptSuggestions: deps.nativeChatPromptSuggestions }
       : {}),
     modelCatalog: agentModelCatalogStore,
-    readModelCatalog: (sessionId, verifiedOnly) =>
-      host()?.deps.modelCatalog?.peek(sessionId, verifiedOnly) ?? null,
+    readModelCatalog: (sessionId, verifiedOnly) => {
+      const entry = host()?.deps.modelCatalog?.peek(sessionId, verifiedOnly) ?? null
+      return context.nativeChannelCatalog ? context.nativeChannelCatalog(sessionId, entry) : entry
+    },
     demandModelCatalog: async (sessionId, legacy) =>
       host()?.deps.modelCatalog?.demand({
         agent: 'codex',
@@ -146,7 +149,7 @@ function createClaudeAdapter(
       CLAUDE_STRUCTURED_AGENT,
       structuredAgentLaunchSources(context),
       claudeStructuredLaunchPart({
-        resolveLaunchArgs: () => deps.resolveLaunchArgs('claude'),
+        resolveLaunchArgs: (model) => deps.resolveLaunchArgs('claude', model),
         ...(deps.resolveClaudeCommand ? { resolveCommand: deps.resolveClaudeCommand } : {}),
         resolveAuthPolicy: deps.resolveClaudeAuthPolicy,
         attachmentDirectory: agentSessionAttachmentStoreRoot(deps.stateDirectory),
@@ -276,9 +279,15 @@ function registrationWithAdapter(
     case 'pi':
       return PI_RPC_RUNTIME_REGISTRATION
     case 'codex':
-      return Object.assign(entry.metadata, { createAdapter: createCodexAdapter })
+      return Object.assign(entry.metadata, {
+        createAdapter: (context: StructuredAgentAdapterContext) =>
+          createAgentChannelSessionAdapter('codex', context, createCodexAdapter)
+      })
     case 'claude':
-      return Object.assign(entry.metadata, { createAdapter: createClaudeAdapter })
+      return Object.assign(entry.metadata, {
+        createAdapter: (context: StructuredAgentAdapterContext) =>
+          createAgentChannelSessionAdapter('claude', context, createClaudeAdapter)
+      })
     case 'acp':
       return Object.assign(entry.metadata, { createAdapter: createAcpAdapter(entry.spec) })
   }

@@ -4,6 +4,7 @@ import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choice
 import { agentChannelRelayEnv } from '../../../../shared/agent-channels/agent-channel-types'
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { agentChannelSelectionSettings } from '../../../../shared/agent-channels/agent-channel-model-selection'
 
 export type StructuredAgentLaunchEnvSettings = Pick<
   GlobalSettings,
@@ -36,12 +37,14 @@ export function structuredAgentLaunchEnv(
   agent: string,
   settings: Partial<StructuredAgentLaunchEnvSettings>,
   accountEnv: Readonly<Record<string, string>>,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  selectedModel?: string
 ): Record<string, string> {
+  settings = agentChannelSelectionSettings(agent, settings, selectedModel)
   const agentEnv = isTuiAgent(agent)
     ? {
         ...resolveTuiAgentLaunchEnv(agent, settings),
-        ...agentChannelRelayEnv(agent, settings, false)
+        ...agentChannelRelayEnv(agent, settings, false, selectedModel)
       }
     : {}
   const merged = overlayEnvironmentVariables(
@@ -53,7 +56,11 @@ export function structuredAgentLaunchEnv(
     accountEnv,
     platform
   )
-  return overlayEnvironmentVariables(merged, agentChannelRelayEnv(agent, settings, false), platform)
+  return overlayEnvironmentVariables(
+    merged,
+    agentChannelRelayEnv(agent, settings, false, selectedModel),
+    platform
+  )
 }
 
 /** The same overlay for a launch that has no account binding yet. */

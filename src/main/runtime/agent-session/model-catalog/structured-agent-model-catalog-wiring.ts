@@ -1,5 +1,6 @@
 import type { AgentModelCatalogRunningAccountDeps } from '../../../native-chat/agent-model-catalog/agent-model-catalog-running-account'
 import { withAgentChannelCatalog } from '../../../agent-channels/agent-channel-model-catalog'
+import { agentChannelModelId } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentSessionPinnedLaunchDirectory } from '../records/agent-session-record-launch-directory'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -57,7 +58,23 @@ export function registeredModelCatalogDiscovery(
   const listsOnDemand = new Set<string>()
   for (const registration of registrations) {
     const { agent } = registration.definition
-    const discovery = registration.modelCatalog(context)
+    const official = () =>
+      context.deps.resolveAgentCommandSettings?.().agentChannels?.length
+        ? agentChannelModelId(null, 'default')
+        : undefined
+    const discovery = registration.modelCatalog(
+      agent === 'codex' || agent === 'claude'
+        ? {
+            ...context,
+            deps: {
+              ...context.deps,
+              resolveLaunchArgs: (provider) => context.deps.resolveLaunchArgs(provider, official()),
+              resolveAgentLaunchEnv: (provider) =>
+                context.deps.resolveAgentLaunchEnv?.(provider, official()) ?? {}
+            }
+          }
+        : context
+    )
     if (discovery.kind === 'probe') {
       probes[agent] = withAgentChannelCatalog(
         agent,

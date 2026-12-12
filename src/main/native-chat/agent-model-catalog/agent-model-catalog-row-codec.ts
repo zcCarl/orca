@@ -93,9 +93,15 @@ function parseModel(value: unknown): AgentSessionModelOption | null {
   const description = text(row.description)
   const defaultEffort = text(row.defaultEffort)
   const resolvedModel = text(row.resolvedModel)
+  const channel = asRecord(row.channel)
   return {
     id,
     label,
+    ...(channel &&
+    (channel.id === null || typeof channel.id === 'string') &&
+    typeof channel.name === 'string'
+      ? { channel: { id: channel.id, name: channel.name } }
+      : {}),
     ...(resolvedModel ? { resolvedModel } : {}),
     ...(row.effortsKnown === false ? { effortsKnown: false as const } : {}),
     ...(description ? { description } : {}),

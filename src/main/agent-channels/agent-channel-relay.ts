@@ -1,3 +1,4 @@
+import { agentChannelRelayRoute } from './agent-channel-relay-route'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import {
   agentChannelUpstreamUrl,
@@ -182,7 +183,19 @@ export class AgentChannelRelay {
       reply(413, error instanceof Error ? error.message : 'Request body could not be read')
       return
     }
-    const candidates = this.attemptOrder(protocol)
+    const route = agentChannelRelayRoute(match?.[2] || '/')
+    if (!route) {
+      reply(400, 'Invalid channel route')
+      return
+    }
+    const { channelId, path } = route
+    const candidates =
+      channelId !== undefined
+        ? (this.settings.agentChannels ?? []).filter(
+            (channel) =>
+              channel.id === channelId && channel.enabled && channel.protocol === protocol
+          )
+        : this.attemptOrder(protocol)
     if (!candidates.length) {
       reply(503, `No enabled ${protocol} channel is configured in Orca`)
       return
@@ -202,7 +215,7 @@ export class AgentChannelRelay {
         this.ledger.noteFailover(channel.id)
       }
       try {
-        await this.forward(channel, req, match?.[2] || '/', body, res, abort.signal)
+        await this.forward(channel, req, path, body, res, abort.signal)
         return
       } catch (error) {
         if (abort.signal.aborted) {

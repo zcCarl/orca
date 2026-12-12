@@ -1,4 +1,5 @@
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentModelCatalogEntry } from '../../../native-chat/agent-model-catalog/agent-model-catalog-entry'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { applyStructuredCodexWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
 import type { AgentCliMinimumVersionPolicy } from '../../../agent-launch/preflight/agent-cli-minimum-version'
@@ -24,6 +25,10 @@ import type {
 
 /** What an agent's adapter is built from: the open store and the runtime around it. */
 export type StructuredAgentAdapterContext = {
+  nativeChannelCatalog?: (
+    sessionId: string,
+    entry: AgentModelCatalogEntry | null
+  ) => AgentModelCatalogEntry | null
   deps: StructuredAgentSessionRuntimeDeps
   store: AgentSessionRecordStore
   journalDatabase: JournalSqlDatabase

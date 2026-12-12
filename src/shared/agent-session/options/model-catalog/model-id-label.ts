@@ -1,5 +1,8 @@
+import { nativeAgentChannelModel } from '../../../agent-channels/agent-channel-model-selection'
+
 // Keep renderer session-option labels independent of the commit-message agent registry.
 export function labelFromModelId(id: string): string {
+  id = nativeAgentChannelModel(id)
   return (
     id
       // Ids spell a dotted version with dashes after the name (claude-opus-5-5, grok-4-1-fast);

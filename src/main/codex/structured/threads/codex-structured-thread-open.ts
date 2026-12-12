@@ -98,6 +98,7 @@ export async function openCodexThread(
     permissionPolicy?: CodexStructuredPermissionPolicy
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
     model?: string
+    modelProvider?: string
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
@@ -113,6 +114,7 @@ export async function openCodexThread(
   const threadSettings = {
     cwd: launch.cwd,
     ...launch.permissionPolicy,
+    ...(launch.modelProvider ? { modelProvider: launch.modelProvider } : {}),
     ...(Object.keys(config).length > 0 ? { config } : {})
   }
   const startThread = (): Promise<unknown> => {
@@ -138,9 +140,10 @@ export async function openCodexThread(
   if (!resumeThreadId) {
     opened = await startThread()
   } else {
-    // Omitting model preserves the resumed thread's model, provider and effort.
+    // A channel pick replaces the saved provider; ordinary resumes preserve the saved model.
     const resumeParams = {
       threadId: resumeThreadId,
+      ...(launch.modelProvider && launch.model ? { model: launch.model } : {}),
       ...threadSettings
     }
     const requestResume = (): Promise<unknown> => {

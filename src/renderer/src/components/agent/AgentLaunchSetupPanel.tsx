@@ -1,3 +1,4 @@
+import { AgentPickerChannelModels } from './AgentPickerChannelModels'
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
@@ -8,7 +9,6 @@ import {
 } from './agent-launch-setup-option-rows'
 import { useAgentLaunchSetupState, useDemandSetupModelEfforts } from './agent-launch-setup-state'
 import { useSetupModelHighlight } from './use-setup-model-highlight'
-import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from './use-legacy-models-expanded'
 import { AgentLaunchInstallPrompt } from './AgentLaunchInstallPrompt'
 import { AgentLaunchSetupSearchInput } from './AgentLaunchSetupSearchInput'
@@ -150,24 +150,6 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
     mode === 'select' ? handleUse(surface) : footer.current?.launch(surface)
   // Enter opens the surface switched on under Open in; the launch card's filled button is its default.
   const enterSurface = offeredSurface(entry, mode === 'select' ? draft.surface : undefined)
-  const renderModelRow = (model: (typeof modelRows.rows)[number]) => {
-    const current =
-      !browsing && (model.unlisted || (currentModel === model.id && !modelInArguments))
-    return (
-      <AgentPickerModelRow
-        key={model.id}
-        value={model.id}
-        label={model.label}
-        detail={modelRows.details.get(model.id)}
-        legacy={Boolean(modelQuery.trim() && model.legacy)}
-        current={current}
-        disabled={state.modelDisabled}
-        onSelect={() =>
-          (!browsing && model.unlisted) || pickModel({ kind: 'choice', patch: { model: model.id } })
-        }
-      />
-    )
-  }
   // Hidden while browsing another agent or searching in the launch picker; the switcher keeps its effort footer fixed.
   const optionRows = !browsing && installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (
@@ -296,69 +278,72 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
                   {t('agentPicker.noModels', 'No models match your search.')}
                 </CommandEmpty>
               ) : null}
-              <CommandGroup>
+              <>
                 {searching ? (
-                  <AgentPickerSearchResults
-                    agents={agentResults}
-                    results={results}
-                    choices={choiceResults}
-                    current={search?.current}
-                    disabled={disabled}
-                    query={modelQuery}
-                    showLegacyTag
-                    onPick={(setup) => {
-                      const close = takeEnterPick()
-                      if (!close) {
-                        updateModelQuery('')
-                      }
-                      search?.onPick(setup, close)
-                    }}
-                    onPickAgent={(candidate) => {
-                      const close = takeEnterPick()
-                      if (!close || props.browseOnTab) {
-                        updateModelQuery('')
-                      }
-                      search?.onPickAgent(candidate, close)
-                    }}
-                  />
+                  <CommandGroup>
+                    <AgentPickerSearchResults
+                      agents={agentResults}
+                      results={results}
+                      choices={choiceResults}
+                      current={search?.current}
+                      disabled={disabled}
+                      query={modelQuery}
+                      showLegacyTag
+                      onPick={(setup) => {
+                        const close = takeEnterPick()
+                        if (!close) {
+                          updateModelQuery('')
+                        }
+                        search?.onPick(setup, close)
+                      }}
+                      onPickAgent={(candidate) => {
+                        const close = takeEnterPick()
+                        if (!close || props.browseOnTab) {
+                          updateModelQuery('')
+                        }
+                        search?.onPickAgent(candidate, close)
+                      }}
+                    />
+                  </CommandGroup>
                 ) : (
                   <>
-                    <AgentLaunchTextModelDefault
-                      entry={entry}
-                      disabled={state.modelDisabled}
-                      modelInArguments={modelInArguments}
-                      onSelect={pickModel}
-                    />
-                    {!hasModels &&
-                    !catalogPending &&
-                    installed &&
-                    !searching &&
-                    props.browseOnTab ? (
-                      <AgentPickerModelRow
-                        value={`${entry.agent}-default`}
-                        label={t('agentPicker.useAgentDefault', '{{agent}} default', {
-                          agent: entry.label
-                        })}
-                        current={!browsing && !currentModel}
+                    <CommandGroup>
+                      <AgentLaunchTextModelDefault
+                        entry={entry}
                         disabled={state.modelDisabled}
-                        onSelect={() => pickModel({ kind: 'choice', patch: {} })}
+                        modelInArguments={modelInArguments}
+                        onSelect={pickModel}
                       />
-                    ) : null}
-                    {[
-                      ...modelRows.rows.map(renderModelRow),
-                      ...modelRows.legacyRows.map(renderModelRow),
-                      <AgentPickerLegacyModelsToggle
-                        key="legacy-toggle"
-                        total={modelRows.legacyCount}
-                        expanded={legacyExpanded}
-                        disabled={disabled}
-                        selection="palette"
-                        onToggle={toggleLegacy}
-                      />
-                    ]}
+                      {!hasModels &&
+                      !catalogPending &&
+                      installed &&
+                      !searching &&
+                      props.browseOnTab ? (
+                        <AgentPickerModelRow
+                          value={`${entry.agent}-default`}
+                          label={t('agentPicker.useAgentDefault', '{{agent}} default', {
+                            agent: entry.label
+                          })}
+                          current={!browsing && !currentModel}
+                          disabled={state.modelDisabled}
+                          onSelect={() => pickModel({ kind: 'choice', patch: {} })}
+                        />
+                      ) : null}
+                    </CommandGroup>
+                    <AgentPickerChannelModels
+                      rows={modelRows}
+                      currentModel={currentModel}
+                      browsing={browsing}
+                      modelInArguments={modelInArguments}
+                      disabled={state.modelDisabled}
+                      searching={Boolean(modelQuery.trim())}
+                      expanded={legacyExpanded}
+                      toggle={toggleLegacy}
+                      pick={(model) => pickModel({ kind: 'choice', patch: { model } })}
+                    />
                   </>
                 )}
-              </CommandGroup>
+              </>
             </CommandList>
           )}
         </Command>

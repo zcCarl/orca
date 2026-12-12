@@ -7,6 +7,7 @@ import type {
 export type SessionOptionValue = string | boolean
 
 export type SessionOptionSelectChoice = {
+  channel?: { id: string | null; name: string }
   value: string
   label: string
   /** Text for a compact segment; `label` stays its accessible name. */

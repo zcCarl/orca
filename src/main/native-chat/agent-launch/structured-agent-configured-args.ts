@@ -17,7 +17,8 @@ export function structuredAgentConfiguredArgs(
   settings: AgentLaunchProfileSettings &
     AgentChannelSettings &
     Partial<Pick<GlobalSettings, 'terminalWindowsShell'>>,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  selectedModel?: string
 ): string[] {
   const shell =
     resolveLocalWindowsAgentStartupShell({
@@ -41,5 +42,5 @@ export function structuredAgentConfiguredArgs(
   if (!parsed.ok) {
     throw new Error(`${agent} Arguments are invalid: ${parsed.error}`)
   }
-  return [...parsed.tokens, ...agentChannelLaunchArgs(agent, settings)]
+  return [...parsed.tokens, ...agentChannelLaunchArgs(agent, settings, selectedModel)]
 }

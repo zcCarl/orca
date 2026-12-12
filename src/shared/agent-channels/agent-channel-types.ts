@@ -1,3 +1,8 @@
+import {
+  agentChannelSelectionSettings,
+  parseAgentChannelModelId
+} from './agent-channel-model-selection'
+
 export type AgentChannelProtocol = 'anthropic' | 'openai'
 export type AgentChannelAuthStyle = 'x-api-key' | 'bearer' | 'both'
 export type AgentChannelRelayMode = 'failover' | 'manual'
@@ -197,8 +202,10 @@ export function agentChannelRelayOrigin(relay: Pick<AgentChannelRelaySettings, '
 export function agentChannelRelayEnv(
   agent: string,
   settings: AgentChannelSettings | null | undefined,
-  isRemote: boolean
+  isRemote: boolean,
+  selectedModel?: string
 ): Record<string, string> {
+  settings = agentChannelSelectionSettings(agent, settings ?? {}, selectedModel)
   const relay = settings?.agentChannelRelay
   const protocol = Object.hasOwn(AGENT_CHANNEL_AGENT_PROTOCOL, agent)
     ? AGENT_CHANNEL_AGENT_PROTOCOL[agent]
@@ -220,10 +227,12 @@ export function agentChannelRelayEnv(
     return {}
   }
   const channel = orderAgentChannelCandidates(settings?.agentChannels ?? [], relay, protocol)[0]
+  const selected = parseAgentChannelModelId(selectedModel)
   const origin = agentChannelRelayOrigin(relay)
+  const route = selected?.channelId ? `/channel/${encodeURIComponent(selected.channelId)}` : ''
   return protocol === 'anthropic'
     ? {
-        ANTHROPIC_BASE_URL: `${origin}/anthropic`,
+        ANTHROPIC_BASE_URL: `${origin}/anthropic${route}`,
         ANTHROPIC_AUTH_TOKEN: relay.token,
         ANTHROPIC_API_KEY: relay.token,
         CLAUDE_CODE_OAUTH_TOKEN: '',
@@ -234,7 +243,7 @@ export function agentChannelRelayEnv(
           : {}),
         ...(channel?.models?.opus ? { ANTHROPIC_DEFAULT_OPUS_MODEL: channel.models.opus } : {})
       }
-    : { OPENAI_BASE_URL: `${origin}/openai/v1`, OPENAI_API_KEY: relay.token }
+    : { OPENAI_BASE_URL: `${origin}/openai${route}/v1`, OPENAI_API_KEY: relay.token }
 }
 
 /** Order the relay tries channels in: pinned first, then saved order; manual uses only the pin. */

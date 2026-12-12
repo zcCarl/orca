@@ -1,4 +1,9 @@
 import { optionCatalogAgent } from '../option-catalog-agent'
+import {
+  agentChannelModelId,
+  nativeAgentChannelModel,
+  parseAgentChannelModelId
+} from '../../../agent-channels/agent-channel-model-selection'
 
 type ListedModel = { id: string; resolvedModel?: string | null; isDefault?: boolean }
 
@@ -121,6 +126,33 @@ export function classifyAgentModels(
   const cached = byAgent.get(catalogAgent)
   if (cached) {
     return cached
+  }
+  if (models.some((model) => parseAgentChannelModelId(model.id))) {
+    const groups = new Map<string | null | undefined, ListedModel[]>()
+    for (const model of models) {
+      const channel = parseAgentChannelModelId(model.id)?.channelId
+      const rows = groups.get(channel) ?? []
+      rows.push({
+        ...model,
+        id: nativeAgentChannelModel(model.id),
+        resolvedModel: model.resolvedModel
+          ? nativeAgentChannelModel(model.resolvedModel)
+          : model.resolvedModel
+      })
+      groups.set(channel, rows)
+    }
+    const result = { legacy: new Set<string>(), hidden: new Set<string>() }
+    for (const [channel, rows] of groups) {
+      const classes = classifyAgentModels(agent, rows)
+      for (const kind of ['legacy', 'hidden'] as const) {
+        for (const id of classes[kind]) {
+          result[kind].add(channel === undefined ? id : agentChannelModelId(channel, id))
+        }
+      }
+    }
+    byAgent.set(catalogAgent, result)
+    classified.set(models, byAgent)
+    return result
   }
   const classOf =
     catalogAgent === 'claude' ? coveredClaudeAliases(models) : supersededCodexModels(models)

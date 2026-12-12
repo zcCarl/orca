@@ -173,7 +173,14 @@ export function AgentPickerSearchResults({
             <AgentVariantIcon agent={setup.entry.agent} size={14} className="size-3.5 shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               {highlight([setup.model.label, effort?.label].filter(Boolean).join(' · '))}
-              {details.has(setup) ? (
+              {setup.model.channel ? (
+                <span className="ml-2 text-xs text-muted-foreground">
+                  {setup.model.channel.id === null
+                    ? t('agentPicker.officialChannel', 'Official channel')
+                    : setup.model.channel.name}
+                </span>
+              ) : null}
+              {!setup.model.channel && details.has(setup) ? (
                 <span className="ml-2 text-xs text-muted-foreground">{details.get(setup)}</span>
               ) : null}
             </span>

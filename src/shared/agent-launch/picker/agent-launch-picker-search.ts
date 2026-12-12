@@ -61,7 +61,7 @@ const normalizedModels = new WeakMap<AgentPickerModel, string[]>()
 const modelTokens = (model: AgentPickerModel): string[] => {
   let words = normalizedModels.get(model)
   if (!words) {
-    words = tokens([model.id, model.label].join(' '))
+    words = tokens([model.id, model.label, model.channel?.name ?? ''].join(' '))
     normalizedModels.set(model, words)
   }
   return words
