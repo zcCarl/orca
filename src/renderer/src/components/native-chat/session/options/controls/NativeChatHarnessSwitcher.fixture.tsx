@@ -128,16 +128,18 @@ const surface: SessionOptionsSurface = {
 }
 
 function SwitcherFrame({
-  harnessSwitch
+  harnessSwitch,
+  snapshot = claudeSnapshot
 }: {
   harnessSwitch: NativeChatHarnessSwitchControl
+  snapshot?: SessionOptionDescriptor[]
 }): React.JSX.Element {
   return (
     <div className="native-chat-appearance flex min-h-[340px] flex-col justify-end bg-chat-pane p-4">
       <div className="flex items-center justify-end rounded-xl border border-chat-composer-border bg-chat-composer-surface px-2.5 py-2 shadow-xs">
         <NativeChatSessionOptionPickers
           surface={surface}
-          snapshot={claudeSnapshot}
+          snapshot={snapshot}
           isWorking={Boolean(harnessSwitch.pendingSwitch)}
           harnessSwitch={harnessSwitch}
           defaultOpen
@@ -157,6 +159,52 @@ export const open = defineFixture({
         selectedAgent: 'claude',
         switching: false,
         entries: sampleEntries,
+        switchTo: noopSwitch
+      }}
+    />
+  )
+})
+
+export const customChannel = defineFixture({
+  width: 460,
+  render: () => (
+    <SwitcherFrame
+      snapshot={[
+        {
+          id: 'model',
+          category: 'model',
+          label: 'Model',
+          transport: 'agent-session',
+          settable: true,
+          valueSource: 'reported',
+          kind: {
+            type: 'select',
+            currentValue: 'channel-model-one',
+            choices: [{ value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol' }]
+          }
+        }
+      ]}
+      harnessSwitch={{
+        activeAgent: 'codex',
+        pendingSwitch: null,
+        selectedAgent: 'codex',
+        switching: false,
+        entries: [
+          {
+            ...makeEntry('codex', 'Codex', [], 'channel-model-one'),
+            catalog: {
+              origin: 'probe',
+              fetchedAt: 1,
+              models: ['channel-model-one', 'channel-model-two'].map((id) => ({
+                id,
+                label: id,
+                isDefault: id === 'channel-model-one',
+                efforts: [],
+                effortsKnown: false
+              }))
+            }
+          }
+        ],
         switchTo: noopSwitch
       }}
     />
