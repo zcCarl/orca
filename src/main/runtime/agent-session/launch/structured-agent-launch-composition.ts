@@ -32,6 +32,11 @@ import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native
 
 /** Where a launch's shared inputs come from. */
 export type StructuredAgentLaunchSources = {
+  startAgentShell?: (
+    record: AgentSessionRecord,
+    token: string,
+    permission: AgentChatPermissionChoice
+  ) => boolean
   store: Pick<
     AgentSessionRecordStore,
     'selectWritableRecord' | 'requireWritableRecord' | 'pinLaunchDirectory'
@@ -78,6 +83,7 @@ export type StructuredAgentLaunchSources = {
 
 /** Resolve each input lazily once in agent-defined order; refusals before directory reads leave floating records unpinned. */
 export type StructuredAgentLaunchBasis = {
+  fastShell?: boolean
   /** Exists, belongs to this agent, runs on this host, and pins what this agent drives. */
   record: AgentSessionRecord
   selectedModel?: string
@@ -218,6 +224,10 @@ async function composedPart<L>(
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
+    fastShell:
+      !read &&
+      !readOnly &&
+      sources.startAgentShell?.(record, spawnToken, permissionMode ?? 'ask') === true,
     selectedModel,
     launchDirectory,
     baseEnvironment: () => environments.base(),

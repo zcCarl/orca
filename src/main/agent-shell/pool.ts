@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, mkdtempSync, openSync, readSync, rmSync, statSync } from 'node:fs'
+import { mkdtemp, open, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -36,7 +36,7 @@ type TimedResult = {
 }
 
 export class ShellPool {
-  private readonly outputDir = mkdtempSync(join(tmpdir(), 'orca-agent-shell-'))
+  private outputDir?: Promise<string>
   private readonly slots: Slot[] = Array.from({ length: WORKER_LIMIT }, () => ({ busy: false }))
   private readonly waiting = new Set<() => void>()
   private readonly active = new Set<Promise<unknown>>()
@@ -107,28 +107,30 @@ export class ShellPool {
     )
     signal?.removeEventListener('abort', wake)
     const limits = shareOutput(captures, totalBytes)
-    return captures.map(({ size, file, finishedAt, executionMs, ...end }, index) => {
-      try {
-        const limit = limits[index]!
-        const output =
-          file && size ? readOutput(file, size, limit) : { output: '', truncated: false }
-        if (file && output.truncated) {
-          this.kept.push(file)
-          if (this.kept.length > KEPT_OUTPUTS) {
-            removeOutput(this.kept.shift()!)
+    return Promise.all(
+      captures.map(async ({ size, file, finishedAt, executionMs, ...end }, index) => {
+        try {
+          const limit = limits[index]!
+          const output =
+            file && size ? await readOutput(file, size, limit) : { output: '', truncated: false }
+          if (file && output.truncated) {
+            this.kept.push(file)
+            if (this.kept.length > KEPT_OUTPUTS) {
+              await removeOutput(this.kept.shift()!)
+            }
+          } else if (file) {
+            await removeOutput(file)
           }
-        } else if (file) {
-          removeOutput(file)
+          return { result: { ...end, ...output }, finishedAt, executionMs }
+        } catch (error) {
+          return {
+            result: { ...end, output: '', truncated: false, error: message(error) },
+            finishedAt,
+            executionMs
+          }
         }
-        return { result: { ...end, ...output }, finishedAt, executionMs }
-      } catch (error) {
-        return {
-          result: { ...end, output: '', truncated: false, error: message(error) },
-          finishedAt,
-          executionMs
-        }
-      }
-    })
+      })
+    )
   }
 
   close(): Promise<void> {
@@ -142,7 +144,10 @@ export class ShellPool {
     if (this.ownsJobs) {
       this.jobs?.close()
     }
-    rmSync(this.outputDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 30 })
+    const dir = await this.outputDir?.catch(() => undefined)
+    if (dir) {
+      await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 30 })
+    }
   }
 
   private async execute(
@@ -151,6 +156,10 @@ export class ShellPool {
     timeoutMs: number,
     signal?: AbortSignal
   ): Promise<Capture> {
+    if (this.closed || signal?.aborted) {
+      return poolClosed(signal)
+    }
+    const dir = await (this.outputDir ??= mkdtemp(join(tmpdir(), 'orca-agent-shell-')))
     let slot: Slot | undefined
     while (!this.closed && !signal?.aborted) {
       const idle = this.slots.filter((candidate) => !candidate.busy)
@@ -177,7 +186,7 @@ export class ShellPool {
         }
         slot.worker = new ShellWorker(this.bash, cwd, this.env, this.jobs)
       }
-      const file = join(this.outputDir, `${randomUUID()}.log`)
+      const file = join(dir, `${randomUUID()}.log`)
       const end = await slot.worker.run(cmd, file, timeoutMs, signal)
       const finishedAt = performance.now()
       if (!slot.worker.alive) {
@@ -187,7 +196,15 @@ export class ShellPool {
         ...end,
         finishedAt,
         file,
-        size: statSync(file, { throwIfNoEntry: false })?.size ?? 0
+        size: await stat(file).then(
+          (info) => info.size,
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') {
+              return 0
+            }
+            throw error
+          }
+        )
       }
     } finally {
       slot.busy = false
@@ -214,22 +231,22 @@ function shareOutput(captures: Capture[], limit: number): number[] {
   return limits
 }
 
-function readOutput(
+async function readOutput(
   file: string,
   size: number,
   limit: number
-): Pick<ShellResult, 'output' | 'truncated' | 'outputFile'> {
-  const fd = openSync(file, 'r')
+): Promise<Pick<ShellResult, 'output' | 'truncated' | 'outputFile'>> {
+  const fd = await open(file, 'r')
   try {
     const bytes = Buffer.alloc(Math.min(size, limit))
-    const n = readSync(fd, bytes, 0, bytes.length, 0)
+    const { bytesRead: n } = await fd.read(bytes, 0, bytes.length, 0)
     const truncated = size > n
     const text = bytes.subarray(0, n)
     return truncated
       ? { output: new StringDecoder('utf8').write(text), truncated, outputFile: file }
       : { output: text.toString('utf8'), truncated }
   } finally {
-    closeSync(fd)
+    await fd.close()
   }
 }
 
@@ -238,9 +255,9 @@ function message(error: unknown): string {
   return `快速命令执行器出错（${code}）。请先确认命令是否已经执行，避免重复操作。`
 }
 
-function removeOutput(file: string): void {
+async function removeOutput(file: string): Promise<void> {
   try {
-    rmSync(file, { force: true })
+    await rm(file, { force: true })
   } catch {
     /* A background command may still hold it. The pool will clean it up. */
   }

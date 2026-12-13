@@ -877,6 +877,14 @@ module.exports = {
         to: 'bin/orca.exe'
       },
       {
+        from: 'native/windows-cli-launcher/.build/agent-shell/pwsh.exe',
+        to: 'bin/agent-shell/pwsh.exe'
+      },
+      {
+        from: 'native/windows-cli-launcher/.build/agent-shell/bash.exe',
+        to: 'bin/agent-shell/bash.exe'
+      },
+      {
         from: 'native/windows-cli-launcher/.build/orca-administrator-restart.exe',
         to: 'bin/orca-administrator-restart.exe'
       },

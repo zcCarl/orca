@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
@@ -77,6 +78,23 @@ function hashBinary(binaryPath: string | null): string | null {
 }
 
 /** Absolute path to Orca's own ripgrep for `platform`, or null when this install lacks it. */
+export async function resolveBundledRipgrepPathAsync(
+  platform: BundledRipgrepPlatform
+): Promise<string | null> {
+  const cached = resolvedPaths.get(platform)
+  if (cached) {
+    return cached
+  }
+  for (const file of candidatePaths(platform)) {
+    const resolved = await realpath(file).catch(() => null)
+    if (resolved) {
+      resolvedPaths.set(platform, resolved)
+      return resolved
+    }
+  }
+  return null
+}
+
 export function resolveBundledRipgrepPath(platform: BundledRipgrepPlatform): string | null {
   if (!resolvedPaths.has(platform)) {
     const found = candidatePaths(platform).find((path) => existsSync(path))

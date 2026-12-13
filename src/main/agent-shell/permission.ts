@@ -1,9 +1,9 @@
 import { gitArgs, checkRepository } from './git-permission'
-import { existsSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import { quoteBash } from './worker'
-import { resolveExecutableCommand } from '../../shared/shell/command-resolution/node-cli-command-resolution'
+import { shellRipgrep, firstFile } from './environment'
+import { resolveExecutableCommandAsync } from '../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { canonical, checkPath, requireNativeTool } from './permission-paths'
 export { scopedDirectory, restrictedEnvironment } from './permission-paths'
 export type { AccessMode } from './permission-paths'
@@ -73,7 +73,7 @@ const fdFlags = new Set([
   '--full-path'
 ])
 
-function checkArgs(tool: string, args: string[], root: string, cwd: string): void {
+async function checkArgs(tool: string, args: string[], root: string, cwd: string): Promise<void> {
   let options = true
   let explicitPattern = false
   let filesOnly = false
@@ -131,30 +131,33 @@ function checkArgs(tool: string, args: string[], root: string, cwd: string): voi
     operands.shift()
   }
   for (const operand of operands) {
-    checkPath(root, cwd, operand, tool === 'ls' || tool === 'rg' || tool === 'fd')
+    await checkPath(root, cwd, operand, tool === 'ls' || tool === 'rg' || tool === 'fd')
   }
 }
 
-function executable(tool: string, bash: string): string | null {
+async function executable(tool: string, bash: string): Promise<string | null> {
+  if (tool === 'rg') {
+    const rg = await shellRipgrep()
+    if (rg) {
+      return rg
+    }
+  }
   if (process.platform !== 'win32') {
-    return (
-      [join('/usr/bin', tool), join('/bin', tool), join('/usr/local/bin', tool)].find(existsSync) ??
-      null
-    )
+    return firstFile([join('/usr/bin', tool), join('/bin', tool), join('/usr/local/bin', tool)])
   }
   const filename = `${tool}.exe`
   const gitDir = dirname(bash)
   if (tool === 'git') {
     const installed = join(gitDir, '..', '..', 'mingw64', 'bin', filename)
-    if (existsSync(installed)) {
+    if (await firstFile([installed])) {
       return installed
     }
   }
   const bundled = join(gitDir, filename)
-  if (existsSync(bundled)) {
+  if (await firstFile([bundled])) {
     return bundled
   }
-  const found = resolveExecutableCommand(filename)
+  const found = await resolveExecutableCommandAsync(filename)
   return found && isAbsolute(found) && basename(found).toLowerCase() === filename ? found : null
 }
 
@@ -164,22 +167,23 @@ export function restrictedPreparer(
   bash: string,
   signal?: AbortSignal
 ): (cmd: string) => Promise<string> {
-  const root = canonical(workspace)
+  let rootPath: Promise<string> | undefined
   let repo: Promise<void> | undefined
   return async (cmd) => {
     const [tool = '', ...args] = words(cmd)
     if (tool !== 'git' && tool !== 'rg' && tool !== 'fd' && !Object.hasOwn(reads, tool)) {
       return requireNativeTool()
     }
-    const bin = executable(tool, bash)
+    const root = await (rootPath ??= canonical(workspace))
+    const bin = await executable(tool, bash)
     if (!bin) {
       throw new Error(`快速命令找不到 ${tool}。请用原生命令工具。`)
     }
     if (tool === 'git') {
-      args.splice(0, args.length, ...gitArgs(args, root, cwd))
+      args.splice(0, args.length, ...(await gitArgs(args, root, cwd)))
       await (repo ??= checkRepository(bin, root, cwd, signal))
     } else {
-      checkArgs(tool, args, root, cwd)
+      await checkArgs(tool, args, root, cwd)
     }
     if (tool === 'rg') {
       args.unshift('--no-config')

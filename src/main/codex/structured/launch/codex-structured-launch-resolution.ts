@@ -1,4 +1,5 @@
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
+import { providerShellEnvironment } from '../../../agent-shell/provider-shell'
 import { parseAgentChannelModelId } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { pinProviderRelayFront } from '../../../provider-relay/provider-relay-front-pins'
@@ -229,6 +230,9 @@ export function codexStructuredLaunchPart(
           resumeThreadId,
           head.mintedAtFence
         )))
+    const processEnv = basis.fastShell
+      ? await providerShellEnvironment('codex', environment)
+      : environment
     return {
       launch: {
         command,
@@ -236,7 +240,7 @@ export function codexStructuredLaunchPart(
         // A custom command may be a wrapper that depends on its folder; it never shares a server.
         ...(configuredProgram ? { customCommand: true } : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(tools.appBound ? { appBoundGrants: true as const } : {}),
+        ...(tools.appBound || processEnv !== environment ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
         args: [...prefixArgs, ...codexOrcaHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
@@ -269,7 +273,7 @@ export function codexStructuredLaunchPart(
       },
       env: withNativeChatVisualsEnv(
         withSessionMcpToolsEnv(
-          { ...environment, ...(accountHome.path ? { CODEX_HOME: accountHome.path } : {}) },
+          { ...processEnv, ...(accountHome.path ? { CODEX_HOME: accountHome.path } : {}) },
           tools
         ),
         visuals

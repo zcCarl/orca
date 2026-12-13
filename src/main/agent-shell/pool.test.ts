@@ -8,11 +8,11 @@ import { restrictedPreparer, scopedDirectory } from './permission'
 
 it('isolates commands and retained output, then refuses queued work after close', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-shell-check-'))
-  const bash = findBash(process.env)
+  const bash = await findBash(process.env)
   if (!bash) {
     throw new Error('Bash is required for the command pool check')
   }
-  const pool = new ShellPool(bash, bashEnvironment(bash, process.env))
+  const pool = new ShellPool(bash, await bashEnvironment(bash, process.env))
   try {
     const first = await pool.runMany(
       root,
@@ -31,7 +31,7 @@ it('isolates commands and retained output, then refuses queued work after close'
     await closing
     expect(refused[0].result.exitCode).toBeNull()
     expect(refused[0].result.output).toBe('')
-    expect(() => scopedDirectory(root, '..', 'write')).toThrow()
+    await expect(scopedDirectory(root, '..', 'write')).rejects.toThrow()
     await expect(restrictedPreparer(root, root, bash)('mkdir new-folder')).rejects.toThrow()
   } finally {
     await pool.close()

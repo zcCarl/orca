@@ -2,7 +2,10 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { runProcessSync } from '@orca/process-host'
-import { ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
+import {
+  ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME,
+  ORCAD_AGENT_SHELLS
+} from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
 
 const { PE_MACHINE, describePeMachine, readPeMachine } = createRequire(import.meta.url)(
   '../../native-build/windows/windows-pe-machine.cjs'
@@ -25,7 +28,13 @@ export function stageOrcadWindowsCliLauncher(
   }
   const arch = target.slice('win32-'.length)
   const source = orcadWindowsCliLauncherSource(root, arch)
-  if (!existsSync(source)) {
+  const helpers = ORCAD_AGENT_SHELLS
+  const sourceFor = (file) => join(dirname(source), ...file.split('/').slice(1))
+  if (
+    !existsSync(source) ||
+    helpers.some((file) => !existsSync(sourceFor(file))) ||
+    host.platform === 'win32'
+  ) {
     if (host.platform !== 'win32') {
       throw new Error(
         `Orcad ${target} requires the native CLI launcher. On Windows, run: ` +
@@ -41,6 +50,15 @@ export function stageOrcadWindowsCliLauncher(
   const destination = join(outputDir, ...ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME.split('/'))
   mkdirSync(dirname(destination), { recursive: true })
   copyFileSync(source, destination)
+  for (const file of helpers) {
+    const shell = sourceFor(file)
+    if (readPeMachine(shell) !== PE_MACHINE[arch]) {
+      throw new Error(`Orcad ${target} ${file} architecture mismatch`)
+    }
+    const adapter = join(outputDir, ...file.split('/'))
+    mkdirSync(dirname(adapter), { recursive: true })
+    copyFileSync(shell, adapter)
+  }
 }
 
 function compileOrcadWindowsCliLauncher(root, arch, output) {

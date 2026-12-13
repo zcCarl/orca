@@ -43,7 +43,7 @@ export class SessionShellService {
     if (this.closed || !this.deps.enabled() || this.deps.readOnly(record.sessionId)) {
       return null
     }
-    if (!['claude', 'codex', 'dsh', 'pi', 'opencode', 'gemini'].includes(record.provider)) {
+    if (!supportsAgentShell(record.provider)) {
       return null
     }
     if (!['ask', 'accept-edits', 'auto', 'full-access'].includes(record.permissionMode ?? '')) {
@@ -142,14 +142,18 @@ export class SessionShellService {
       throw new Error('Command access changed before execution.')
     }
     signal.throwIfAborted()
-    const bash = findBash(inherited)
+    const bash = await findBash(inherited)
     if (!bash) {
       throw new Error('Bash is unavailable on this host. Use the native command tool.')
     }
-    const env = bashEnvironment(
+    const env = await bashEnvironment(
       bash,
       grant.mode === 'write' ? restrictedEnvironment(inherited, grant.cwd) : inherited
     )
+    signal.throwIfAborted()
+    if (!this.current(grant)) {
+      throw new Error('Command access changed before execution.')
+    }
     if (!grant.pool && [...this.grants.values()].filter((held) => held.pool).length >= 16) {
       throw new Error('Command workers are busy on this host. Use the native command tool.')
     }
@@ -169,7 +173,7 @@ export class SessionShellService {
       AbortSignal.timeout(request.cmds.length > 1 ? 45_000 : request.timeoutMs),
       ...(cancellation ? [cancellation] : [])
     ])
-    const cwd = scopedDirectory(grant.cwd, request.cwd, grant.mode)
+    const cwd = await scopedDirectory(grant.cwd, request.cwd, grant.mode)
     const { pool, bash } = await this.prepare(grant, signal)
     const scripts =
       grant.mode === 'full'
@@ -220,4 +224,8 @@ export class SessionShellService {
     }
     await Promise.allSettled(this.cleaning)
   }
+}
+
+export function supportsAgentShell(provider: string): boolean {
+  return ['claude', 'codex', 'dsh', 'pi', 'opencode', 'opencode2', 'gemini'].includes(provider)
 }

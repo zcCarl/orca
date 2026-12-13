@@ -11,6 +11,7 @@ export const ORCAD_WINDOWS_SECURITY_FILENAME = 'windows-security.node'
 export const ORCAD_WINDOWS_REGISTRY_FILENAME = 'windows-registry.node'
 /** native/windows-cli-launcher: cmd.exe and .ps1 shims cannot carry every argv intact. */
 export const ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME = 'bin/orca.exe'
+export const ORCAD_AGENT_SHELLS = ['bin/agent-shell/pwsh.exe', 'bin/agent-shell/bash.exe']
 /** native/provider-exec: POSIX provider CLIs launch through it; there is no fallback launcher. */
 export const ORCAD_PROVIDER_EXEC_FILENAME = 'bin/orca-provider-exec'
 /** Its path in a POSIX prebuild slot, compiled by the slot's own toolchain at its libc floor. */
@@ -352,10 +353,7 @@ export function isSafeOrcadPackagedCommonPath(value: unknown): value is string {
 export const ORCAD_INSTALL_COMPLETE_FILENAME = '.install-complete'
 
 /** Slot files in hash order for <os>-<arch>[-<libc>]; mobileWebAssets comes from the slot’s own page manifest. */
-export function orcadArtifactFilenames(
-  target: string,
-  mobileWebAssets: readonly string[]
-): string[] {
+export function orcadArtifactFilenames(target: string, mobile: readonly string[]): string[] {
   const filenames = ORCAD_ARTIFACTS.filter((artifact) => !artifact.optional).map(
     (artifact) => artifact.filename
   )
@@ -365,13 +363,13 @@ export function orcadArtifactFilenames(
       ORCAD_WINDOWS_PROCESS_TREE_FILENAME,
       ORCAD_WINDOWS_SECURITY_FILENAME,
       ORCAD_WINDOWS_REGISTRY_FILENAME,
-      ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME
+      ORCAD_WINDOWS_CLI_LAUNCHER_FILENAME,
+      ...ORCAD_AGENT_SHELLS
     )
   } else {
     filenames.push(ORCAD_PROVIDER_EXEC_FILENAME)
   }
-  filenames.push(...mobileWebAssets)
-  return filenames
+  return filenames.concat(mobile)
 }
 
 /** Files shared by every template target; the rest live under `targets/<target>/`. */

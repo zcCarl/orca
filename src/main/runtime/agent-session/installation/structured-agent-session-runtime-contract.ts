@@ -63,6 +63,7 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   /** This host's opt-in to Codex chats sharing capped app-servers, read when a chat starts one. */
   sharedCodexServers?: () => boolean
   agentShell?: {
+    start?: (record: AgentSessionRecord, token: string, permission: string) => boolean
     enabled: () => boolean
     subscribe: (listener: () => void) => () => void
   }

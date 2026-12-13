@@ -1,24 +1,24 @@
-import { realpathSync, statSync } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 export type AccessMode = 'write' | 'full'
 
-export const canonical = (path: string): string => realpathSync.native(path)
+export const canonical = (path: string): Promise<string> => realpath(path)
 export function beneath(root: string, target: string): boolean {
   const part = relative(root, target)
   return part !== '..' && !part.startsWith(`..${sep}`) && !isAbsolute(part)
 }
 
-export function scopedDirectory(
+export async function scopedDirectory(
   workspace: string,
   cwd: string | undefined,
   mode: AccessMode
-): string {
+): Promise<string> {
   let dir: string
   let root: string
   try {
-    root = canonical(workspace)
-    dir = canonical(resolve(root, cwd ?? '.'))
-    if (!statSync(dir).isDirectory()) {
+    root = await canonical(workspace)
+    dir = await canonical(resolve(root, cwd ?? '.'))
+    if (!(await stat(dir)).isDirectory()) {
       throw new Error('Not a directory')
     }
   } catch {
@@ -36,7 +36,12 @@ export function requireNativeTool(): never {
   )
 }
 
-export function checkPath(root: string, cwd: string, path: string, allowDirectory: boolean): void {
+export async function checkPath(
+  root: string,
+  cwd: string,
+  path: string,
+  allowDirectory: boolean
+): Promise<void> {
   try {
     const segments = path.split('/')
     // Keep the spelling given to Git Bash and the path checked by Windows equivalent.
@@ -48,12 +53,12 @@ export function checkPath(root: string, cwd: string, path: string, allowDirector
     ) {
       return requireNativeTool()
     }
-    const file = canonical(resolve(cwd, path))
+    const file = await canonical(resolve(cwd, path))
     if (!beneath(root, file)) {
       return requireNativeTool()
     }
-    const stat = statSync(file)
-    if (!stat.isFile() && !(allowDirectory && stat.isDirectory())) {
+    const info = await stat(file)
+    if (!info.isFile() && !(allowDirectory && info.isDirectory())) {
       return requireNativeTool()
     }
   } catch {

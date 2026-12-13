@@ -47,7 +47,7 @@ export async function installOnJournal(
   catalogOwner: CatalogOwner
 ): Promise<InstalledRuntime> {
   const shell = wireSessionShell(deps, store)
-  deps = { ...deps, resolveSessionToolServers: shell.resolve }
+  deps = { ...deps, ...shell.launchDeps }
   const envResolvers = catalogOwner.environment
   let host: StructuredAgentSessionHost | null = null
   let chatFileCleanup: ChatFileCleanup | null = null
@@ -122,7 +122,7 @@ export async function installOnJournal(
     ...(deps.onIdleProviderDeath ? { onIdleProviderDeath: deps.onIdleProviderDeath } : {}),
     ...(deps.onUserClosedProvider ? { onUserClosedProvider: deps.onUserClosedProvider } : {}),
     onChildEnded: (sessionId) => {
-      shell.service.release(sessionId)
+      shell.release(sessionId)
       const record = store.getRecord(sessionId)
       return record && chatFileCleanup ? chatFileCleanup.chatAgentEnded(record) : Promise.resolve()
     },

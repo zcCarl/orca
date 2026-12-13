@@ -1,4 +1,5 @@
 import { claudeBotSessionOptions } from './claude-bot-session-options'
+import { providerShellEnvironment } from '../../../agent-shell/provider-shell'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import {
   followsDesktopClaudeSelection,
@@ -253,6 +254,7 @@ export function claudeStructuredLaunchPart(
       claudeOwnServerNames(launchEnv.CLAUDE_CONFIG_DIR?.trim() || null, cwd)
     )
     void forgetClaudeNeedsAuth(launchHome, delivered.hostNames)
+    const processEnv = basis.fastShell ? await providerShellEnvironment('claude', baseEnv) : baseEnv
     return {
       launch: {
         pathToClaudeCodeExecutable: command,
@@ -286,13 +288,13 @@ export function claudeStructuredLaunchPart(
         continuesChain,
         readOnly: basis.readOnly,
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
-        ...(delivered.appBound ? { appBoundGrants: true as const } : {}),
+        ...(delivered.appBound || processEnv !== baseEnv ? { appBoundGrants: true as const } : {}),
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),
         ...(fork && head && !continuesChain
           ? { forkedFromKey: agentSessionProviderHandleKey(head) }
           : {})
       },
-      env: withSessionMcpToolsEnv(baseEnv, delivered),
+      env: withSessionMcpToolsEnv(processEnv, delivered),
       inheritedEnvToDelete: refused.envToDelete,
       // The agent runtime follows Orca's CLI directory on PATH so another orca cannot shadow it.
       cliRuntimeCommand: command

@@ -9,6 +9,7 @@ export function structuredAgentLaunchSources(
   const { deps } = context
   return {
     store: context.store,
+    startAgentShell: deps.agentShell?.start,
     resolveWorkspacePath: deps.resolveWorkspacePath,
     resolveBaseEnvironment: context.environment.resolveBaseEnvironment,
     resolveAgentEnvironment: context.environment.resolveAgentEnvironment,

@@ -1,5 +1,5 @@
 import { runProcess } from '@orca/process-host'
-import { existsSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import {
   beneath,
@@ -17,7 +17,7 @@ const gitFlags: Record<string, RegExp> = {
   show: /^-(?:p|s|U\d+)$|^--(?:stat|oneline|no-patch|name-only|name-status|no-color|format=[a-z]+)$/
 }
 
-export function gitArgs(args: string[], root: string, cwd: string): string[] {
+export async function gitArgs(args: string[], root: string, cwd: string): Promise<string[]> {
   const verb = args[0] ?? ''
   const allowed = Object.hasOwn(gitFlags, verb) ? gitFlags[verb] : undefined
   if (!allowed) {
@@ -34,7 +34,7 @@ export function gitArgs(args: string[], root: string, cwd: string): string[] {
         return requireNativeTool()
       }
     } else if (paths) {
-      checkPath(root, cwd, arg, true)
+      await checkPath(root, cwd, arg, true)
     } else if (
       !/^[\w./@^~:+-]+$/.test(arg) ||
       isAbsolute(arg) ||
@@ -97,7 +97,10 @@ export async function checkRepository(
       .trimEnd()
       .split(/\r?\n/)
       .map((path) => resolve(cwd, path))
-    if (paths.length !== 3 || paths.some((path) => !beneath(root, canonical(path)))) {
+    if (
+      paths.length !== 3 ||
+      (await Promise.all(paths.map(canonical))).some((path) => !beneath(root, path))
+    ) {
       return requireNativeTool()
     }
     const keys = await runProcess({
@@ -122,8 +125,15 @@ export async function checkRepository(
     ) {
       return requireNativeTool()
     }
-    if (paths.slice(1).some((dir) => existsSync(join(dir, 'objects', 'info', 'alternates')))) {
-      return requireNativeTool()
+    for (const dir of paths.slice(1)) {
+      if (
+        await lstat(join(dir, 'objects', 'info', 'alternates')).then(
+          () => true,
+          (error: NodeJS.ErrnoException) => error.code !== 'ENOENT'
+        )
+      ) {
+        return requireNativeTool()
+      }
     }
   } catch {
     return requireNativeTool()
