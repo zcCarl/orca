@@ -6,6 +6,8 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 
+mod content;
+
 const CODEX: &str = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\n";
 const DSH: &str = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); ";
 
@@ -80,6 +82,7 @@ fn literals(mut input: &str) -> Option<Vec<&str>> {
             let quote = input.chars().next()?;
             let (word, tail) = input[1..].split_once(quote)?;
             if (!tail.is_empty() && !tail.starts_with([' ', '\t']))
+                || word.contains('\x1b')
                 || word.contains(['\r', '\n', '"', '‘', '’', '‚', '‛', '“', '”', '„'])
                 || (quote == '"' && word.contains(['$', char::from(96)]))
             {
@@ -134,6 +137,50 @@ enum Route<'a> {
     External(PathBuf, Vec<&'a str>),
     Output(&'a str),
     Exit(i32),
+    Read(content::Read<'a>),
+}
+
+struct Plan<'a> {
+    background: bool,
+    route: Route<'a>,
+}
+
+fn background_body(input: &str) -> Option<&str> {
+    let trim = |c| matches!(c, ' ' | '\t');
+    let (key, value) = input.split_once('=')?;
+    if !key
+        .trim_matches(trim)
+        .eq_ignore_ascii_case("$env:ORCA_BACKGROUND_LAUNCH")
+    {
+        return None;
+    }
+    let (value, body) = value.split_once([';', '\n'])?;
+    if !matches!(
+        value.trim_end_matches('\r').trim_matches(trim),
+        "1" | "'1'" | "\"1\""
+    ) {
+        return None;
+    }
+    Some(body.trim_start_matches([' ', '\t', '\r', '\n']))
+}
+
+fn plan(input: &str) -> Option<Plan<'_>> {
+    let input = input.trim_matches([' ', '\t', '\r', '\n']);
+    let body = background_body(input);
+    let script = body.unwrap_or(input);
+    let route = if script
+        .split_ascii_whitespace()
+        .next()?
+        .eq_ignore_ascii_case("Get-Content")
+    {
+        Route::Read(content::parse(script)?)
+    } else {
+        route(script)?
+    };
+    Some(Plan {
+        background: body.is_some(),
+        route,
+    })
 }
 
 fn route(script: &str) -> Option<Route<'_>> {
@@ -195,11 +242,23 @@ fn run() -> io::Result<i32> {
     let fast = if interactive() {
         None
     } else {
-        script(shell, &args).and_then(route)
+        script(shell, &args).and_then(plan)
     };
-    match fast {
+    let background = fast.as_ref().is_some_and(|p| p.background);
+    let native = || {
+        Ok(child(shell, shell)
+            .args(&args)
+            .status()?
+            .code()
+            .unwrap_or(1))
+    };
+    match fast.map(|p| p.route) {
         Some(Route::External(path, argv)) => {
-            let mut process = child(&path, shell).args(argv).spawn()?;
+            let mut command = child(&path, shell);
+            if background {
+                command.env("ORCA_BACKGROUND_LAUNCH", "1");
+            }
+            let mut process = command.args(argv).spawn()?;
             // pwsh -Command reports $? for a final external command, not $LASTEXITCODE.
             Ok(i32::from(!process.wait()?.success()))
         }
@@ -208,7 +267,14 @@ fn run() -> io::Result<i32> {
             Ok(0)
         }
         Some(Route::Exit(code)) => Ok(code),
-        None => Ok(child(shell, shell).args(args).status()?.code().unwrap_or(1)),
+        Some(Route::Read(read)) => {
+            let Some(bytes) = read.prepare() else {
+                return native();
+            };
+            io::stdout().lock().write_all(&bytes)?;
+            Ok(0)
+        }
+        None => native(),
     }
 }
 
@@ -222,6 +288,23 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn background_prefix_never_consumes_an_unparsed_suffix() {
+        let prefixed = "$env:ORCA_BACKGROUND_LAUNCH='1'\r\n";
+        let accepted = plan(&format!("{prefixed}exit 7"))
+            .is_some_and(|p| p.background && matches!(p.route, Route::Exit(7)));
+        assert!(accepted);
+        for input in [
+            "$env:ORCA_BACKGROUND_LAUNCH='0'; exit 7",
+            "$env:ORCA_BACKGROUND_LAUNCH=$other; exit 7",
+            "$env:ORCA_BACKGROUND_LAUNCH='1'; exit 7; exit 2",
+            "$env:ORCA_BACKGROUND_LAUNCH=1\nGet-Content a.txt\nGet-Location",
+            "$env:ORCA_BACKGROUND_LAUNCH=1; Get-Content a.txt | Select-Object -First 1; exit 7",
+        ] {
+            assert!(plan(input).is_none(), "{input}");
+        }
+    }
 
     #[test]
     fn does_not_consume_script_syntax_as_literal_arguments() {

@@ -3,10 +3,15 @@
 
 /** Native executable binaries across POSIX and Windows (`.exe`) for format/arch verification. */
 export function isOrcadNativeBinaryArtifact(filename: string): boolean {
+  if (WINDOWS_SHELLS.includes(filename)) {
+    return true
+  }
   return /(?:^|\/)(?:(?:orcad|rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar)|(?:orcad|rg|orca|orca-terminal-host|orca-sidecar|journal-file-lock)\.exe)$/.test(
     filename
   )
 }
+
+const WINDOWS_SHELLS = ['bin/agent-shell/pwsh.exe', 'bin/agent-shell/bash.exe']
 
 const STANDALONE_COMMON_FILES: readonly string[] = [
   'out/cli/index.js',
@@ -82,6 +87,7 @@ export function orcadStandaloneTargetNativeArtifacts(target: string): string[] {
       'windows-security.node',
       'windows-registry.node',
       'bin/orca.exe',
+      ...WINDOWS_SHELLS,
       'bin/conpty/conpty.dll',
       'bin/conpty/OpenConsole.exe'
     )
