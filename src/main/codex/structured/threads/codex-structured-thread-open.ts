@@ -17,6 +17,11 @@ import {
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
 import {
+  checkCodexProvider,
+  continueCodexThread,
+  incompatibleCodexProvider
+} from './codex-provider-continuation'
+import {
   readCodexSandboxPolicy,
   type CodexSandboxPolicy
 } from '../launch/codex-structured-sandbox-policy'
@@ -25,6 +30,7 @@ export type CodexOpenedThread = {
   threadId: string
   reportedPermissionMode?: string | null
   supersededThreadId?: string
+  continuedFrom?: string
   thread?: Record<string, unknown>
   historyMode?: 'legacy' | 'paginated'
   model?: string
@@ -87,7 +93,7 @@ function shellEnvironmentSetConfig(
 }
 
 /** What the opens of one start learned about the saved thread they resume. */
-export type CodexResumeEvidence = { archived: boolean }
+export type CodexResumeEvidence = { archived: boolean; saved?: boolean }
 
 export async function openCodexThread(
   connection: Pick<CodexAppServerConnection, 'request'>,
@@ -99,6 +105,7 @@ export async function openCodexThread(
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
     model?: string
     modelProvider?: string
+    rejoining?: boolean
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
@@ -110,11 +117,12 @@ export async function openCodexThread(
   signal?: AbortSignal
 ): Promise<CodexOpenedThread> {
   const resumeThreadId = launch.resumeThreadId
+  const modelProvider = launch.rejoining ? undefined : launch.modelProvider
   const config = { ...launch.threadConfig, ...shellEnvironmentSetConfig(launch.commandEnv) }
   const threadSettings = {
     cwd: launch.cwd,
     ...launch.permissionPolicy,
-    ...(launch.modelProvider ? { modelProvider: launch.modelProvider } : {}),
+    ...(modelProvider ? { modelProvider } : {}),
     ...(Object.keys(config).length > 0 ? { config } : {})
   }
   const startThread = (): Promise<unknown> => {
@@ -136,14 +144,15 @@ export async function openCodexThread(
     )
   }
   let supersededThreadId: string | undefined
+  let continuedFrom: string | undefined
   let opened: unknown
   if (!resumeThreadId) {
     opened = await startThread()
   } else {
-    // A channel pick replaces the saved provider; ordinary resumes preserve the saved model.
+    // Let Codex prove compatibility even when the old chat has no channel metadata.
     const resumeParams = {
       threadId: resumeThreadId,
-      ...(launch.modelProvider && launch.model ? { model: launch.model } : {}),
+      ...(modelProvider && launch.model ? { model: launch.model } : {}),
       ...threadSettings
     }
     const requestResume = (): Promise<unknown> => {
@@ -209,10 +218,26 @@ export async function openCodexThread(
           providerDiagnostic(error.providerDiagnostic?.text ?? error.message, 'log')
         )
       }
-      if (!isCodexNoRolloutError(error, resumeThreadId)) {
+      const previous = incompatibleCodexProvider(error, modelProvider)
+      if (previous && !launch.ephemeral && !launch.rejoining) {
+        evidence.saved = true
+        opened = await continueCodexThread(
+          connection,
+          {
+            ...resumeParams,
+            ...(launch.model ? { model: launch.model } : {}),
+            ...(launch.developerInstructions
+              ? { developerInstructions: launch.developerInstructions }
+              : {})
+          },
+          previous,
+          timeoutMs,
+          signal
+        )
+        continuedFrom = resumeThreadId
+      } else if (!isCodexNoRolloutError(error, resumeThreadId)) {
         throw error
-      }
-      if (!launch.supersedeIfUnsaved || evidence.archived) {
+      } else if (!launch.supersedeIfUnsaved || evidence.archived || evidence.saved) {
         throw withProviderDiagnostic(
           Object.assign(
             new AgentSessionAcquisitionRefusal(error.message, 'savedConversationMissing'),
@@ -220,18 +245,20 @@ export async function openCodexThread(
           ),
           providerDiagnostic(error.providerDiagnostic?.text ?? error.message, 'log')
         )
+      } else {
+        supersededThreadId = resumeThreadId
+        opened = await startThread()
       }
-      supersededThreadId = resumeThreadId
-      opened = await startThread()
     }
   }
   const threadId = readCodexThreadId(opened)
   if (!threadId) {
     throw new Error('codex app-server did not name the thread it opened')
   }
-  if (supersededThreadId === undefined && resumeThreadId && threadId !== resumeThreadId) {
+  if (!continuedFrom && !supersededThreadId && resumeThreadId && threadId !== resumeThreadId) {
     throw new Error(`codex app-server resumed ${threadId} instead of ${resumeThreadId}`)
   }
+  checkCodexProvider(opened, modelProvider)
   const result = opened as Record<string, unknown>
   const thread =
     typeof result.thread === 'object' && result.thread !== null
@@ -247,6 +274,7 @@ export async function openCodexThread(
     (launch.ephemeral === true && (!resumeThreadId || supersededThreadId !== undefined))
   return {
     threadId,
+    ...(continuedFrom ? { continuedFrom } : {}),
     reportedPermissionMode: reportedCodexPermissionMode(result),
     ...(supersededThreadId === undefined ? {} : { supersededThreadId }),
     thread,

@@ -15,7 +15,7 @@ import type { AgentSessionJournalReads } from '../../../native-chat/agent-sessio
 import { createJournalHistoryItems } from '../../../native-chat/agent-session-journal/journal-history-items'
 import { codexHelperRowLinkage, type CodexHistoryHelper } from './codex-history-helper-import'
 import type { CodexThreadItem } from '../../structured/items/codex-thread-item-identity'
-import { codexHistoryItemKeys } from './codex-history-item-keys'
+import { codexHistoryTurnLoader } from './codex-history-item-keys'
 import {
   continuedOutsideRecordId,
   createHistoryCatchUpBatch
@@ -43,6 +43,7 @@ import {
 export function createCodexHistoryImportPlan(input: {
   sessionId: string
   threadId: string
+  inherited?: ReadonlyMap<string, string>
   epoch: string
   reads: Pick<AgentSessionJournalReads, 'historyItems'>
   subagentExecutions?: CodexSubagentExecutions
@@ -81,7 +82,8 @@ export function createCodexHistoryImportPlan(input: {
     const helperScope = helper?.turnScope(turn.source.startedAt)
     const scope: AgentJournalTurnScope = helperScope ?? { kind: 'turn', turnItemId: turn.key }
     const live = input.liveTurns === true && turn.reported === 'inProgress'
-    const lifecycle = historicalTurnLifecycle(input.threadId, turn.source, live)
+    const threadId = input.inherited?.get(turn.id) ?? input.threadId
+    const lifecycle = historicalTurnLifecycle(threadId, turn.source, live)
     if (!lifecycle) {
       observations.release()
       return
@@ -214,7 +216,7 @@ export function createCodexHistoryImportPlan(input: {
         compacted = true
         chosenIdentity = {
           provider: 'orca',
-          clientMessageId: `codex-compaction:${codexCompactionKey(input.threadId, turn.id)}`
+          clientMessageId: `codex-compaction:${codexCompactionKey(threadId, turn.id)}`
         }
         saved = journal.item(agentJournalItemKey(chosenIdentity))
         translated = projectCodexHistoryItem(item, saved)
@@ -269,11 +271,7 @@ export function createCodexHistoryImportPlan(input: {
     observations.release()
   }
   return {
-    restore: async (turn: Record<string, unknown>) => {
-      journal.adopt(await input.reads.historyItems(codexHistoryItemKeys(input, turn)))
-      input.check()
-      observations.restore(turn)
-    },
+    restore: codexHistoryTurnLoader(input, journal, observations.restore),
     completeTurn: () => {
       completeTurn()
       journal.clear()

@@ -7,6 +7,26 @@ import {
   isCodexMessageItemType
 } from '../../structured/items/codex-thread-item-identity'
 import { readCodexJournalRecord } from '../../structured/journal/codex-structured-journal-translation-values'
+import type { AgentSessionJournalReads } from '../../../native-chat/agent-session-journal/journal-reads'
+import type { JournalHistoryItems } from '../../../native-chat/agent-session-journal/journal-history-items'
+
+/** Read and reconcile a copied turn under the same original journal keys. */
+export function codexHistoryTurnLoader(
+  input: Parameters<typeof codexHistoryItemKeys>[0] & {
+    inherited?: ReadonlyMap<string, string>
+    reads: Pick<AgentSessionJournalReads, 'historyItems'>
+  },
+  journal: JournalHistoryItems,
+  restore: (turn: Record<string, unknown>, threadId: string) => void
+) {
+  return async (turn: Record<string, unknown>) => {
+    const threadId = input.inherited?.get(String(turn.id)) ?? input.threadId
+    const keys = codexHistoryItemKeys({ ...input, threadId }, turn)
+    journal.adopt(await input.reads.historyItems(keys))
+    input.check()
+    restore(turn, threadId)
+  }
+}
 
 /** The source group names every saved identity its projection can consult. */
 export function codexHistoryItemKeys(

@@ -1,4 +1,5 @@
 import { pickedSkillsInText } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { AgentSessionOptionRejectedError } from '../../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from '../../../../shared/native-chat/native-chat-types'
 import type { CodexTurnHost } from './codex-structured-turn-contract'
@@ -85,6 +86,12 @@ export async function prepareCodexMessageDispatch(
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
   registered: () => boolean
 ) {
+  if (session.staleRoute) {
+    throw new AgentSessionOptionRejectedError(
+      'The selected channel needs a new connection.',
+      'providerStarting'
+    )
+  }
   const checkAbort = () => {
     if (input.signal?.aborted) {
       throw new StructuredAgentSessionInputNotAdmitted({

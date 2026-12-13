@@ -112,6 +112,12 @@ it.each(['codex', 'claude'] as const)(
       ranOptions: { model: 'orca-channel:a:same-model' }
     })
     await acquire('orca-channel:b:same-model', 2)
+    if (agent === 'codex') {
+      const defaults = { sessionId: 'session', fence: 2, executionOptions: {} }
+      expect(adapter.requiresModelTransitionRestart?.(defaults)).toBe(true)
+      settings.agentChannelRelay!.pinned.openai = 'b'
+      expect(adapter.requiresModelTransitionRestart?.(defaults)).toBe(false)
+    }
     expect(environment[agent === 'codex' ? 'OPENAI_BASE_URL' : 'ANTHROPIC_BASE_URL']).toContain(
       '/channel/b'
     )

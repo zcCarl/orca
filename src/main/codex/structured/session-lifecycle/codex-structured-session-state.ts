@@ -40,6 +40,7 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   cwd: string
   codexHome: string | null
   resumeThreadId: string | null
+  historyThreadIds?: readonly string[]
   /** Replace an unsaved thread created by this session; never supersede a proven resume. */
   supersedeIfUnsaved?: boolean
   permissionPolicy?: CodexStructuredPermissionPolicy
@@ -148,6 +149,7 @@ export type CodexStructuredSessionAdapterDeps = {
 }
 
 export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'> & {
+  staleRoute?: boolean
   events?: StructuredAgentSessionEventSink
   account?: AgentSessionAccountKind
   /** CODEX_HOME this app-server launched under. */

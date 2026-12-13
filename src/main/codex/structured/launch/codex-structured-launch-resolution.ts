@@ -157,6 +157,14 @@ export function codexStructuredLaunchPart(
     const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs(basis.selectedModel))
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
+    // A native fork keeps turn IDs. Only its own uninterrupted lineage can own earlier rows.
+    const historyThreadIds = new Set<string>()
+    for (const link of record.providerHandleChain) {
+      if (link.origin === 'created' || link.origin === 'adopted') {
+        historyThreadIds.clear()
+      }
+      historyThreadIds.add(link.handle.nativeId)
+    }
     // Match the first turn's model to avoid duplicate prompt injection on a model switch.
     const model = record.options?.model
     const channel = parseAgentChannelModelId(basis.selectedModel)
@@ -233,6 +241,7 @@ export function codexStructuredLaunchPart(
         args: [...prefixArgs, ...codexOrcaHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
         resumeThreadId,
+        ...(historyThreadIds.size > 1 ? { historyThreadIds: [...historyThreadIds] } : {}),
         ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(basis.permissionMode === 'own'

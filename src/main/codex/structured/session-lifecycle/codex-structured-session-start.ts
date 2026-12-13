@@ -21,8 +21,9 @@ import {
 import type { CodexSubagentExecutions } from '../background-work/codex-subagent-executions'
 import type { CodexDispatchEchoes } from '../turns/codex-structured-dispatch-echo'
 import type { CodexJournalTranslator } from '../journal/codex-structured-journal-contracts'
-import { codexProviderHandleLink } from '../acquisition/codex-structured-owner-identity'
+import { codexOpenedThreadLink } from '../acquisition/codex-structured-owner-identity'
 import { codexOpenCatchUps } from '../threads/codex-structured-thread-catch-up'
+import { keptCodexRouteChanged } from '../threads/codex-provider-continuation'
 import * as codexBotTools from '../launch/codex-bot-tools-fit'
 import { withCodexReadOnlyMcpOff } from '../prompts/codex-structured-read-only'
 import { NATIVE_CHAT_SCRATCH_DIR_ENV } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
@@ -113,10 +114,12 @@ export async function openCodexStructuredSession(
     ...launch.commandEnv,
     ...(launch.visuals ? { [NATIVE_CHAT_SCRATCH_DIR_ENV]: launch.visuals.folder } : {})
   }
+  const rejoining =
+    launch.resumeThreadId !== null && (connection.relay?.reattached || connection.relay?.rebuilt)
   const opened = await waitForPromiseWithSignal(
     codexBotTools.openCodexThreadFitted(
       connection,
-      { ...threadLaunch, commandEnv },
+      { ...threadLaunch, commandEnv, rejoining },
       { timeoutMs: deps.requestTimeoutMs ?? null, signal: openInput.signal },
       log
     ),
@@ -124,6 +127,13 @@ export async function openCodexStructuredSession(
   )
   current()
   start.setPrimaryThreadId(opened.threadId)
+  const staleRoute =
+    rejoining &&
+    (await waitForPromiseWithSignal(
+      keptCodexRouteChanged(connection, launch, opened.thread?.modelProvider),
+      openInput.signal
+    ))
+  current()
   attempt.window.appliedSettings.observe(opened)
   const returnedTurns = Array.isArray(opened.thread?.turns) ? opened.thread.turns : []
   // A kept app-server's output since the last ack is replayed in order instead of history catch-up.
@@ -147,7 +157,9 @@ export async function openCodexStructuredSession(
     (returnedTurns.length > 0 || (launch.resumeThreadId !== null && !opened.supersededThreadId))
   ) {
     await waitForPromiseWithSignal(
-      catchUp(input.events, opened.threadId, {
+      // Until the host commits the fork, a retry still resumes the parent. Keep its receipts there.
+      catchUp(input.events, opened.continuedFrom ?? opened.threadId, {
+        historyThreadIds: launch.historyThreadIds,
         returnedTurns,
         paginate: opened.historyMode === 'paginated' || returnedTurns.length === 0,
         liveTurns: rebuilt,
@@ -212,6 +224,7 @@ export async function openCodexStructuredSession(
   current()
   const catalogAccess = codexAcquireCatalogAccess(deps, launch, sessionId)
   const session: CodexSession = {
+    ...(staleRoute ? { staleRoute } : {}),
     ...(launch.readOnly ? { readOnly: launch.readOnly } : {}),
     ...(opened.ephemeral ? { ephemeral: true as const } : {}),
     events: input.events,
@@ -289,15 +302,7 @@ export async function openCodexStructuredSession(
   })
   session.skillReport.refresh()
   return {
-    link: codexProviderHandleLink({
-      threadId: opened.threadId,
-      ...(opened.supersededThreadId
-        ? { resumed: false, supersedesThreadId: opened.supersededThreadId }
-        : { resumed: launch.resumeThreadId !== null }),
-      fence: input.fence,
-      linkId: deps.mintLinkId?.(),
-      observedAt: deps.now?.() ?? Date.now()
-    }),
+    link: codexOpenedThreadLink(opened, launch.resumeThreadId, input.fence, deps),
     reportedOptions: reportedCodexSessionOptions(session)
   }
 }

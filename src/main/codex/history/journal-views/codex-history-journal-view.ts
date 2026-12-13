@@ -32,6 +32,8 @@ export type CodexHistoryJournalView = {
   unresolvedIds?: ReadonlySet<string>
   /** Provider turns represented by saved rows or native receipts. */
   known: ReadonlySet<string>
+  /** Native forks retain turn IDs but the journal keys keep the original thread. */
+  inherited?: ReadonlyMap<string, string>
   terminal?: ReadonlySet<string>
   assistants?: ReadonlySet<string>
   /** Turns with a tool row still saved as running: a later read may hold its end (a background
@@ -63,7 +65,8 @@ export async function readCodexHistoryJournalView(
   threadId: string,
   signal: AbortSignal,
   helper = false,
-  helperCards = false
+  helperCards = false,
+  historyThreadIds?: readonly string[]
 ): Promise<CodexHistoryJournalView & HistoryCatchUpJournalView> {
   return captureHistoryCatchUpView(journal, async (physicalCursor) => {
     const workingHelpers = new Map<string, string | null>()
@@ -74,6 +77,8 @@ export async function readCodexHistoryJournalView(
     /** A helper's turns by where their first saved row sits. */
     const helperTurnStarts = new Map<string, AgentJournalPosition>()
     const known = new Set<string>()
+    const threads = new Set([threadId, ...(helper ? [] : (historyThreadIds ?? []))])
+    const inherited = new Map<string, string>()
     const nativePromptKeys = new Set<string>()
     const lifecycles = new Set<string>()
     const assistants = new Set<string>()
@@ -155,7 +160,7 @@ export async function readCodexHistoryJournalView(
           if (
             identity?.provider === 'legacy' &&
             identity.agent === 'codex' &&
-            identity.sessionId === threadId &&
+            threads.has(identity.sessionId) &&
             (body.kind === 'message' || body.kind === 'tool-call')
           ) {
             hasLegacy = true
@@ -163,8 +168,11 @@ export async function readCodexHistoryJournalView(
           if (identity?.provider === 'orca' && body.kind === 'message' && body.role === 'user') {
             nativePromptKeys.add(itemId)
           }
-          const turnId = codexTurnIdOfRow(itemId, body, threadId)
+          const turnId = codexTurnIdOfRow(identity, body, threads)
           if (turnId) {
+            if (identity?.provider === 'codex' && identity.threadId !== threadId) {
+              inherited.set(turnId, identity.threadId)
+            }
             if (needsRefresh) {
               refreshTurns.add(turnId)
             }
@@ -215,7 +223,10 @@ export async function readCodexHistoryJournalView(
       const identity = submission.providerItemId
         ? parseAgentJournalItemKey(submission.providerItemId)
         : null
-      if (identity?.provider === 'codex' && identity.threadId === threadId) {
+      if (identity?.provider === 'codex' && threads.has(identity.threadId)) {
+        if (identity.threadId !== threadId) {
+          inherited.set(identity.turnId, identity.threadId)
+        }
         const prompt = positions.get(promptKey)
         if (prompt) {
           note(identity.turnId, prompt)
@@ -226,7 +237,7 @@ export async function readCodexHistoryJournalView(
     const importedAt =
       origin?.kind === 'legacy_import' &&
       origin.providerHandle.kind === 'codex' &&
-      origin.providerHandle.threadId === threadId
+      threads.has(origin.providerHandle.threadId)
         ? origin.importedAt
         : null
     const copy =
@@ -234,7 +245,7 @@ export async function readCodexHistoryJournalView(
       origin.unit === 'codex-turn' &&
       origin.agent === 'codex' &&
       origin.providerHandle.kind === 'codex' &&
-      origin.providerHandle.threadId === threadId
+      threads.has(origin.providerHandle.threadId)
         ? origin
         : null
     return {
@@ -245,6 +256,7 @@ export async function readCodexHistoryJournalView(
       nativePromptKeys: new Set([...nativePromptKeys, ...captured.keys]),
       unresolvedIds: new Set(unsettled.submissions.map((send) => send.clientMessageId)),
       known,
+      inherited,
       terminal: lifecycles,
       assistants,
       openTools: new Set([
@@ -261,13 +273,12 @@ export async function readCodexHistoryJournalView(
 }
 
 function codexTurnIdOfRow(
-  itemId: string,
+  identity: ReturnType<typeof parseAgentJournalItemKey>,
   body: Parameters<typeof readAgentJournalTurn>[0],
-  threadId: string
+  threads: ReadonlySet<string>
 ): string | null {
-  const identity = parseAgentJournalItemKey(itemId)
   if (identity?.provider === 'codex') {
-    return identity.threadId === threadId ? identity.turnId : null
+    return threads.has(identity.threadId) ? identity.turnId : null
   }
   const turn = readAgentJournalTurn(body)
   if (!turn) {

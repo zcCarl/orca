@@ -6,6 +6,8 @@ import {
 import type { AgentSessionProviderHandleLink } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionProcessIdentity } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { readProcessStartTimeMs } from '../../../runtime/agent-session/ownership/agent-session-process-identity-probe'
+import type { CodexOpenedThread } from '../threads/codex-structured-thread-open'
+import type { CodexStructuredSessionAdapterDeps } from '../session-lifecycle/codex-structured-session-state'
 
 const START_TIME_READ_ATTEMPTS = 3
 
@@ -73,9 +75,40 @@ type CodexProviderHandleLinkInput = {
   observedAt: number
 } & (
   | { origin?: 'adopted'; resumed: boolean; supersedesThreadId?: never }
+  | { origin: 'forked'; forkedFrom: string; resumed: false; supersedesThreadId?: never }
   /** Only a newly created thread can supersede an unsaved predecessor. */
   | { origin?: never; resumed: false; supersedesThreadId: string }
 )
+
+export function codexOpenedThreadLink(
+  opened: CodexOpenedThread,
+  resumeThreadId: string | null,
+  fence: number,
+  deps: Pick<CodexStructuredSessionAdapterDeps, 'mintLinkId' | 'now'>
+): AgentSessionProviderHandleLink {
+  const proof = {
+    threadId: opened.threadId,
+    fence,
+    linkId: deps.mintLinkId?.(),
+    observedAt: deps.now?.() ?? Date.now()
+  }
+  if (opened.continuedFrom) {
+    return codexProviderHandleLink({
+      ...proof,
+      origin: 'forked',
+      resumed: false,
+      forkedFrom: opened.continuedFrom
+    })
+  }
+  if (opened.supersededThreadId) {
+    return codexProviderHandleLink({
+      ...proof,
+      resumed: false,
+      supersedesThreadId: opened.supersededThreadId
+    })
+  }
+  return codexProviderHandleLink({ ...proof, resumed: resumeThreadId !== null })
+}
 
 export function codexProviderHandleLink(
   input: CodexProviderHandleLinkInput
@@ -86,6 +119,9 @@ export function codexProviderHandleLink(
     origin: input.origin ?? (input.resumed ? 'resumed' : 'created'),
     mintedAtFence: input.fence,
     observedAt: input.observedAt,
+    ...(input.origin === 'forked'
+      ? { forkedFromKey: agentSessionProviderHandleKey(codexProviderHandle(input.forkedFrom)) }
+      : {}),
     ...(input.supersedesThreadId
       ? {
           supersedesKey: agentSessionProviderHandleKey(

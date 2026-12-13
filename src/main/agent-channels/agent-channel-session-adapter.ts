@@ -114,10 +114,16 @@ export function createAgentChannelSessionAdapter(
         event.type === 'options-reported' ? report(routeFor(event.sessionId), event) : event
       )
   })
-  const mismatch = (id: string, model?: string) =>
-    model !== undefined && routeFor(id).id !== resolveRoute(model, 0).id
-  const requireRoute = (id: string, model?: string) => {
-    if (mismatch(id, model)) {
+  const routeChanged = (id: string, model?: string) => {
+    const current = routeFor(id)
+    const next = resolveRoute(model, 0)
+    return current.id !== next.id || (agent === 'codex' && current.qualified !== next.qualified)
+  }
+  const mismatch = (id: string, model?: string) => model !== undefined && routeChanged(id, model)
+  const launchModel = (id: string, options?: { model?: string }) =>
+    options === undefined ? context.store.getRecord(id)?.options?.model : options.model
+  const requireRoute = (id: string, model?: string, checkDefault = false) => {
+    if ((model !== undefined || checkDefault) && routeChanged(id, model)) {
       throw new AgentSessionOptionRejectedError(
         'The selected channel needs a new connection. Send again after the current turn finishes.',
         'providerStarting'
@@ -126,10 +132,7 @@ export function createAgentChannelSessionAdapter(
   }
   const overrides: Partial<StructuredAgentRuntimeAdapter> = {
     acquire: async (input) => {
-      const selectedModel =
-        input.options === undefined
-          ? context.store.getRecord(input.identity.sessionId)?.options?.model
-          : input.options.model
+      const selectedModel = launchModel(input.identity.sessionId, input.options)
       const route = resolveRoute(selectedModel, input.fence)
       routes.set(input.identity.sessionId, route)
       if (!route.qualified) {
@@ -148,7 +151,9 @@ export function createAgentChannelSessionAdapter(
     },
     open: async (input) => report(routeFor(input.sessionId), await adapter.open(input)),
     requiresModelTransitionRestart: (input) =>
-      mismatch(input.sessionId, input.executionOptions?.model) ||
+      (agent === 'codex'
+        ? routeChanged(input.sessionId, launchModel(input.sessionId, input.executionOptions))
+        : mismatch(input.sessionId, input.executionOptions?.model)) ||
       (adapter.requiresModelTransitionRestart?.({
         ...input,
         ...(input.executionOptions
@@ -176,7 +181,15 @@ export function createAgentChannelSessionAdapter(
         : result
     },
     dispatch: async (input) => {
-      requireRoute(input.sessionId, input.executionOptions?.model)
+      const userTurn =
+        agent === 'codex' && input.body.from?.orchestration?.message !== 'mail-notice'
+      requireRoute(
+        input.sessionId,
+        userTurn
+          ? launchModel(input.sessionId, input.executionOptions)
+          : input.executionOptions?.model,
+        userTurn
+      )
       const route = routeFor(input.sessionId)
       const result = await adapter.dispatch({
         ...input,

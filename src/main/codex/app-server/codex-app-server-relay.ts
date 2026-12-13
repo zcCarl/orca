@@ -208,8 +208,9 @@ export function codexKeptLaunchOutgrown(
   currentKey: string,
   appBound?: true
 ): NonNullable<NonNullable<CodexAppServerConnection['relay']>['launchOutgrown']> {
-  const owed = appBound === true || codexKeptToolsOutgrown(child, currentKey)
-  return async (toolsOutdated, owesWork) => {
+  const toolsChanged = appBound === true || codexKeptToolsOutgrown(child, currentKey)
+  return async (toolsOutdated, owesWork, staleRoute) => {
+    const owed = toolsChanged || staleRoute === true
     if (!owed && !toolsOutdated) {
       return child.replayAcked() ? undefined : false
     }

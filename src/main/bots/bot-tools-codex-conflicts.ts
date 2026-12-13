@@ -97,7 +97,7 @@ export function codexRefusedThreadServer(
   if (
     !isCodexAppServerRequestError(error) ||
     error.code !== -32600 ||
-    (error.method !== 'thread/start' && error.method !== 'thread/resume')
+    !['thread/start', 'thread/resume', 'thread/fork'].includes(error.method)
   ) {
     return null
   }

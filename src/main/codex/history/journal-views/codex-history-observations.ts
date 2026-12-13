@@ -51,7 +51,6 @@ export function createCodexHistoryObservations(input: {
     }
   }
   const row = (key: string) => input.journal.item(input.journal.canonicalItemId(key))
-  const { address, savedParent } = codexHistoryAddresses({ ...input, helper: live })
   return {
     get group() {
       return group
@@ -63,7 +62,8 @@ export function createCodexHistoryObservations(input: {
       group = null
       bytes = 0
     },
-    restore(turn: Record<string, unknown>) {
+    restore(turn: Record<string, unknown>, threadId = input.threadId) {
+      const { address, savedParent } = codexHistoryAddresses({ ...input, threadId, helper: live })
       input.check()
       const turnId = turn.id
       if (typeof turnId !== 'string' || !turnId) {
@@ -134,10 +134,10 @@ export function createCodexHistoryObservations(input: {
           continue
         }
         const identity: AgentJournalItemIdentity = message
-          ? { provider: 'codex', threadId: input.threadId, turnId, ordinal: slot }
+          ? { provider: 'codex', threadId, turnId, ordinal: slot }
           : live
-            ? codexNonMessageIdentity(input.threadId, turnId, record.id)
-            : codexNonMessageIdentity(input.threadId, turnId, record.id, true)
+            ? codexNonMessageIdentity(threadId, turnId, record.id)
+            : codexNonMessageIdentity(threadId, turnId, record.id, true)
         const key = agentJournalItemKey(identity)
         const metadata =
           retainedSize(
