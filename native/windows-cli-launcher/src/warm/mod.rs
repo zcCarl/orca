@@ -21,17 +21,21 @@ use windows_sys::Win32::System::Threading::*;
 use worker::{Lease, Slot};
 
 pub const SERVE: &str = "--orca-pwsh-reserve-v1";
-const DEPTH: usize = 2;
-const IDLE: Duration = Duration::from_secs(30);
+const IDLE: Duration = Duration::from_secs(180);
+const TRIM: Duration = Duration::from_secs(100);
+const BURST: Duration = Duration::from_secs(2);
+const MAX_DEPTH: usize = 4;
+const MAX_SPARES: usize = 12;
 const REFILL_GRACE: Duration = Duration::from_millis(75);
 
 fn wide(name: &str) -> Vec<u16> {
     name.encode_utf16().chain([0]).collect()
 }
 
-fn bound() -> Option<OwnedHandle> {
-    for index in 0..6 {
-        let name = wide(&format!(r"Local\OrcaPowerShellPool-{index}"));
+// A burst can borrow more slots without raising the login-wide limit of 12 spare shells.
+fn reserve() -> Option<OwnedHandle> {
+    for index in 0..MAX_SPARES {
+        let name = wide(&format!(r"Local\OrcaPowerShellSpare-{index}"));
         unsafe {
             let guard = context::owned(CreateMutexW(null(), 0, name.as_ptr()))?;
             if GetLastError() != ERROR_ALREADY_EXISTS {
@@ -124,17 +128,29 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
         )
     };
     let mut pipe = File::from(context::owned(raw)?);
-    let _budget = bound()?;
-    let mut slots = Vec::with_capacity(DEPTH);
+    let mut slots: Vec<(Slot, OwnedHandle)> = Vec::with_capacity(MAX_DEPTH);
+    let mut refill = Instant::now();
+    let mut depth = 2;
     let mut last = Instant::now();
     let mut available = false;
     while last.elapsed() < IDLE
         && unsafe { WaitForSingleObject(codex.as_raw_handle(), 0) } == WAIT_TIMEOUT
     {
-        while slots.len() < DEPTH {
-            slots.push(Slot::start(shell)?);
+        if last.elapsed() >= TRIM {
+            depth = 1;
+            slots.truncate(1);
         }
-        for slot in &mut slots {
+        while slots.len() < depth && Instant::now() >= refill {
+            let Some(permit) = reserve() else {
+                if slots.is_empty() && !available {
+                    return None;
+                }
+                refill = Instant::now() + Duration::from_secs(1);
+                break;
+            };
+            slots.push((Slot::start(shell)?, permit));
+        }
+        for (slot, _) in &mut slots {
             slot.check()?;
         }
         available = available || released();
@@ -142,15 +158,23 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
             ConnectNamedPipe(raw, null_mut()) != 0 || GetLastError() == ERROR_PIPE_CONNECTED
         } {
             if available {
+                depth = if last.elapsed() < BURST {
+                    MAX_DEPTH
+                } else {
+                    depth.max(2)
+                };
                 let start = Instant::now();
-                while !slots.iter().any(|s| s.ready) && start.elapsed() < REFILL_GRACE {
+                while !slots.is_empty()
+                    && !slots.iter().any(|(s, _)| s.ready)
+                    && start.elapsed() < REFILL_GRACE
+                {
                     sleep(Duration::from_millis(3));
-                    for slot in &mut slots {
+                    for (slot, _) in &mut slots {
                         slot.check()?;
                     }
                 }
-                if let Some(i) = slots.iter().position(|s| s.ready) {
-                    let slot = slots.remove(i);
+                if let Some(i) = slots.iter().position(|(s, _)| s.ready) {
+                    let (slot, _permit) = slots.remove(i);
                     if handoff(&mut pipe, slot, owner).is_some() {
                         last = Instant::now();
                     }
@@ -160,7 +184,8 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
                 DisconnectNamedPipe(raw);
             }
         }
-        sleep(Duration::from_millis(8));
+        let delay = if last.elapsed() < BURST { 2 } else { 24 };
+        sleep(Duration::from_millis(delay));
     }
     Some(())
 }
@@ -186,12 +211,25 @@ fn acquire(shell: &Path, owner: u32, key: &str, wanted: bool) -> Option<Lease> {
     if !wanted {
         return None;
     }
-    let mut pipe = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .security_qos_flags(SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS)
-        .open(name)
-        .ok()?;
+    // Several callers may pass WaitNamedPipe together. Only retry before claiming a slot.
+    let start = Instant::now();
+    let mut pipe = loop {
+        match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .security_qos_flags(SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS)
+            .open(&name)
+        {
+            Ok(pipe) => break pipe,
+            Err(err)
+                if err.raw_os_error() == Some(ERROR_PIPE_BUSY as i32)
+                    && start.elapsed() < REFILL_GRACE =>
+            {
+                sleep(Duration::from_millis(2));
+            }
+            _ => return None,
+        }
+    };
     let mut pid = 0;
     if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut pid) } == 0 {
         return None;
