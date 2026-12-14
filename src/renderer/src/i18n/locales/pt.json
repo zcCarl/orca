@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "Uso por canal",
+    "channel": "Canal",
+    "calls": "Eventos",
+    "cached": "Leituras de cache",
+    "output": "Saída",
+    "all": "Todos os canais",
+    "unknown": "Não atribuído",
+    "scope": "Cada agente usa seu próprio escopo e período.",
+    "history": "* Inclui uso anterior atribuído pelo canal fixado.",
+    "missing": "O uso sem canal verificável está incluído no total.",
+    "preferred": "Preferencial",
+    "served": "Último encaminhamento bem-sucedido"
+  },
   "commandRoute": {
     "direct": "Acelerado pela execução direta do comando",
     "read": "Acelerado pela leitura direta de arquivos",

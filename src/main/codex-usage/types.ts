@@ -1,3 +1,4 @@
+import type { UsageRoute } from '../usage/rollups/usage-route'
 import type { CodexUsageRawUsage } from './codex-usage-token-delta'
 
 /** Store long-context subsets as counts so pricing changes can reprice history without rescanning. */
@@ -29,6 +30,8 @@ export type CodexUsageParseResumeState = {
   sessionCwd: string | null
   currentCwd: string | null
   currentModel: string | null
+  provider?: string
+  pendingResponse?: { hash: string; usage: CodexUsageRawUsage; turn?: string }
   currentTurnId?: string | null
   previousTotals: CodexUsageRawUsage | null
 }
@@ -97,6 +100,7 @@ export type CodexUsageSession = {
 } & CodexLongContextTokens
 
 export type CodexUsageDailyAggregate = {
+  route?: UsageRoute
   day: string
   model: string | null
   projectKey: string
@@ -113,6 +117,7 @@ export type CodexUsageDailyAggregate = {
 } & CodexLongContextTokens
 
 export type CodexUsagePersistedFile = CodexUsageProcessedFile & {
+  channelScanAt?: number
   sessions: CodexUsageSession[]
   dailyAggregates: CodexUsageDailyAggregate[]
   /** Persisted ownership prevents forked copies from counting the same usage record twice. */
@@ -138,6 +143,7 @@ export type CodexUsagePersistedState = {
 }
 
 export type CodexUsageParsedEvent = {
+  route?: UsageRoute
   sessionId: string
   timestamp: string
   /** Timestamp and usage tuples, excluding session IDs that forks rewrite. */

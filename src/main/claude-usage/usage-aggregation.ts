@@ -1,3 +1,5 @@
+import { mergeRoute } from '../usage/rollups/usage-route'
+import { usageDailyAggregateKey } from '../usage/rollups/usage-rollup-records'
 import type {
   ClaudeUsageAttributedTurn,
   ClaudeUsageDailyAggregate,
@@ -73,7 +75,7 @@ export function mergeClaudeDailyAggregates(
   dailyAggregates: ClaudeUsageDailyAggregate[]
 ): void {
   for (const aggregate of dailyAggregates) {
-    const key = `${aggregate.day}::${aggregate.model ?? 'unknown'}::${aggregate.projectKey}`
+    const key = usageDailyAggregateKey(aggregate)
     const existing = target.get(key)
     if (!existing) {
       target.set(
@@ -84,6 +86,7 @@ export function mergeClaudeDailyAggregates(
       )
       continue
     }
+    mergeRoute(existing, aggregate)
     existing.turnCount += aggregate.turnCount
     existing.zeroCacheReadTurnCount += aggregate.zeroCacheReadTurnCount
     existing.inputTokens += aggregate.inputTokens
@@ -189,9 +192,10 @@ export function aggregateClaudeUsage(turns: ClaudeUsageAttributedTurn[]): {
       })
     }
 
-    const dailyKey = `${turn.day}::${turn.model ?? 'unknown'}::${turn.projectKey}`
+    const dailyKey = usageDailyAggregateKey(turn)
     const existingDaily = dailyByKey.get(dailyKey)
     if (existingDaily) {
+      mergeRoute(existingDaily, turn)
       existingDaily.turnCount++
       if (turn.cacheReadTokens === 0) {
         existingDaily.zeroCacheReadTurnCount++
@@ -204,6 +208,7 @@ export function aggregateClaudeUsage(turns: ClaudeUsageAttributedTurn[]): {
       addLongContext(existingDaily, longContext)
     } else {
       dailyByKey.set(dailyKey, {
+        ...(turn.route && { route: turn.route }),
         day: turn.day,
         model: turn.model,
         projectKey: turn.projectKey,

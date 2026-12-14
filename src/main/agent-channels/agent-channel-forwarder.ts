@@ -215,7 +215,7 @@ export class AgentChannelForwarder {
         res.writeHead(buffered.status, forwardedResponseHeaders(buffered.headers))
         res.end(buffered.body)
         this.ledger.recordServed(channel, this.now() - started)
-        this.ledger.recordOutcome(channel.id, `HTTP ${buffered.status}`, {
+        this.ledger.recordOutcome(channel, `HTTP ${buffered.status}`, {
           inputTokens: 0,
           outputTokens: 0
         })
@@ -224,6 +224,13 @@ export class AgentChannelForwarder {
     }
     this.ledger.recordServed(channel, this.now() - started)
     const outcome = await pipeUpstreamResponse(response, res)
-    this.ledger.recordOutcome(channel.id, outcome.error, outcome.usage)
+    this.ledger.recordOutcome(channel, outcome.error, outcome.usage)
+    if (
+      !outcome.error &&
+      outcome.responseId &&
+      (outcome.usage.inputTokens || outcome.usage.outputTokens)
+    ) {
+      this.deps.recordResponse?.(channel, outcome.responseId)
+    }
   }
 }

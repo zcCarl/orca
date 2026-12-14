@@ -1,3 +1,4 @@
+import { UsageChannelTable } from './UsageChannelTable'
 import { usageFailureMessage } from './usage-failure-message'
 import { useUsageObservation } from '../../store/slices/usage/use-usage-observation'
 import { useMemo } from 'react'
@@ -306,6 +307,13 @@ export function UsageOverviewPane(): React.JSX.Element {
         ) : null}
       </section>
 
+      <UsageChannelTable
+        overview
+        reports={[
+          ...((codexScanState?.enabled && codexSummary?.channelReports) || []),
+          ...((claudeScanState?.enabled && claudeSummary?.channelReports) || [])
+        ]}
+      />
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>

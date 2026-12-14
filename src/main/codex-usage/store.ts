@@ -1,3 +1,5 @@
+import { channelReports, channelSpend } from '../usage/rollups/channel-reports'
+import { getFilteredDaily } from './codex-usage-scope-filters'
 import { codexOpenCodeTokenDays } from '../usage/reporting/token-usage/agent-token-usage'
 import { join } from 'node:path'
 import type {
@@ -95,14 +97,43 @@ export class CodexUsageStore extends UsageProviderStoreLifecycle<
     range: CodexUsageRange,
     recentSessionLimit = 10
   ): CodexUsageSnapshot {
-    return {
-      scanState: this.getScanState(),
-      summary: buildSummary(this.state, scope, range),
-      daily: buildDaily(this.state, scope, range),
-      modelBreakdown: buildBreakdown(this.state, scope, range, 'model'),
-      projectBreakdown: buildBreakdown(this.state, scope, range, 'project'),
-      recentSessions: buildRecentSessions(this.state, scope, range, recentSessionLimit)
-    }
+    const project = (state: CodexUsagePersistedState) => ({
+      summary: buildSummary(state, scope, range),
+      daily: buildDaily(state, scope, range),
+      modelBreakdown: buildBreakdown(state, scope, range, 'model'),
+      projectBreakdown: buildBreakdown(state, scope, range, 'project')
+    })
+    const report = project(this.state)
+    const recentSessions = buildRecentSessions(this.state, scope, range, recentSessionLimit)
+    report.summary.channelReports = channelReports(
+      getFilteredDaily(this.state, scope, range),
+      recentSessions,
+      recentSessionLimit,
+      (dailyAggregates) => project({ ...this.state, dailyAggregates, sessions: [] }),
+      (rows, base) => {
+        const result = {
+          ...base,
+          events: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          reasoningOutputTokens: 0,
+          totalTokens: 0,
+          hasInferredPricing: false
+        }
+        for (const row of rows) {
+          result.events += row.eventCount
+          result.inputTokens += row.inputTokens
+          result.outputTokens += row.outputTokens
+          result.cachedInputTokens += row.cachedInputTokens
+          result.reasoningOutputTokens += row.reasoningOutputTokens
+          result.totalTokens += row.totalTokens
+          result.hasInferredPricing ||= row.hasInferredPricing
+        }
+        return result
+      }
+    )
+    return { scanState: this.getScanState(), ...report, recentSessions }
   }
 
   async getSummary(scope: CodexUsageScope, range: CodexUsageRange): Promise<CodexUsageSummary> {
@@ -119,8 +150,10 @@ export class CodexUsageStore extends UsageProviderStoreLifecycle<
     }
     const day = formatLocalDay(new Date())
     const rows = dailyRowsFrom(this.state.dailyAggregates, day)
-    const tokens = rows.reduce((sum, row) => sum + row.totalTokens, 0)
-    return { day, tokens, ...priceCodexDailyRows(rows) }
+    const countTokens = (row: (typeof rows)[number]): number => row.totalTokens
+    const tokens = rows.reduce((sum, row) => sum + countTokens(row), 0)
+    const channels = channelSpend(rows, countTokens, priceCodexDailyRows)
+    return { day, tokens, ...priceCodexDailyRows(rows), ...(channels && { channels }) }
   }
 
   async getDaily(scope: CodexUsageScope, range: CodexUsageRange): Promise<CodexUsageDailyPoint[]> {

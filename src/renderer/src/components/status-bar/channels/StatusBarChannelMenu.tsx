@@ -13,6 +13,7 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 import { useAppStore } from '../../../store/index'
 import {
   AGENT_CHANNEL_PROTOCOLS,
+  orderAgentChannelCandidates,
   DEFAULT_AGENT_CHANNEL_COOLDOWN_SECONDS,
   DEFAULT_AGENT_CHANNEL_RELAY_PORT,
   type AgentChannel,
@@ -34,18 +35,12 @@ function agentLabel(protocol: AgentChannelProtocol, t: Translate): string {
 function activeChannel(
   channels: readonly AgentChannel[],
   relay: AgentChannelRelaySettings | undefined,
-  status: AgentChannelRelayStatus | null,
   protocol: AgentChannelProtocol
 ): AgentChannel | null {
   if (!relay?.enabled || relay.official?.includes(protocol)) {
     return null
   }
-  const ids = [relay.pinned[protocol], status?.lastServed[protocol]]
-  return (
-    ids.flatMap((id) => channels.filter((c) => c.id === id))[0] ??
-    channels.find((c) => c.protocol === protocol) ??
-    null
-  )
+  return orderAgentChannelCandidates(channels, relay, protocol)[0] ?? null
 }
 
 const OfficialIcon = (): React.JSX.Element => (
@@ -127,7 +122,7 @@ export function StatusBarChannelMenu(): React.JSX.Element | null {
           aria-label={t('agentChannels.statusBar.menu', 'Custom channels')}
         >
           {protocols.map((protocol) => {
-            const channel = activeChannel(channels, relay, status, protocol)
+            const channel = activeChannel(channels, relay, protocol)
             const balance = channel
               ? agentChannelBalanceLabel(status?.channels[channel.id]?.balance)
               : null
@@ -160,7 +155,10 @@ export function StatusBarChannelMenu(): React.JSX.Element | null {
         className="w-[360px] max-w-[calc(100vw-1rem)]"
       >
         {protocols.map((protocol, index) => {
-          const current = activeChannel(channels, relay, status, protocol)
+          const current = activeChannel(channels, relay, protocol)
+          const last = channels.find(
+            (c) => c.protocol === protocol && c.id === status?.lastServed[protocol]
+          )
           return (
             <div key={protocol} className="pb-1">
               {index > 0 ? <DropdownMenuSeparator /> : null}
@@ -172,6 +170,17 @@ export function StatusBarChannelMenu(): React.JSX.Element | null {
                   </span>
                 </span>
               </DropdownMenuLabel>
+              <div className="px-2 pb-1 text-xs text-muted-foreground">
+                <div className="truncate">
+                  {t('channelUsage.preferred', 'Preferred')} ·{' '}
+                  {current?.name ?? t('agentChannels.statusBar.official', 'Official account')}
+                </div>
+                {last && (
+                  <div className="truncate">
+                    {t('channelUsage.served', 'Last successful relay')} · {last.name}
+                  </div>
+                )}
+              </div>
               <AccountSwitchRowItem
                 label={t('agentChannels.statusBar.official', 'Official account')}
                 detail={t('agentChannels.statusBar.officialDetail', 'Accounts signed in to Orca')}

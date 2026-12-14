@@ -1,3 +1,4 @@
+import type { UsageChannel } from './usage-channel'
 export type ClaudeUsageScope = 'orca' | 'all'
 export type ClaudeUsageRange = '7d' | '30d' | '90d' | 'all'
 export type ClaudeUsageBreakdownKind = 'model' | 'project'
@@ -12,6 +13,7 @@ export type ClaudeUsageScanState = {
 }
 
 export type ClaudeUsageSummary = {
+  channelReports?: (Omit<ClaudeUsageSnapshot, 'scanState'> & { channel: UsageChannel })[]
   scope: ClaudeUsageScope
   range: ClaudeUsageRange
   sessions: number
@@ -51,6 +53,7 @@ export type ClaudeUsageBreakdownRow = {
 }
 
 export type ClaudeUsageSessionRow = {
+  channels?: UsageChannel[]
   sessionId: string
   lastActiveAt: string
   durationMinutes: number

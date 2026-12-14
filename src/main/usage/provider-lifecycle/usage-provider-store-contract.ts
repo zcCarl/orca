@@ -1,3 +1,4 @@
+import type { UsageChannelSpend } from '../../../shared/agent-usage/analytics/usage-channel'
 import type { AgentTokenDay } from '../reporting/token-usage/agent-token-usage'
 import type { AgentTokenProvider } from '../../../shared/telemetry/schemas/telemetry-agent-token-usage-schema'
 import type { UsageScanWorktreeRef } from './usage-provider-contract'
@@ -58,6 +59,7 @@ export type PublicUsageProviderScanState<DataPresenceKey extends string> =
   } & Record<DataPresenceKey, boolean>
 
 export type UsageTodayTotals = {
+  channels?: UsageChannelSpend[]
   day: string
   tokens: number
   estimatedCostUsd: number | null

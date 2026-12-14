@@ -99,7 +99,7 @@ export function AgentChannelRow(props: Props): React.JSX.Element {
               <Badge variant="secondary">{t('agentChannels.badge.preferred', 'Preferred')}</Badge>
             ) : null}
             {props.serving ? (
-              <Badge variant="outline">{t('agentChannels.badge.serving', 'In use')}</Badge>
+              <Badge variant="outline">{t('channelUsage.served', 'Last successful relay')}</Badge>
             ) : null}
             {state?.cooldownUntil ? (
               <Badge variant="outline">{t('agentChannels.badge.cooling', 'Cooling down')}</Badge>

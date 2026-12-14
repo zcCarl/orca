@@ -1,3 +1,7 @@
+import {
+  canReuseChannelScan,
+  type UsageChannelIndex
+} from '../usage/scan-worker/usage-channel-index'
 import type {
   ClaudeUsageDailyAggregate,
   ClaudeUsageParseResumeState,
@@ -45,7 +49,8 @@ type ClaudeUsageFilePlan = {
 async function planClaudeUsageFile(
   filePath: string,
   previous: ClaudeUsagePersistedFile | undefined,
-  resumable: ReadonlySet<ClaudeUsagePersistedFile>
+  resumable: ReadonlySet<ClaudeUsagePersistedFile>,
+  channels?: UsageChannelIndex
 ): Promise<ClaudeUsageFilePlan> {
   const fileInfo = await getClaudeUsageProcessedFileStat(filePath)
   const validProjection =
@@ -54,7 +59,8 @@ async function planClaudeUsageFile(
     Array.isArray(previous.dailyAggregates) &&
     Array.isArray(previous.ownedDedupeKeys) &&
     typeof previous.hasDeferredClaims === 'boolean' &&
-    previous.projectionVersion === CLAUDE_USAGE_PROJECTION_VERSION
+    previous.projectionVersion === CLAUDE_USAGE_PROJECTION_VERSION &&
+    (!channels || canReuseChannelScan(previous))
   const previousId = previous?.physicalFileId ?? previous?.parseResumeState?.physicalFileId
   const reusable = Boolean(
     validProjection &&
@@ -88,7 +94,8 @@ export async function scanClaudeUsageFiles(
   onFilesScanned?: (count: number) => void,
   profileDirs?: string[],
   verifiedSources?: ClaudeUsageVerifiedSources,
-  onCheckpoint?: UsageScanCheckpoint<ClaudeUsagePersistedFile>
+  onCheckpoint?: UsageScanCheckpoint<ClaudeUsagePersistedFile>,
+  channels?: UsageChannelIndex
 ): Promise<{
   processedFiles: ClaudeUsagePersistedFile[]
   sessions: ClaudeUsageSession[]
@@ -103,7 +110,9 @@ export async function scanClaudeUsageFiles(
   for (let index = 0; index < files.length; index += FILE_SCAN_BATCH_SIZE) {
     const batch = files.slice(index, index + FILE_SCAN_BATCH_SIZE)
     const batchPlans = await Promise.all(
-      batch.map((path) => planClaudeUsageFile(path, previousByPath.get(path), normalized.resumable))
+      batch.map((path) =>
+        planClaudeUsageFile(path, previousByPath.get(path), normalized.resumable, channels)
+      )
     )
     for (const [offset, plan] of batchPlans.entries()) {
       plans.set(batch[offset], plan)
@@ -165,7 +174,9 @@ export async function scanClaudeUsageFiles(
         ownerByKey.set(key, path)
         return true
       },
-      previous
+      previous,
+      undefined,
+      channels
     )
     const retainedKeys = new Set(projected.ownedDedupeKeys)
     lateOwnerLoss ||= releasedKeys.some((key) => !retainedKeys.has(key))
@@ -261,7 +272,8 @@ export async function scanClaudeUsageFiles(
           return true
         },
         undefined,
-        updates
+        updates,
+        channels
       )
       // If the owner grew with new deferred rows before this re-read, reconcile them on the next scan.
       const hasNewDeferred = Boolean(

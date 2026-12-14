@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "各通道用量",
+    "channel": "通道",
+    "calls": "呼叫次數",
+    "cached": "快取讀取",
+    "output": "輸出",
+    "all": "所有通道",
+    "unknown": "未歸屬",
+    "scope": "各代理使用各自的統計範圍和日期。",
+    "history": "* 部分歷史用量依當時鎖定的通道歸屬。",
+    "missing": "缺少可靠通道記錄的用量列為「未歸屬」，仍計入總量。",
+    "preferred": "首選通道",
+    "served": "最近成功轉送"
+  },
   "commandRoute": {
     "direct": "已加速，直接執行命令",
     "read": "已加速，直接讀取檔案",
@@ -6487,7 +6501,25 @@
             "openSettings": "開啟設定",
             "gotIt": "知道了"
           },
+          "usageChipTitle": {
+            "apiSpendTokens": "Token",
+            "apiSpendTokensToday": "Token · 今日",
+            "apiSpendToday": "今日",
+            "apiSpendTokensText": "今日 {{amount}} Token",
+            "apiSpendText": "今日 {{amount}}",
+            "apiKey": "{{provider}} · API 金鑰",
+            "noUsageToday": "今日暫無用量",
+            "tokens": "{{tokens}} Token",
+            "todayHere": "本機今日 {{value}}",
+            "noListPrice": "該模型沒有公開定價，無法估算費用",
+            "logsHaveNoPrices": "{{provider}} 的記錄缺少價格，無法估算費用",
+            "partlyPriced": "按 API 公開價估算，未包含缺少定價的模型",
+            "listPrices": "按 API 公開價估算"
+          },
           "UsageRosterPanel": {
+            "apiSpendTokens": "{{tokens}} Token",
+            "apiKeyEstimate": "API 金鑰 · 估算",
+            "apiSpendToday": "今日 {{value}}",
             "wslUsageNotShown": "尚未顯示 WSL 用量",
             "title": "用量",
             "openDetails": "開啟用量詳細資訊",

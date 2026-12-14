@@ -1,3 +1,5 @@
+import { channelReports, channelSpend } from '../usage/rollups/channel-reports'
+import { getFilteredDaily } from './claude-usage-scope-filters'
 import { claudeTokenDays } from '../usage/reporting/token-usage/agent-token-usage'
 import { join } from 'node:path'
 import type {
@@ -106,14 +108,40 @@ export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
     range: ClaudeUsageRange,
     recentSessionLimit = 10
   ): ClaudeUsageSnapshot {
-    return {
-      scanState: this.getScanState(),
-      summary: buildSummary(this.state, scope, range),
-      daily: buildDaily(this.state, scope, range),
-      modelBreakdown: buildBreakdown(this.state, scope, range, 'model'),
-      projectBreakdown: buildBreakdown(this.state, scope, range, 'project'),
-      recentSessions: buildRecentSessions(this.state, scope, range, recentSessionLimit)
-    }
+    const project = (state: ClaudeUsagePersistedState) => ({
+      summary: buildSummary(state, scope, range),
+      daily: buildDaily(state, scope, range),
+      modelBreakdown: buildBreakdown(state, scope, range, 'model'),
+      projectBreakdown: buildBreakdown(state, scope, range, 'project')
+    })
+    const report = project(this.state)
+    const recentSessions = buildRecentSessions(this.state, scope, range, recentSessionLimit)
+    report.summary.channelReports = channelReports(
+      getFilteredDaily(this.state, scope, range),
+      recentSessions,
+      recentSessionLimit,
+      (dailyAggregates) => project({ ...this.state, dailyAggregates, sessions: [] }),
+      (rows, base) => {
+        const result = {
+          ...base,
+          branch: null,
+          turns: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0
+        }
+        for (const row of rows) {
+          result.turns += row.turnCount
+          result.inputTokens += row.inputTokens
+          result.outputTokens += row.outputTokens
+          result.cacheReadTokens += row.cacheReadTokens
+          result.cacheWriteTokens += row.cacheWriteTokens
+        }
+        return result
+      }
+    )
+    return { scanState: this.getScanState(), ...report, recentSessions }
   }
 
   async getSummary(scope: ClaudeUsageScope, range: ClaudeUsageRange): Promise<ClaudeUsageSummary> {
@@ -130,11 +158,11 @@ export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
     }
     const day = formatLocalDay(new Date())
     const rows = dailyRowsFrom(this.state.dailyAggregates, day)
-    let tokens = 0
-    for (const row of rows) {
-      tokens += row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens
-    }
-    return { day, tokens, ...priceClaudeDailyRows(rows) }
+    const countTokens = (row: (typeof rows)[number]): number =>
+      row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens
+    const tokens = rows.reduce((sum, row) => sum + countTokens(row), 0)
+    const channels = channelSpend(rows, countTokens, priceClaudeDailyRows)
+    return { day, tokens, ...priceClaudeDailyRows(rows), ...(channels && { channels }) }
   }
 
   async getDaily(

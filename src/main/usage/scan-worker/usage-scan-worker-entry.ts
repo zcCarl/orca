@@ -1,3 +1,4 @@
+import { readUsageChannels } from './usage-channel-index'
 import { parentPort } from 'node:worker_threads'
 import { scanClaudeUsageFiles } from '../../claude-usage/scanner'
 import { scanCodexUsageFiles } from '../../codex-usage/scanner'
@@ -87,7 +88,8 @@ async function runScan(
         request.profileDirs,
         previous.verifiedSources,
         (files) =>
-          checkpointSourceCache(() => writeClaudeUsageSourceCache(request.sourceCache, files))
+          checkpointSourceCache(() => writeClaudeUsageSourceCache(request.sourceCache, files)),
+        await readUsageChannels(request.sourceCache.path, 'anthropic')
       )
       try {
         await persistClaudeUsageSourceCache(request.sourceCache, result.processedFiles, previous)
@@ -106,7 +108,8 @@ async function runScan(
         request.worktrees,
         await readUsageSourceCache<CodexUsagePersistedFile>(request.sourceCache),
         onFilesScanned,
-        (files) => checkpointSourceCache(() => writeUsageSourceCache(request.sourceCache, files))
+        (files) => checkpointSourceCache(() => writeUsageSourceCache(request.sourceCache, files)),
+        await readUsageChannels(request.sourceCache.path, 'openai')
       )
       await persistSourceCache(request.sourceCache, result.processedFiles)
       return {

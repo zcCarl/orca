@@ -1,3 +1,4 @@
+import type { UsageChannel } from './usage-channel'
 export type CodexUsageScope = 'orca' | 'all'
 export type CodexUsageRange = '7d' | '30d' | '90d' | 'all'
 export type CodexUsageBreakdownKind = 'model' | 'project'
@@ -12,6 +13,7 @@ export type CodexUsageScanState = {
 }
 
 export type CodexUsageSummary = {
+  channelReports?: (Omit<CodexUsageSnapshot, 'scanState'> & { channel: UsageChannel })[]
   scope: CodexUsageScope
   range: CodexUsageRange
   sessions: number
@@ -53,6 +55,7 @@ export type CodexUsageBreakdownRow = {
 }
 
 export type CodexUsageSessionRow = {
+  channels?: UsageChannel[]
   sessionId: string
   lastActiveAt: string
   durationMinutes: number

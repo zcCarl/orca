@@ -1,3 +1,4 @@
+import type { UsageChannelIndex } from '../usage/scan-worker/usage-channel-index'
 import { basename } from 'node:path'
 import {
   readJsonlFileSnapshot,
@@ -30,6 +31,7 @@ const { finalizeSessions, mergeSessions, mergeDailyAggregates, sortDailyAggregat
 
 export type CodexRolloutParseOptions = {
   /** Suffix-only parse for a diverged legacy copied-session bridge. */
+  channels?: UsageChannelIndex
   legacySourceSkipBytes?: number
   canClaimEventKey?: (eventKey: string) => boolean
   commitEventKey?: (eventKey: string) => void
@@ -80,6 +82,8 @@ function createParseContext(
       currentCwd: resume.currentCwd,
       currentModel: resume.currentModel,
       currentTurnId: resume.currentTurnId,
+      provider: resume.provider,
+      pendingResponse: resume.pendingResponse,
       previousTotals: resume.previousTotals,
       totalOnlyBaselinePending: false
     }
@@ -132,7 +136,7 @@ export async function parseCodexUsageFile(
           // The next scan rereads this tail, including its context changes.
           resumeContext = { ...context }
         }
-        const parsed = parseCodexUsageRecord(line, context)
+        const parsed = parseCodexUsageRecord(line, context, parseOptions.channels)
         if (terminated) {
           parsedBytes = endOffset
         } else if (parsed) {
@@ -191,6 +195,7 @@ export async function parseCodexUsageFile(
       }
       return {
         ...processedFile,
+        ...(parseOptions.channels && { channelScanAt: parseOptions.channels.at }),
         ...(previous ? mergeRolloutProjections(previous, appended) : appended),
         ownedEventKeys: [...committedKeys],
         hasDeferredClaims: previous?.hasDeferredClaims || hasDeferredClaims,

@@ -21,6 +21,7 @@ export type AgentChannelRelayDeps = {
   fetch: FetchLike
   readKey: (id: string) => Promise<string | null>
   keyIds: () => Promise<Set<string>>
+  recordResponse?: (channel: AgentChannel, id: string) => void
   loadStats?: () => Promise<Record<string, AgentChannelStats>>
   saveStats?: (stats: Record<string, AgentChannelStats>) => Promise<void>
   now?: () => number

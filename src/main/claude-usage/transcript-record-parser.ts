@@ -47,6 +47,7 @@ type ClaudeUsageSourceRecord = {
 }
 
 export type ClaudeUsageParsedSourceTurn = ClaudeUsageParsedTurn & {
+  responseId?: string
   dedupeKey: string | null
 }
 
@@ -147,6 +148,7 @@ function parseClaudeUsageSourceRecord(
     cwd: parsed.cwd ?? null,
     gitBranch: parsed.gitBranch ?? null,
     // Forks rewrite sessionId; message IDs and UUID fallbacks preserve ownership across files.
+    responseId: parsed.message?.id,
     dedupeKey: buildClaudeUsageDedupeKey(parsed),
     inputTokens,
     outputTokens,

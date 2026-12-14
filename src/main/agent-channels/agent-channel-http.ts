@@ -174,7 +174,7 @@ export async function failoverFailure(response: Response): Promise<UpstreamFailu
 export async function pipeUpstreamResponse(
   response: Response,
   res: ServerResponse
-): Promise<{ error: string | null; usage: AgentChannelTokenUsage }> {
+): Promise<{ error: string | null; usage: AgentChannelTokenUsage; responseId?: string }> {
   res.writeHead(response.status, forwardedResponseHeaders(response.headers))
   const tap = new AgentChannelUsageTap(
     (response.headers.get('content-type') ?? '').includes('event-stream')
@@ -196,7 +196,11 @@ export async function pipeUpstreamResponse(
     error = caught instanceof Error ? caught.message : String(caught)
     res.destroy()
   }
-  return { error, usage: tap.finish() }
+  const usage = tap.finish()
+  if (!error && tap.responseFailed) {
+    error = 'Channel returned a failed response'
+  }
+  return { error, usage, responseId: tap.responseId }
 }
 
 export function agentChannelAuthHeaders(

@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "Usage by channel",
+    "channel": "Channel",
+    "calls": "Events",
+    "cached": "Cache reads",
+    "output": "Output",
+    "all": "All channels",
+    "unknown": "Unattributed",
+    "scope": "Each agent uses its own scope and date range.",
+    "history": "* Includes past usage attributed by a locked channel selection.",
+    "missing": "Unattributed usage has no reliable channel record and is included in totals.",
+    "preferred": "Preferred",
+    "served": "Last successful relay"
+  },
   "commandRoute": {
     "direct": "Accelerated by running the command directly",
     "read": "Accelerated by reading files directly",
@@ -34071,7 +34085,6 @@
     },
     "badge": {
       "preferred": "Preferred",
-      "serving": "In use",
       "cooling": "Cooling down",
       "noKey": "No key"
     },

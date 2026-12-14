@@ -104,7 +104,16 @@ function chipsFixture(mode: StatusBarUsageMode) {
 }
 
 const ROSTER: ProviderRateLimits[] = [
-  apiKey('claude', { costUsd: 4.2, partlyUnpriced: true, tokens: 1_234_000 }),
+  apiKey('claude', {
+    costUsd: 4.2,
+    partlyUnpriced: true,
+    tokens: 1_234_000,
+    channels: [
+      { key: 'channel:a', name: '主力', costUsd: 3, tokens: 800000, partlyUnpriced: false },
+      { key: 'channel:b', name: '极速版', costUsd: 1.2, tokens: 430000, partlyUnpriced: false },
+      { key: 'unknown', costUsd: null, tokens: 4000, partlyUnpriced: false }
+    ]
+  }),
   { ...CLAUDE_SUBSCRIPTION, provider: 'codex' },
   apiKey('muse', { tokens: 2_600_000, pricesKnown: false }),
   apiKey('opencode-go', { costUsd: 2.75, tokens: 840_000 })
@@ -115,7 +124,7 @@ function rosterFixture(mode: StatusBarUsageMode) {
     width: 480,
     store: { usagePercentageDisplay: 'used', statusBarUsageMode: mode },
     render: () => (
-      <div className="flex h-[360px] flex-col bg-background p-3">
+      <div className="flex h-[440px] flex-col bg-background p-3">
         <DropdownMenu defaultOpen modal={false}>
           <DropdownMenuTrigger>Usage</DropdownMenuTrigger>
           <DropdownMenuContent align="start" variant="picker" className="w-[440px]">

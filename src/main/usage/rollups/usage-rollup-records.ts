@@ -1,6 +1,8 @@
+import type { UsageRoute } from './usage-route'
 /** Event providers share token rollups but keep their extra metric generic: Codex pricing and OpenCode cost need no nullable union. */
 
 export type UsageAttributedEventFields = {
+  route?: UsageRoute
   sessionId: string
   timestamp: string
   model: string | null
@@ -76,6 +78,7 @@ export type UsageSession<TMetric> = {
 } & TMetric
 
 export type UsageDailyAggregate<TMetric> = {
+  route?: UsageRoute
   day: string
   model: string | null
   projectKey: string
@@ -98,9 +101,16 @@ export type UsageMetricFold<TEvent, TMetric> = {
 }
 
 export function usageDailyAggregateKey(record: {
+  route?: UsageRoute
   day: string
   model: string | null
   projectKey: string
 }): string {
-  return [record.day, record.model ?? 'unknown', record.projectKey].join('::')
+  return JSON.stringify([
+    record.day,
+    record.model,
+    record.projectKey,
+    record.route?.sessionId,
+    record.route?.key
+  ])
 }

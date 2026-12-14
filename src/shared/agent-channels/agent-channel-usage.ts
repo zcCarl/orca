@@ -33,6 +33,41 @@ function usageInEvent(e: unknown): AgentChannelTokenUsage | null {
 
 /** Accumulates usage from a streamed (SSE) or buffered JSON response; streams report running totals. */
 export class AgentChannelUsageTap {
+  private id?: string
+  private failed = false
+  get responseFailed(): boolean {
+    return this.failed
+  }
+  get responseId(): string | undefined {
+    return this.id
+  }
+
+  private observe(event: unknown): void {
+    if (!isRecord(event)) {
+      return
+    }
+    const payload = isRecord(event.response)
+      ? event.response
+      : isRecord(event.message)
+        ? event.message
+        : event
+    this.failed ||=
+      event.type === 'error' ||
+      event.type === 'response.failed' ||
+      payload.status === 'failed' ||
+      !!payload.error
+    const id = payload.id
+    if (
+      typeof id === 'string' &&
+      id.length > 0 &&
+      id.length <= 512 &&
+      (payload !== event || event.usage || event.object === 'chat.completion.chunk')
+    ) {
+      this.id = id
+    }
+    this.merge(usageInEvent(event))
+  }
+
   private pending = ''
   private body = ''
   private bodyOverflow = false
@@ -68,7 +103,7 @@ export class AgentChannelUsageTap {
       return
     }
     try {
-      this.merge(usageInEvent(JSON.parse(data)))
+      this.observe(JSON.parse(data))
     } catch {
       // Non-JSON data lines carry no usage.
     }
@@ -92,7 +127,7 @@ export class AgentChannelUsageTap {
       }
     } else if (!this.bodyOverflow && this.body) {
       try {
-        this.merge(usageInEvent(JSON.parse(this.body)))
+        this.observe(JSON.parse(this.body))
       } catch {
         // Non-JSON bodies carry no usage.
       }

@@ -6,7 +6,7 @@ import type {
 import { formatApiSpend } from '../../../../../shared/agent-usage/display/api-spend-format'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ProviderIcon } from './provider-usage-panel'
-import { formatApiSpendChipTitle, formatApiSpendUnit } from './usage-chip-title'
+import { formatApiSpendChipTitle, formatApiSpendUnit, formatChannelSpend } from './usage-chip-title'
 
 /** "~$4.20 today" for an API-key login; the amount is muted when nothing ran today. */
 export function ApiSpendChip({
@@ -32,7 +32,13 @@ export function ApiSpendChip({
   const display = formatApiSpend(spend, locale)
   const title = measuring
     ? undefined
-    : [formatApiSpendChipTitle(p, spend, t, locale), hostLabel].filter(Boolean).join('\n')
+    : [
+        formatApiSpendChipTitle(p, spend, t, locale),
+        formatChannelSpend(spend, t, locale),
+        hostLabel
+      ]
+        .filter(Boolean)
+        .join('\n')
   const unit = formatApiSpendUnit(display, t, compact)
   const amountClass = display.idle
     ? 'text-muted-foreground'

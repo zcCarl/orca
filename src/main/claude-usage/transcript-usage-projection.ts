@@ -1,3 +1,5 @@
+import { usageHash, type UsageChannelIndex } from '../usage/scan-worker/usage-channel-index'
+import { routeFor } from '../usage/rollups/usage-route'
 import type {
   ClaudeUsageAttributedTurn,
   ClaudeUsageDailyAggregate,
@@ -92,7 +94,8 @@ export async function projectClaudeUsageScanFile(
   worktreeLookup: Map<string, ClaudeUsageWorktreeRef>,
   claimKey: (key: string) => boolean,
   previous?: ClaudeUsagePersistedFile,
-  deferredMaxima?: ReadonlyMap<string, ClaudeUsageTokenTotals>
+  deferredMaxima?: ReadonlyMap<string, ClaudeUsageTokenTotals>,
+  channels?: UsageChannelIndex
 ): Promise<ClaudeUsagePersistedFile> {
   const retained = read.resumed ? previous : undefined
   const sessions = new Map<string, ClaudeUsageSession>()
@@ -149,12 +152,20 @@ export async function projectClaudeUsageScanFile(
     const attribution = Number.isNaN(new Date(turn.timestamp).getTime())
       ? undefined
       : attributed[attributedIndex++]
+    if (attribution && channels) {
+      attribution.route = routeFor(
+        turn.sessionId,
+        turn.timestamp,
+        channels.lookup(usageHash(turn.responseId))
+      )
+    }
     if (turn.dedupeKey) {
       owned.append(
         turn.dedupeKey,
         turn,
         attribution
           ? {
+              ...(attribution.route && { route: attribution.route }),
               sessionId: attribution.sessionId,
               day: attribution.day,
               model: attribution.model,
@@ -171,6 +182,7 @@ export async function projectClaudeUsageScanFile(
   const deferredTokenMaxima = serializeDeferredTokenMaxima(deferredMap)
   const projected: ClaudeUsagePersistedFile = {
     ...read.processedFile,
+    ...(channels && { channelScanAt: channels.at }),
     sessions: finalizeClaudeSessions(restoreEncounterOrder(sessions, order)),
     dailyAggregates: [...daily.values()].sort((a, b) =>
       a.day === b.day ? a.projectLabel.localeCompare(b.projectLabel) : a.day.localeCompare(b.day)

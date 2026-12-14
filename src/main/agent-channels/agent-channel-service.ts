@@ -1,3 +1,4 @@
+import { ChannelReceipts } from './channel-receipts'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
 import {
@@ -10,14 +11,13 @@ import {
   normalizeAgentChannelRelay
 } from '../../shared/agent-channels/agent-channel-types'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { loadStats, saveStats } from './agent-channel-stats-store'
 import { dirname, join } from 'node:path'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type {
   AgentChannelBalance,
-  AgentChannelRelayStatus,
-  AgentChannelStats
+  AgentChannelRelayStatus
 } from '../../shared/agent-channels/agent-channel-status'
 import {
   isAgentChannelAuthStyle,
@@ -42,32 +42,6 @@ import {
 
 function statsPath(): string {
   return join(getAppEnvironment().getPath('userData'), 'agent-channel-stats.json')
-}
-
-function isStats(value: unknown): value is AgentChannelStats {
-  return isRecord(value) && typeof value.requests === 'number'
-}
-
-async function loadStats(): Promise<Record<string, AgentChannelStats>> {
-  try {
-    const parsed: unknown = JSON.parse(await readFile(statsPath(), 'utf8'))
-    if (!isRecord(parsed)) {
-      return {}
-    }
-    return Object.fromEntries(
-      Object.entries(parsed).flatMap(([id, stats]) => (isStats(stats) ? [[id, stats]] : []))
-    )
-  } catch {
-    return {}
-  }
-}
-
-async function saveStats(stats: Record<string, AgentChannelStats>): Promise<void> {
-  const path = statsPath()
-  await mkdir(dirname(path), { recursive: true })
-  const temp = `${path}.tmp`
-  await writeFile(temp, JSON.stringify(stats), 'utf8')
-  await rename(temp, path)
 }
 
 // Electron's fetch follows Orca's proxy settings, unlike Node's.
@@ -165,16 +139,19 @@ function createAgentChannelService(store: ChannelStore) {
   getAppEnvironment().onWillQuit(() => {
     void services.get(store)?.close()
   })
+  const receipts = new ChannelReceipts(dirname(statsPath()))
   const relay = new AgentChannelRelay({
+    recordResponse: (channel, id) => receipts.record(channel, id),
     fetch: fetchAgentChannel,
     readKey: readAgentChannelKey,
     keyIds: agentChannelKeyIds,
-    loadStats,
-    saveStats
+    loadStats: () => loadStats(statsPath()),
+    saveStats: (stats) => saveStats(statsPath(), stats)
   })
   let pending = Promise.resolve()
   const apply = (): void => {
     const snapshot = channelSettings(store.getSettings())
+    receipts.names(snapshot.agentChannels ?? [])
     pending = pending.catch(() => undefined).then(() => relay.apply(snapshot))
     void pending.catch((error) =>
       console.warn('[agent-channels] failed to apply relay settings', error)
@@ -256,6 +233,7 @@ function createAgentChannelService(store: ChannelStore) {
       unbind?.()
       await pending.catch(() => undefined)
       await relay.dispose()
+      await receipts.flush()
       services.delete(store)
     },
     getStatus: status,

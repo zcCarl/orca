@@ -1,3 +1,4 @@
+import type { UsageRoute } from '../usage/rollups/usage-route'
 export type ClaudeUsageProcessedFile = {
   path: string
   mtimeMs: number
@@ -41,6 +42,7 @@ export type ClaudeUsageSession = {
 }
 
 export type ClaudeUsageDailyAggregate = {
+  route?: UsageRoute
   day: string
   model: string | null
   projectKey: string
@@ -77,6 +79,7 @@ export type ClaudeUsagePersistedState = {
 export type ClaudeUsageDeferredTokenMax = [string, number, number, number, number, number]
 
 export type ClaudeUsagePersistedFile = ClaudeUsageProcessedFile & {
+  channelScanAt?: number
   sessions: ClaudeUsageSession[]
   dailyAggregates: ClaudeUsageDailyAggregate[]
   /** Exclusive turn ownership across files, using message/request IDs or message-ID/UUID fallbacks. */
@@ -95,6 +98,7 @@ export type ClaudeUsagePersistedFile = ClaudeUsageProcessedFile & {
 }
 
 export type ClaudeUsageParsedTurn = {
+  route?: UsageRoute
   sessionId: string
   timestamp: string
   model: string | null
@@ -123,6 +127,7 @@ export type ClaudeUsageTokenTotals = Pick<
 >
 
 export type ClaudeUsageTurnProjection = {
+  route?: UsageRoute
   sessionId: string
   day: string
   model: string | null

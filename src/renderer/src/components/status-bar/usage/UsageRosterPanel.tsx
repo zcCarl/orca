@@ -157,7 +157,7 @@ export function UsageRow({
         )}
       </div>
       {state.detail ? (
-        <span className="pl-[30px] text-[11px] break-words text-muted-foreground">
+        <span className="pl-[30px] text-[11px] whitespace-pre-line break-words text-muted-foreground">
           {state.detail}
         </span>
       ) : null}

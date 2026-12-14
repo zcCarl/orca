@@ -1,7 +1,10 @@
+import { usageChannelLabel } from './usage-channel-label'
+import type { UsageChannel } from '../../../../shared/agent-usage/analytics/usage-channel'
 import { formatSessionTime, formatTokens, formatUsageProjectLabel } from './usage-formatters'
-import { useIntlLocale } from '../../i18n/use-translate'
+import { useIntlLocale, useTranslate } from '../../i18n/use-translate'
 
 type UsageRecentSession = {
+  channels?: UsageChannel[]
   sessionId: string
   lastActiveAt: string
   projectLabel: string
@@ -41,6 +44,7 @@ export function UsageRecentSessionsTable<Row extends UsageRecentSession>({
   getTrailingTokens,
   getModelSuffix
 }: UsageRecentSessionsTableProps<Row>): React.JSX.Element {
+  const t = useTranslate()
   const intlLocale = useIntlLocale()
   return (
     <section className="rounded-lg border border-border/60 bg-card/40 p-4">
@@ -71,6 +75,11 @@ export function UsageRecentSessionsTable<Row extends UsageRecentSession>({
                 <td className="px-2 py-2 text-muted-foreground">
                   {row.model ?? unknownModel}
                   {getModelSuffix?.(row)}
+                  {row.channels?.length ? (
+                    <div className="text-xs text-foreground">
+                      {row.channels.map((c) => usageChannelLabel(c, t)).join(' · ')}
+                    </div>
+                  ) : null}
                 </td>
                 <td className="px-2 py-2 text-muted-foreground">{getActivity(row)}</td>
                 <td className="px-2 py-2 text-muted-foreground">

@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "Nutzung nach Kanal",
+    "channel": "Kanal",
+    "calls": "Ereignisse",
+    "cached": "Cache-Lesezugriffe",
+    "output": "Ausgabe",
+    "all": "Alle Kanäle",
+    "unknown": "Nicht zugeordnet",
+    "scope": "Für jeden Agenten gelten der eigene Bereich und Zeitraum.",
+    "history": "* Enthält frühere Nutzung mit festgelegtem Kanal.",
+    "missing": "Nicht zuordbare Nutzung zählt zur Gesamtsumme.",
+    "preferred": "Bevorzugt",
+    "served": "Letzte erfolgreiche Weiterleitung"
+  },
   "commandRoute": {
     "direct": "Durch direkte Befehlsausführung beschleunigt",
     "read": "Durch direktes Lesen der Dateien beschleunigt",

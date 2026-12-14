@@ -1,12 +1,15 @@
+import { usageHash, type UsageChannelIndex } from '../usage/scan-worker/usage-channel-index'
+import { routeFor } from '../usage/rollups/usage-route'
 import { extractString } from '../../shared/text/trimmed-string'
 import {
   buildCodexUsageEventKey,
   normalizeRawUsage,
   resolveCodexUsageDelta,
+  rawUsageEquals,
   type CodexUsageRawUsage
 } from './codex-usage-token-delta'
 import { LONG_CONTEXT_THRESHOLD_TOKENS } from './codex-model-pricing'
-import type { CodexUsageParsedEvent } from './types'
+import type { CodexUsageParsedEvent, CodexUsageParseResumeState } from './types'
 
 type CodexUsageRawRecord = {
   timestamp?: string
@@ -15,6 +18,8 @@ type CodexUsageRawRecord = {
 }
 
 export type CodexUsageParseContext = {
+  provider?: string
+  pendingResponse?: CodexUsageParseResumeState['pendingResponse']
   sessionId: string
   sessionCwd: string | null
   currentCwd: string | null
@@ -64,7 +69,8 @@ function extractModel(value: unknown): string | null {
 
 export function parseCodexUsageRecord(
   line: string,
-  context: CodexUsageParseContext
+  context: CodexUsageParseContext,
+  channels?: UsageChannelIndex
 ): CodexUsageParsedEvent | null {
   let parsed: CodexUsageRawRecord
   try {
@@ -78,6 +84,8 @@ export function parseCodexUsageRecord(
   }
 
   if (parsed.type === 'session_meta') {
+    context.provider = extractString(parsed.payload.model_provider) ?? undefined
+    context.pendingResponse = undefined
     context.sessionId = extractString(parsed.payload.id) ?? context.sessionId
     context.sessionCwd = extractString(parsed.payload.cwd)
     if (!context.currentCwd && context.sessionCwd) {
@@ -86,7 +94,15 @@ export function parseCodexUsageRecord(
     return null
   }
 
+  if (parsed.type === 'token_usage_record') {
+    const hash = usageHash(parsed.payload.response_id),
+      usage = normalizeRawUsage(parsed.payload.usage)
+    const turn = extractString(parsed.payload.turn_id) ?? undefined
+    context.pendingResponse = hash && usage ? { hash, usage, turn } : undefined
+    return null
+  }
   if (parsed.type === 'turn_context') {
+    context.pendingResponse = undefined
     context.currentTurnId = extractString(parsed.payload.turn_id)
     context.currentCwd =
       extractString(parsed.payload.cwd) ?? context.currentCwd ?? context.sessionCwd
@@ -104,6 +120,8 @@ export function parseCodexUsageRecord(
     return null
   }
 
+  const pending = context.pendingResponse
+  context.pendingResponse = undefined
   const record = info as Record<string, unknown>
   const totalUsage = normalizeRawUsage(record.total_token_usage)
   const lastUsage = normalizeRawUsage(record.last_token_usage)
@@ -148,7 +166,15 @@ export function parseCodexUsageRecord(
   const resolvedModel = extractModel(parsed.payload) ?? context.currentModel
   const hasInferredPricing = resolvedModel === null
 
+  const hash =
+    pending &&
+    (!pending.turn || !context.currentTurnId || pending.turn === context.currentTurnId) &&
+    rawUsageEquals(pending.usage, delta)
+      ? pending.hash
+      : undefined
+  const channel = channels?.lookup(hash, context.sessionId, context.currentTurnId, context.provider)
   return {
+    ...(channel && { route: routeFor(context.sessionId, parsed.timestamp, channel) }),
     sessionId: context.sessionId,
     timestamp: parsed.timestamp,
     eventKey: buildCodexUsageEventKey(

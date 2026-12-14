@@ -1,3 +1,4 @@
+import { mergeRoute } from './usage-route'
 /** Share event rollups across providers so token-accounting fixes apply consistently. */
 import {
   indexUsageSessionBreakdowns,
@@ -59,6 +60,7 @@ export function createUsageEventAggregation<
 
   function createEmptyDailyAggregate(event: TEvent): UsageDailyAggregate<TMetric> {
     return {
+      ...(event.route && { route: event.route }),
       day: event.day,
       model: event.model,
       projectKey: event.projectKey,
@@ -264,6 +266,7 @@ export function createUsageEventAggregation<
       if (!dailyByKey.has(dailyKey)) {
         dailyByKey.set(dailyKey, daily)
       }
+      mergeRoute(daily, event)
       daily.eventCount++
       daily.inputTokens += event.inputTokens
       daily.cachedInputTokens += event.cachedInputTokens

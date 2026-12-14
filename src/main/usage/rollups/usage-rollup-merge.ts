@@ -1,3 +1,4 @@
+import { mergeRoute } from './usage-route'
 /** Combines rollups produced by separate sources (rollout files, sibling databases) of one provider. */
 import {
   indexUsageSessionBreakdowns,
@@ -120,6 +121,7 @@ export function mergeUsageDailyAggregates<TMetric extends object>(
       target.set(key, { ...aggregate })
       continue
     }
+    mergeRoute(existing, aggregate)
     existing.eventCount += aggregate.eventCount
     existing.inputTokens += aggregate.inputTokens
     existing.cachedInputTokens += aggregate.cachedInputTokens

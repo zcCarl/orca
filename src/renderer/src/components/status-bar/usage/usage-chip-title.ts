@@ -1,3 +1,4 @@
+import { usageChannelLabel } from '../../stats/usage-channel-label'
 import type {
   ProviderApiSpend,
   ProviderRateLimits
@@ -117,4 +118,29 @@ export function formatApiSpendChipTitle(
         )
       : t('auto.components.status.bar.usageChipTitle.listPrices', 'Estimated at API list prices')
   ].join('\n')
+}
+
+export function formatChannelSpend(spend: ProviderApiSpend, t: Translate, locale: string): string {
+  const channels = spend.channels ?? []
+  const lines = channels.map((entry) => {
+    const display = formatApiSpend({ ...spend, ...entry }, locale)
+    const name = usageChannelLabel(entry, t)
+    const duplicate = channels.some((c) => c.key !== entry.key && usageChannelLabel(c, t) === name)
+    const label = duplicate ? `${name} (${entry.key.slice(8, 16)})` : name
+    const tokens = t(
+      'auto.components.status.bar.UsageRosterPanel.apiSpendTokens',
+      '{{tokens}} tok',
+      {
+        tokens: formatContextTokenCount(entry.tokens)
+      }
+    )
+    const amount = display.tokens ? tokens : `${display.amount} · ${tokens}`
+    return `${label}${entry.fromSelection ? '*' : ''} · ${amount}`
+  })
+  if (channels.some((c) => c.fromSelection)) {
+    lines.push(
+      t('channelUsage.history', '* Includes past usage attributed by a locked channel selection.')
+    )
+  }
+  return lines.join('\n')
 }

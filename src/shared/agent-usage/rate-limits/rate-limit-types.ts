@@ -1,3 +1,4 @@
+import type { UsageChannelSpend } from '../analytics/usage-channel'
 import type { ClaudeRateLimitResetOutcome, ClaudeResetGrantsState } from './claude-reset-grants'
 export type * from './claude-reset-grants'
 
@@ -126,6 +127,7 @@ export type UsageRateLimitMetadata = {
 
 /** Today's local usage for an API-key-billed reading; costUsd is null when nothing was priced. */
 export type ProviderApiSpend = {
+  channels?: UsageChannelSpend[]
   /** Local calendar day (YYYY-MM-DD) on the host that read the logs. */
   day: string
   costUsd: number | null

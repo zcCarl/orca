@@ -82,12 +82,17 @@ export class AgentChannelLedger {
     s.lastUsedAt = this.deps.now()
     s.lastLatencyMs = latencyMs
     s.totalLatencyMs += latencyMs
-    this.lastServed[channel.protocol] = channel.id
   }
 
-  recordOutcome(id: string, error: string | null, usage: AgentChannelTokenUsage): void {
+  recordOutcome(channel: AgentChannel, error: string | null, usage: AgentChannelTokenUsage): void {
+    const { id } = channel
     const s = this.stat(id)
     if (error === null) {
+      if (usage.inputTokens || usage.outputTokens) {
+        this.lastServed[channel.protocol] = id
+      }
+      s.inputTokens += usage.inputTokens
+      s.outputTokens += usage.outputTokens
       s.successes += 1
       this.cooldowns.delete(id)
     } else {
@@ -95,8 +100,6 @@ export class AgentChannelLedger {
       s.lastError = error
       s.lastErrorAt = this.deps.now()
     }
-    s.inputTokens += usage.inputTokens
-    s.outputTokens += usage.outputTokens
     this.scheduleSave()
   }
 

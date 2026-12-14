@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { UsageChannelTable } from './UsageChannelTable'
+import { usageChannelLabel } from './usage-channel-label'
 import { usageFailureMessage } from './usage-failure-message'
 import { useUsageObservation } from '../../store/slices/usage/use-usage-observation'
 import {
@@ -60,11 +63,20 @@ export function ClaudeUsagePane(): React.JSX.Element {
   const scanState = useAppStore((state) => state.claudeUsageScanState)
   const failure = useAppStore((state) => state.claudeUsageFailure)
   const failureMessage = usageFailureMessage(failure, t)
-  const summary = useAppStore((state) => state.claudeUsageSummary)
-  const daily = useAppStore((state) => state.claudeUsageDaily)
-  const modelBreakdown = useAppStore((state) => state.claudeUsageModelBreakdown)
-  const projectBreakdown = useAppStore((state) => state.claudeUsageProjectBreakdown)
-  const recentSessions = useAppStore((state) => state.claudeUsageRecentSessions)
+  const allSummary = useAppStore((state) => state.claudeUsageSummary)
+  const allDaily = useAppStore((state) => state.claudeUsageDaily)
+  const allModelBreakdown = useAppStore((state) => state.claudeUsageModelBreakdown)
+  const allProjectBreakdown = useAppStore((state) => state.claudeUsageProjectBreakdown)
+  const allRecentSessions = useAppStore((state) => state.claudeUsageRecentSessions)
+  const [filter, setFilter] = useState('')
+  const reports = allSummary?.channelReports
+  const current = reports?.find((item) => item.channel.key === filter)
+  const channelName = current && usageChannelLabel(current.channel, t)
+  const summary = current?.summary ?? allSummary
+  const daily = current?.daily ?? allDaily
+  const modelBreakdown = current?.modelBreakdown ?? allModelBreakdown
+  const projectBreakdown = current?.projectBreakdown ?? allProjectBreakdown
+  const recentSessions = current?.recentSessions ?? allRecentSessions
   const scope = useAppStore((state) => state.claudeUsageScope)
   const range = useAppStore((state) => state.claudeUsageRange)
   const observeClaudeUsage = useAppStore((state) => state.observeClaudeUsage)
@@ -161,6 +173,7 @@ export function ClaudeUsagePane(): React.JSX.Element {
       selectionSummary={
         <>
           {SCOPE_OPTIONS.find((option) => option.value === scope)?.label} • {RANGE_LABELS[range]}
+          {channelName && ` • ${channelName}`}
         </>
       }
       emptyMessage={t(
@@ -171,11 +184,18 @@ export function ClaudeUsagePane(): React.JSX.Element {
       onRefresh={() => void refreshClaudeUsage()}
       headerAction={
         summary && daily.length > 0 ? (
-          <ShareUsageButton provider="claude" summary={summary} daily={daily} range={range} />
+          <ShareUsageButton
+            channelName={channelName}
+            provider="claude"
+            summary={summary}
+            daily={daily}
+            range={range}
+          />
         ) : undefined
       }
     >
       <>
+        <UsageChannelTable reports={reports} selected={current?.channel.key} onSelect={setFilter} />
         <div className="grid gap-3 @md:grid-cols-2 @4xl:grid-cols-4">
           <StatCard
             label={t('auto.components.stats.ClaudeUsagePane.ea71fae8fc', 'Input tokens')}

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { open, stat } from 'node:fs/promises'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -43,7 +44,19 @@ const apiSpendSchema = lazyZodSchema(() =>
     costUsd: z.number().finite().nonnegative().nullable(),
     partlyUnpriced: z.boolean(),
     tokens: z.number().finite().nonnegative(),
-    pricesKnown: z.boolean()
+    pricesKnown: z.boolean(),
+    channels: z
+      .array(
+        z.object({
+          key: z.string(),
+          name: z.string().optional(),
+          fromSelection: z.boolean().optional(),
+          tokens: z.number().finite().nonnegative(),
+          costUsd: z.number().finite().nonnegative().nullable(),
+          partlyUnpriced: z.boolean()
+        })
+      )
+      .optional()
   })
 )
 
@@ -139,6 +152,7 @@ export function isSameApiSpend(
       a.costUsd === b.costUsd &&
       a.partlyUnpriced === b.partlyUnpriced &&
       a.tokens === b.tokens &&
-      a.pricesKnown === b.pricesKnown)
+      a.pricesKnown === b.pricesKnown &&
+      isDeepStrictEqual(a.channels, b.channels))
   )
 }

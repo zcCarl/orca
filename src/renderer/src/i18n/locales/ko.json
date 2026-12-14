@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "채널별 사용량",
+    "channel": "채널",
+    "calls": "이벤트",
+    "cached": "캐시 읽기",
+    "output": "출력",
+    "all": "모든 채널",
+    "unknown": "미분류",
+    "scope": "각 에이전트의 범위와 기간을 사용합니다.",
+    "history": "* 고정한 채널 기준의 과거 사용량을 포함합니다.",
+    "missing": "채널을 확인할 수 없는 사용량도 합계에 포함됩니다.",
+    "preferred": "기본 채널",
+    "served": "최근 전달 성공"
+  },
   "commandRoute": {
     "direct": "명령을 직접 실행하여 가속함",
     "read": "파일을 직접 읽어 가속함",

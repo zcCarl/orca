@@ -1,4 +1,18 @@
 {
+  "channelUsage": {
+    "title": "Kanala göre kullanım",
+    "channel": "Kanal",
+    "calls": "Olaylar",
+    "cached": "Önbellek okuma",
+    "output": "Çıktı",
+    "all": "Tüm kanallar",
+    "unknown": "Atanmamış",
+    "scope": "Her aracı kendi kapsamını ve tarih aralığını kullanır.",
+    "history": "* Sabitlenen kanala göre belirlenen geçmiş kullanımı içerir.",
+    "missing": "Kanalı doğrulanamayan kullanım toplama dahildir.",
+    "preferred": "Tercih edilen",
+    "served": "Son başarılı aktarım"
+  },
   "commandRoute": {
     "direct": "Komut doğrudan çalıştırılarak hızlandırıldı",
     "read": "Dosyalar doğrudan okunarak hızlandırıldı",

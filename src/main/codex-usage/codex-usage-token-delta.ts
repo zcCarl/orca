@@ -62,7 +62,7 @@ function addRawUsage(left: CodexUsageRawUsage, right: CodexUsageRawUsage): Codex
   }
 }
 
-function rawUsageEquals(left: CodexUsageRawUsage, right: CodexUsageRawUsage): boolean {
+export function rawUsageEquals(left: CodexUsageRawUsage, right: CodexUsageRawUsage): boolean {
   return (
     left.inputTokens === right.inputTokens &&
     left.cachedInputTokens === right.cachedInputTokens &&

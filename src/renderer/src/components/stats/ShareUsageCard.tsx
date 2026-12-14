@@ -18,6 +18,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 
 export type ShareUsageCardProps = (ClaudeShareData | CodexShareData) & {
   range: string
+  channelName?: string
 }
 
 // Keep styles inline for portable image capture without depending on retained Tailwind classes.
@@ -54,7 +55,9 @@ export const ShareUsageCard = forwardRef<HTMLDivElement, ShareUsageCardProps>(
             count: (summary as CodexUsageSummary).events
           }
 
-    const providerLabel = provider === 'claude' ? 'Claude' : 'Codex'
+    const providerLabel =
+      (provider === 'claude' ? 'Claude' : 'Codex') +
+      (props.channelName ? ` · ${props.channelName.slice(0, 22)}` : '')
 
     return (
       <div

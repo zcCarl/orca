@@ -106,6 +106,7 @@ export function createUsageService(host: UsageStoreHost) {
       t && {
         day: t.day,
         costUsd: t.estimatedCostUsd,
+        ...(t.channels && { channels: t.channels }),
         partlyUnpriced: t.hasUnpricedModels && t.estimatedCostUsd !== null,
         tokens: t.tokens,
         pricesKnown: true
@@ -118,6 +119,7 @@ export function createUsageService(host: UsageStoreHost) {
       t && {
         day: t.day,
         costUsd: t.estimatedCostUsd,
+        ...(t.channels && { channels: t.channels }),
         partlyUnpriced: t.hasUnpricedModels && t.estimatedCostUsd !== null,
         tokens: t.tokens,
         pricesKnown: true

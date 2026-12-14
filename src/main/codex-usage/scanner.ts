@@ -1,3 +1,7 @@
+import {
+  canReuseChannelScan,
+  type UsageChannelIndex
+} from '../usage/scan-worker/usage-channel-index'
 import { createUsageWorktreeResolver } from '../usage/worktree-attribution/usage-worktree-resolver'
 import {
   getLegacySourceSkipBytesByPath,
@@ -35,7 +39,8 @@ export async function scanCodexUsageFiles(
   worktrees: CodexUsageWorktreeRef[],
   previousProcessedFiles: CodexUsagePersistedFile[],
   onFilesScanned?: (count: number) => void,
-  onCheckpoint?: UsageScanCheckpoint<CodexUsagePersistedFile>
+  onCheckpoint?: UsageScanCheckpoint<CodexUsagePersistedFile>,
+  channels?: UsageChannelIndex
 ): Promise<{
   processedFiles: CodexUsagePersistedFile[]
   sessions: CodexUsageSession[]
@@ -71,7 +76,8 @@ export async function scanCodexUsageFiles(
       typeof previous.ctimeMs === 'number' &&
       (typeof previous.physicalFileId === 'string' || previous.physicalFileId === null) &&
       Array.isArray(previous.sessions) &&
-      Array.isArray(previous.dailyAggregates)
+      Array.isArray(previous.dailyAggregates) &&
+      (!channels || canReuseChannelScan(previous))
     const canReuse =
       !mustReclaimDeferred &&
       legacySourceSkipBytes === 0 &&
@@ -135,6 +141,7 @@ export async function scanCodexUsageFiles(
     const previous =
       parsedByPath.get(filePath) ?? reusedByPath.get(filePath) ?? previousByPath.get(filePath)
     const processed = await parseCodexUsageFile(filePath, resolveWorktree, {
+      channels,
       legacySourceSkipBytes: legacySourceSkipBytesByPath.get(filePath) ?? 0,
       resume,
       canClaimEventKey: (eventKey) => {
