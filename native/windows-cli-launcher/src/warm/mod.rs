@@ -25,6 +25,7 @@ const IDLE: Duration = Duration::from_secs(180);
 const TRIM: Duration = Duration::from_secs(100);
 const BURST: Duration = Duration::from_secs(2);
 const MAX_DEPTH: usize = 4;
+const SHARED_SPARES: usize = 6;
 const MAX_SPARES: usize = 12;
 const REFILL_GRACE: Duration = Duration::from_millis(75);
 
@@ -33,8 +34,8 @@ fn wide(name: &str) -> Vec<u16> {
 }
 
 // A burst can borrow more slots without raising the login-wide limit of 12 spare shells.
-fn reserve() -> Option<OwnedHandle> {
-    for index in 0..MAX_SPARES {
+fn reserve(indices: impl Iterator<Item = usize>) -> Option<OwnedHandle> {
+    for index in indices {
         let name = wide(&format!(r"Local\OrcaPowerShellSpare-{index}"));
         unsafe {
             let guard = context::owned(CreateMutexW(null(), 0, name.as_ptr()))?;
@@ -128,7 +129,10 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
         )
     };
     let mut pipe = File::from(context::owned(raw)?);
-    let mut slots: Vec<(Slot, OwnedHandle)> = Vec::with_capacity(MAX_DEPTH);
+    // Reserve one slot per pool first, so busy clients cannot starve a new conversation.
+    let _base = reserve((0..MAX_SPARES).rev())?;
+    let mut extras = Vec::with_capacity(MAX_DEPTH - 1);
+    let mut slots: Vec<Slot> = Vec::with_capacity(MAX_DEPTH);
     let mut refill = Instant::now();
     let mut depth = 2;
     let mut last = Instant::now();
@@ -139,18 +143,19 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
         if last.elapsed() >= TRIM {
             depth = 1;
             slots.truncate(1);
+            extras.clear();
         }
-        while slots.len() < depth && Instant::now() >= refill {
-            let Some(permit) = reserve() else {
-                if slots.is_empty() && !available {
-                    return None;
-                }
-                refill = Instant::now() + Duration::from_secs(1);
-                break;
-            };
-            slots.push((Slot::start(shell)?, permit));
+        while slots.len() < depth && (slots.is_empty() || Instant::now() >= refill) {
+            if !slots.is_empty() {
+                let Some(permit) = reserve(0..SHARED_SPARES) else {
+                    refill = Instant::now() + Duration::from_secs(1);
+                    break;
+                };
+                extras.push(permit);
+            }
+            slots.push(Slot::start(shell)?);
         }
-        for (slot, _) in &mut slots {
+        for slot in &mut slots {
             slot.check()?;
         }
         available = available || released();
@@ -165,16 +170,17 @@ pub fn serve(shell: &Path, owner: u32) -> Option<()> {
                 };
                 let start = Instant::now();
                 while !slots.is_empty()
-                    && !slots.iter().any(|(s, _)| s.ready)
+                    && !slots.iter().any(|s| s.ready)
                     && start.elapsed() < REFILL_GRACE
                 {
                     sleep(Duration::from_millis(3));
-                    for (slot, _) in &mut slots {
+                    for slot in &mut slots {
                         slot.check()?;
                     }
                 }
-                if let Some(i) = slots.iter().position(|(s, _)| s.ready) {
-                    let (slot, _permit) = slots.remove(i);
+                if let Some(i) = slots.iter().position(|s| s.ready) {
+                    let slot = slots.remove(i);
+                    let _permit = extras.pop();
                     if handoff(&mut pipe, slot, owner).is_some() {
                         last = Instant::now();
                     }
