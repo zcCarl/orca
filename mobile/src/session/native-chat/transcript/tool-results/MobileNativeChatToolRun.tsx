@@ -10,6 +10,8 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance
 } from 'react-native'
+import { commandRouteLabel } from '../../../../../../src/shared/native-chat/tools/command-route'
+import { MobileCommandRouteIcon } from './MobileCommandRouteIcon'
 import { ChevronRight } from 'lucide-react-native'
 import { useWorkingPulse } from '../../../../components/motion/use-working-motion'
 import { MobileNativeChatReplyRevealsContext } from './mobile-native-chat-reply-reveals'
@@ -226,6 +228,7 @@ export function ToolRun({
         style={({ pressed }) => [styles.header, pressed && pressedStyle]}
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
+        accessibilityHint={header.route && !open ? commandRouteLabel(header.route, t) : undefined}
         accessibilityState={{ expanded: open }}
         accessibilityLiveRegion="polite"
       >
@@ -249,6 +252,9 @@ export function ToolRun({
           <Text style={[styles.headerLatest, type.meta]} numberOfLines={1}>
             {latestCallLabel}
           </Text>
+        ) : null}
+        {header.route && !open ? (
+          <MobileCommandRouteIcon route={header.route} size={iconSize} />
         ) : null}
         <View style={open ? styles.caretOpen : undefined}>
           <ChevronRight size={14 * fontScale} color={colors.textMuted} strokeWidth={2} />

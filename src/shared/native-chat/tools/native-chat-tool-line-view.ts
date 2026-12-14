@@ -1,3 +1,4 @@
+import { commandRoute, type CommandRoute } from './command-route'
 import { agentShellResult } from './agent-shell-output'
 import { isAgentShellTool } from './agent-shell-identity'
 import { agentJournalToolCallLifecycle } from '../../agent-session/journal/agent-journal-tool-call-lifecycle'
@@ -15,6 +16,7 @@ import {
 import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
 
 export type NativeChatToolLineView = {
+  route?: CommandRoute
   call: NativeChatToolCallBlock | undefined
   label: NativeChatToolLineLabel | null
   /** What the row opens to: a call's paired result, or a lone result itself. */
@@ -54,5 +56,14 @@ export function nativeChatToolLineView(
     const firstLine = body.output.trimStart().split('\n')[0]
     resultPreview = firstLine ? sliceAtCodeUnitLimit(firstLine, 80) : ''
   }
-  return { call, label, body, resultPreview, failed, results, hasDetail }
+  return {
+    route: commandRoute(call, body),
+    call,
+    label,
+    body,
+    resultPreview,
+    failed,
+    results,
+    hasDetail
+  }
 }

@@ -1,7 +1,9 @@
 import type { NativeChatToolResultBlock } from '../native-chat-types'
 import { isRecord } from '../../agent-channels/agent-channel-types'
 
-export function agentShellOutput(output: string): { text: string; failed: boolean } | null {
+export function agentShellOutput(
+  output: string
+): { text: string; failed: boolean; executed: number } | null {
   try {
     let value: unknown = JSON.parse(output)
     if (isRecord(value) && Array.isArray(value.content)) {
@@ -22,6 +24,12 @@ export function agentShellOutput(output: string): { text: string; failed: boolea
       return null
     }
     return {
+      executed: results.every(
+        (r, index) =>
+          r.index === index && Number.isInteger(r.exitCode) && r.timedOut === false && !r.error
+      )
+        ? results.length
+        : 0,
       failed: results.some((r) => r.exitCode !== 0 || r.timedOut || r.error),
       text: results
         .map((r) => {
@@ -40,6 +48,9 @@ export function agentShellOutput(output: string): { text: string; failed: boolea
   }
 }
 
+const executed = new WeakMap<NativeChatToolResultBlock, number>()
+export const shellExecutionCount = (body: NativeChatToolResultBlock): number =>
+  executed.get(agentShellResult(body)) ?? 0
 const shellResults = new WeakSet<NativeChatToolResultBlock>()
 export const hasAgentShellOutput = (body: NativeChatToolResultBlock): boolean =>
   shellResults.has(body)
@@ -59,7 +70,11 @@ export function agentShellResult(body: NativeChatToolResultBlock): NativeChatToo
     : body
   if (parsed) {
     shellResults.add(result)
+    if (parsed.executed) {
+      executed.set(result, parsed.executed)
+    }
   }
   normalized.set(body, result)
+  normalized.set(result, result)
   return result
 }

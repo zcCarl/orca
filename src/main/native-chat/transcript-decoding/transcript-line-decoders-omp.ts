@@ -9,6 +9,7 @@ import {
 import type { AgentSessionTokenUsage } from '../../../shared/agent-session/conversation-context/agent-session-context-usage'
 import { NATIVE_CHAT_ADVISOR_PRESENTATION } from '../../../shared/native-chat/transcript/notices/native-chat-notice'
 import { buildImageDataUri } from '../../../shared/file-preview/image-data-uri'
+import { piCommandRoute } from '../../agent-shell/pi-command-route'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
@@ -56,6 +57,7 @@ export function decodeOmpTranscriptLine(
   const role = extractString(message.role)
 
   if (role === 'toolResult') {
+    const callId = extractString(message.toolCallId)
     return {
       id,
       role: 'tool',
@@ -63,6 +65,7 @@ export function decodeOmpTranscriptLine(
         {
           type: 'tool-result',
           output: toolResultOutput(message.content),
+          ...(callId ? { callId, ...piCommandRoute(message.toolName, message) } : {}),
           ...(message.isError === true ? { isError: true } : {})
         }
       ],
@@ -257,7 +260,8 @@ function ompContentBlock(record: Record<string, unknown> | null): NativeChatBloc
     }
     case 'toolCall': {
       const name = extractString(record.name) ?? 'tool'
-      return { type: 'tool-call', name, input: record.arguments }
+      const callId = extractString(record.id)
+      return { type: 'tool-call', name, input: record.arguments, ...(callId ? { callId } : {}) }
     }
     case 'image': {
       const data = extractString(record.data)

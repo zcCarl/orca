@@ -1,6 +1,8 @@
 import { useContext, useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { MobileNativeChatOwnedScrollView } from '../viewport/MobileNativeChatOwnedScrollView'
+import { commandRouteLabel } from '../../../../../../src/shared/native-chat/tools/command-route'
+import { MobileCommandRouteIcon } from './MobileCommandRouteIcon'
 import { ChevronRight } from 'lucide-react-native'
 import {
   diffFromText,
@@ -195,7 +197,7 @@ export function MobileNativeChatToolLine({
   const onOpenFile = useMobileNativeChatOpenFile()
   const t = useMobileTranslation()
   const [expanded, setExpanded] = useMobileNativeChatDisclosure(disclosureKey, false)
-  const { call, label, body, resultPreview, failed, results, hasDetail } = useMemo(
+  const { route, call, label, body, resultPreview, failed, results, hasDetail } = useMemo(
     () => nativeChatToolLineView(block, result),
     [block, result]
   )
@@ -225,6 +227,7 @@ export function MobileNativeChatToolLine({
           onPress={() => hasDetail && setExpanded(!expanded)}
           disabled={!hasDetail}
           accessibilityRole="button"
+          accessibilityHint={route ? commandRouteLabel(route, t) : undefined}
           accessibilityState={hasDetail ? { expanded } : undefined}
         >
           <View style={styles.iconSlot}>
@@ -252,6 +255,7 @@ export function MobileNativeChatToolLine({
               {target}
             </Text>
           ) : null}
+          {route ? <MobileCommandRouteIcon route={route} size={iconSize} /> : null}
           {/* Held at the row's right edge, so the carets of a run line up in one column. */}
           <View style={styles.lineTrailing}>
             {exitCode !== undefined ? (

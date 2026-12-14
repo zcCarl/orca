@@ -1,3 +1,4 @@
+import { piCommandRoute } from '../../agent-shell/pi-command-route'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type {
@@ -239,6 +240,7 @@ export class PiRpcMessages {
       kind: 'tool-call',
       name: event.toolName,
       callId: event.toolCallId,
+      ...(event.type === 'tool_execution_end' ? piCommandRoute(event.toolName, result) : {}),
       input:
         input === undefined
           ? (previous?.input ?? null)

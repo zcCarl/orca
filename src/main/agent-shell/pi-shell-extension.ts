@@ -1,5 +1,6 @@
 // Runs inside Pi after its permission hooks. Keep Pi's own tool definition, streaming and deadlines.
 export const PI_SHELL_EXTENSION = String.raw`
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { stat } from 'node:fs/promises'
 import { dirname, join, basename } from 'node:path'
 import * as sdk from '@earendil-works/pi-coding-agent'
@@ -27,6 +28,14 @@ async function select(shell, command, cwd, env) {
 }
 
 export default function (pi) {
+  const active = new AsyncLocalStorage()
+  const routes = new Map()
+  pi.on('tool_result', event => {
+    if (event.toolName !== 'bash') return
+    const route = routes.get(event.toolCallId)
+    routes.delete(event.toolCallId)
+    if (route) return { details: { ...event.details, orcaCommandRoute: route } }
+  })
   pi.on('session_start', async (_,ctx) => {
     try {
       if (!pi.getActiveTools().includes('bash') || pi.getAllTools().find(t => t.name === 'bash')?.sourceInfo?.source !== 'builtin') return
@@ -40,16 +49,29 @@ export default function (pi) {
           if (options.signal?.aborted) throw new Error('aborted')
           const plan = await select(shell.shell, command, cwd, options.env).catch(() => undefined)
           if (options.signal?.aborted) throw new Error('aborted')
-          if (!plan) return original.exec(command, cwd, options)
-          if (plan.fast) {
+          let result
+          if (!plan) {
+            result = await original.exec(command, cwd, options)
+          } else if (plan.fast) {
             const direct = sdk.createLocalBashOperations({ shellPath: plan.fast })
-            return direct.exec(command, cwd, { ...options, env: plan.env })
+            result = await direct.exec(command, cwd, { ...options, env: plan.env })
+          } else {
+            if (plan.text) options.onData(Buffer.from(plan.text))
+            result = { exitCode: plan.exitCode }
           }
-          if (plan.text) options.onData(Buffer.from(plan.text))
-          return {exitCode: plan.exitCode}
+          const id = active.getStore()
+          if (id && Number.isInteger(result.exitCode)) {
+            routes.set(id, !plan ? 'incompatible' : plan.fast ? 'bash' : 'direct')
+            if (routes.size > 256) routes.delete(routes.keys().next().value)
+          }
+          return result
         }
       }
-      pi.registerTool(sdk.createBashToolDefinition(ctx.cwd, { operations }))
+      const tool = sdk.createBashToolDefinition(ctx.cwd, { operations })
+      pi.registerTool({ ...tool, execute(id, ...args) {
+        routes.delete(id)
+        return active.run(id, () => tool.execute(id, ...args))
+      } })
     } catch {
       // Older SDKs or a custom shell retain the original backend.
     }

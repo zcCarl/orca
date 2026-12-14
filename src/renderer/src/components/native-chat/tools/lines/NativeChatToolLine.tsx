@@ -13,6 +13,7 @@ import {
   NativeChatSearchResults,
   NativeChatToolName
 } from './NativeChatToolAnnotations'
+import { CommandRouteIcon } from './CommandRouteIcon'
 import { NativeChatToolIcon } from './NativeChatToolIcon'
 import { NativeChatToolFileTarget } from './NativeChatToolFileTarget'
 import { NativeChatDiffView } from '../diffs/NativeChatDiffView'
@@ -158,6 +159,7 @@ export function NativeChatToolLine({
             {label?.target ?? resultPreview}
           </span>
         ) : null}
+        {view.route ? <CommandRouteIcon route={view.route} /> : null}
         <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
           {isCall ? <NativeChatCommandMetadata block={block} /> : null}
           {hasDetail ? (

@@ -194,7 +194,7 @@ impl Lease {
         output.read_exact(&mut marker)?;
         match marker[0] {
             b'E' => return Ok(None),
-            b'G' => {}
+            b'G' => super::super::report("warm"),
             _ => return Err(io::Error::other("Invalid PowerShell response")),
         }
         let out = thread::spawn(move || io::copy(&mut output, &mut stdout));

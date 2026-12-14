@@ -1,5 +1,6 @@
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
 import { providerShellEnvironment } from '../../../agent-shell/provider-shell'
+import { prepareCommandRoutes } from '../../../agent-shell/command-receipts'
 import { parseAgentChannelModelId } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { pinProviderRelayFront } from '../../../provider-relay/provider-relay-front-pins'
@@ -147,6 +148,10 @@ export function codexStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<CodexStructuredLaunch> {
   return async (basis) => {
     const { record } = basis
+    const observe =
+      basis.fastShell && process.platform === 'win32'
+        ? prepareCommandRoutes(record.sessionId)
+        : null
     const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
     const { command, prefixArgs, configuredProgram } = await resolveCodexStructuredInvocation({
       ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),
@@ -233,6 +238,9 @@ export function codexStructuredLaunchPart(
     const processEnv = basis.fastShell
       ? await providerShellEnvironment('codex', environment)
       : environment
+    if (observe && processEnv !== environment) {
+      Object.assign(processEnv, await observe().catch(() => ({})))
+    }
     return {
       launch: {
         command,

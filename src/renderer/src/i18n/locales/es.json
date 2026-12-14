@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Acelerado al ejecutar el comando directamente",
+    "read": "Acelerado al leer archivos directamente",
+    "warm": "Acelerado con PowerShell precargado",
+    "cold": "Se inició un nuevo proceso de PowerShell porque no había ninguno precargado disponible",
+    "incompatible": "Se usó el shell normal porque el comando o el entorno no admite la aceleración",
+    "bash": "Acelerado al iniciar Bash directamente",
+    "pool": "Acelerado con el grupo de procesos de Bash"
+  },
   "agentLaunch": {
     "connectSsh": "Conéctate al host SSH de este espacio de trabajo e inténtalo de nuevo.",
     "sshUnavailable": "El inicio en terminal no está disponible en este host SSH. Abre un terminal en el espacio de trabajo e inicia el agente allí.",

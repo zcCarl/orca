@@ -6,6 +6,9 @@ import {
   nativeChatToolRunOutcome,
   type NativeChatToolRunOutcome
 } from './native-chat-tool-run-outcome'
+import { commandRoute, type CommandRoute } from './command-route'
+import { isAgentShellTool } from './agent-shell-identity'
+import { pairNativeChatToolResults } from './native-chat-tool-pairing'
 import { countToolCalls } from './native-chat-tool-summary'
 
 /** `NATIVE_CHAT_TOOL_ACTIVITY_COPY` key for a run with no per-tool sentence. */
@@ -19,6 +22,7 @@ export type NativeChatToolRunHeader = NativeChatToolRunOutcome & {
   live: boolean
   callCount: number
   fallbackLabel: NativeChatToolRunFallbackLabel
+  route?: CommandRoute
   latestCallLabel: string | null
   iconName: NativeChatToolIconName | null
 }
@@ -45,7 +49,15 @@ export function nativeChatToolRunHeader(
   const callCount = countToolCalls(work)
   // Keep the latest call named between calls, even if it finished within one frame.
   const latestCall = live ? work.findLast(isToolCallBlock) : undefined
+  const shownCall = latestCall ?? (callCount === 1 ? work.find(isToolCallBlock) : undefined)
+  const result =
+    shownCall &&
+    (isAgentShellTool(shownCall.name, shownCall.mcpIdentity) || shownCall.name === 'bash')
+      ? pairNativeChatToolResults(work).resultByCall.get(shownCall)
+      : undefined
+  const route = commandRoute(shownCall, result)
   return {
+    ...(route ? { route } : {}),
     ...nativeChatToolRunOutcome(work, { activeTurnIsWorking }),
     asks,
     work,

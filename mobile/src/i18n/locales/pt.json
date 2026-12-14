@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Acelerado pela execução direta do comando",
+    "read": "Acelerado pela leitura direta de arquivos",
+    "warm": "Acelerado com o PowerShell pré-carregado",
+    "cold": "Foi iniciado um novo processo do PowerShell porque não havia nenhum pré-carregado disponível",
+    "incompatible": "O comando ou ambiente não aceita aceleração. Foi usado o shell normal.",
+    "bash": "Acelerado pela inicialização direta do Bash",
+    "pool": "Acelerado com o pool de processos do Bash"
+  },
   "accounts": {
     "screen": {
       "agentLogin": "Usar o login do próprio agente",

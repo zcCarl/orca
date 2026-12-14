@@ -207,13 +207,20 @@ fn acquire(shell: &Path, owner: u32, key: &str, wanted: bool) -> Option<Lease> {
     Some(lease)
 }
 
-pub fn route(shell: &Path, script: &str, wanted: bool) -> Option<io::Result<i32>> {
+pub fn route(
+    shell: &Path,
+    script: &str,
+    wanted: bool,
+    fallback: &mut &'static str,
+) -> Option<io::Result<i32>> {
     let owner = context::eligible()?;
     let key = context::key(owner)?;
     let id = env::var("CODEX_TOOL_CALL_ID").ok()?;
     if id.is_empty() || id.contains(['\r', '\n']) {
         return None;
     }
+    *fallback = "cold";
     let lease = acquire(shell, owner, &key, wanted)?;
+    *fallback = "incompatible";
     lease.run(script, &id).transpose()
 }

@@ -43,7 +43,7 @@ export function codexCompletedItem(
 
 export function interruptedCodexItemBody(
   active: CodexActiveJournalItem,
-  streams: Pick<CodexStructuredItemStreams, 'snapshot'>,
+  streams: Pick<CodexStructuredItemStreams, 'snapshot' | 'commandRoute'>,
   end: { at?: number; call?: AgentJournalRunningCallEnd } = {}
 ): AgentJournalItemBody | null {
   // Codex never completes an image generation the turn abandoned, so its started status is stale.
@@ -57,6 +57,12 @@ export function interruptedCodexItemBody(
     return null
   }
   if (body.kind === 'tool-call') {
+    if (active.item.type === 'commandExecution') {
+      const route = streams.commandRoute?.(active.threadId, active.turnId, active.item.id)
+      if (route) {
+        body.commandRoute = route
+      }
+    }
     return end.call
       ? endedRunningAgentJournalToolCall(body, end.call)
       : { ...body, state: 'failed' }

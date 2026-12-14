@@ -9,6 +9,7 @@ import * as compactionSchemas from '../conversation-context/agent-session-compac
 import { BOT_JOURNAL_ITEM_BODIES } from './agent-session-journal-bot-item-schemas'
 import { BoundedPayload, ProviderFrame } from './agent-session-journal-bounded-payload-schema'
 import * as z from 'zod'
+import { ToolMetadata, ProviderCallId } from './journal-tool-metadata-schema'
 import { AgentSessionContextUsageSchema } from '../conversation-context/agent-session-context-usage-schema'
 import { AgentJournalThreadGoalStateSchema } from './agent-session-journal-thread-goal-schema'
 import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure-fact-schema'
@@ -27,19 +28,6 @@ import {
   type AgentJournalRenderItem
 } from './agent-session-journal-types'
 import { FreeTextInput } from './agent-session-journal-free-text-input-schema'
-
-const ToolMetadata = {
-  mcpIdentity: z.object({ server: z.string(), tool: z.string() }).optional(),
-  exitCode: z.number().int().optional(),
-  durationMs: z.number().nonnegative().optional(),
-  webSearchResults: z.array(z.object({ title: z.string(), url: z.string() })).optional(),
-  outputImagePaths: z.array(z.string()).optional()
-}
-
-/** Provider IDs are opaque; reject all-whitespace values without rewriting valid IDs. */
-const ProviderCallId = z
-  .string()
-  .refine((value) => value.trim().length > 0, 'callId must contain a non-whitespace character')
 
 /** Skip unknown block types, but reject malformed payloads of known types. */
 const Block = openDiscriminatedUnion(
@@ -61,6 +49,8 @@ const Block = openDiscriminatedUnion(
     }),
     z.object({
       type: z.literal('tool-result'),
+      commandRoute: ToolMetadata.commandRoute,
+      callId: z.string().optional(),
       output: z.string(),
       isError: z.boolean().optional()
     }),

@@ -1,3 +1,4 @@
+import type { CommandRoute } from '../../../../shared/native-chat/tools/command-route'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionDeltaCoalescerDeps } from '../../../native-chat/agent-session-wire/publication/subscribers/agent-session-delta-coalescer'
 import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
@@ -7,6 +8,7 @@ import type { CodexRowAttribution } from '../background-work/codex-subagent-link
 
 export type CodexItemStreamDeps = {
   sink: StructuredAgentSessionEventSink
+  commandRoute?: (thread: string, turn: string | null, id: string) => CommandRoute | undefined
   /** Resolve turn provenance from the first delta. */
   turnIdFor: (threadId: string, params: unknown) => string | null
   identityFor: (
@@ -44,6 +46,7 @@ export type CodexStructuredItemStreamHandleResult = {
 }
 
 export type CodexStructuredItemStreams = {
+  commandRoute?: CodexItemStreamDeps['commandRoute']
   readonly persistentCount: number
   track: (
     threadId: string,

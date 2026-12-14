@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Exécution accélérée en lançant directement la commande",
+    "read": "Lecture directe des fichiers pour accélérer la commande",
+    "warm": "Exécution accélérée avec PowerShell préchargé",
+    "cold": "Aucun processus préchargé disponible. Un nouveau processus PowerShell a été lancé.",
+    "incompatible": "Commande ou environnement incompatible avec l’accélération. Retour au shell standard.",
+    "bash": "Exécution accélérée par lancement direct de Bash",
+    "pool": "Exécution accélérée avec le pool de processus Bash"
+  },
   "accounts": {
     "screen": {
       "agentLogin": "Utiliser l'authentification de l'agent",

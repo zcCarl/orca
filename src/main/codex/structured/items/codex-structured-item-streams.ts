@@ -20,6 +20,8 @@ import {
   codexItemStreamState
 } from './codex-structured-item-stream-bounds'
 import {
+  ADMITTED,
+  BACKPRESSURED,
   CODEX_ITEM_STREAM_TYPES,
   codexPatchChangeBytes,
   PATCH_UPDATED_METHOD,
@@ -32,7 +34,6 @@ import type {
   CodexItemStreamDeps,
   CodexItemStreamState,
   CodexStructuredItemStreamAdmission,
-  CodexStructuredItemStreamHandleResult,
   CodexStructuredItemStreams
 } from './codex-structured-item-stream-contracts'
 
@@ -82,6 +83,13 @@ export function createCodexStructuredItemStreams(
 
   const append = (key: string, state: CodexItemStreamState, text: string): boolean => {
     const body = codexRunningStreamBody(state.item, text)
+    const producer = producers.get(key)
+    if (producer && body?.kind === 'tool-call' && state.item.type === 'commandExecution') {
+      const route = deps.commandRoute?.(producer.threadId, producer.turnId, state.item.id)
+      if (route) {
+        body.commandRoute = route
+      }
+    }
     const observed = state.startedAt === undefined ? {} : { observedAt: state.startedAt }
     const committed = codexShowsLiveText(state.item) ? live.committed(key) : undefined
     const options = { ...attributionOf(key), ...observed }
@@ -209,16 +217,8 @@ export function createCodexStructuredItemStreams(
     return { accepted: true }
   }
 
-  const ADMITTED: CodexStructuredItemStreamHandleResult = {
-    handled: true,
-    admission: { accepted: true }
-  }
-  const BACKPRESSURED: CodexStructuredItemStreamHandleResult = {
-    handled: true,
-    admission: { accepted: false, reason: 'backpressure' }
-  }
-
   return {
+    commandRoute: deps.commandRoute,
     get persistentCount() {
       return states.persistentSize
     },

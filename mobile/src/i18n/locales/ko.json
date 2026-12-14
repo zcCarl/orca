@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "명령을 직접 실행하여 가속함",
+    "read": "파일을 직접 읽어 가속함",
+    "warm": "미리 시작한 PowerShell로 가속함",
+    "cold": "미리 시작한 프로세스가 없어 새 PowerShell 프로세스로 전환함",
+    "incompatible": "명령 또는 환경이 가속과 호환되지 않아 일반 실행으로 전환함",
+    "bash": "Bash를 직접 시작하여 가속함",
+    "pool": "Bash 작업자 풀로 가속함"
+  },
   "accounts": {
     "screen": {
       "agentLogin": "에이전트 자체 로그인 사용",

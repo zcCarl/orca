@@ -52,6 +52,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      path.join('src', 'shared', 'native-chat', 'tools', 'command-route.ts'),
       REPORTED_SKILL_COPY,
       USAGE_STATUS_COPY_ROOT,
       QUEUE_BATCH_COPY
@@ -100,6 +101,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      path.join('src', 'shared', 'native-chat', 'tools', 'command-route.ts'),
       REPORTED_SKILL_COPY,
       USAGE_STATUS_COPY_ROOT,
       QUEUE_BATCH_COPY

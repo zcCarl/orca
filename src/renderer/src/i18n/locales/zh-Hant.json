@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "已加速，直接執行命令",
+    "read": "已加速，直接讀取檔案",
+    "warm": "已加速，使用預熱的 PowerShell",
+    "cold": "沒有可用的預熱程序，已改用新啟動的 PowerShell",
+    "incompatible": "命令或環境不支援加速，已改用一般執行方式",
+    "bash": "已加速，直接啟動 Bash",
+    "pool": "已加速，使用 Bash 工作程序集區"
+  },
   "agentLaunch": {
     "connectSsh": "連線至此工作區的 SSH 主機，然後再試一次。",
     "sshUnavailable": "此 SSH 主機無法啟動終端工作階段。請在工作區中開啟終端，並在該處啟動代理程式。",

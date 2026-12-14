@@ -23,6 +23,7 @@ import { nativeChatAskRunSubject } from '../../../../../../shared/native-chat/in
 import { NativeChatAwaitingInputRow } from '../../prompts/NativeChatAwaitingInputRow'
 import { NativeChatBackgroundTaskRun } from '../tasks/NativeChatBackgroundTaskRun'
 import { NativeChatSubagentRun } from '../../subagents/NativeChatSubagentRun'
+import { CommandRouteIcon } from '../lines/CommandRouteIcon'
 import { NativeChatToolRunIcon } from '../lines/NativeChatToolIcon'
 import { NativeChatToolRunCallCounts } from './NativeChatToolRunCallCounts'
 import { NativeChatToolRunMemberList } from './NativeChatToolRunMemberList'
@@ -121,6 +122,7 @@ export function NativeChatToolRun({
     callCount,
     fallbackLabel: fallbackKey,
     latestCallLabel,
+    route,
     iconName: settledHeaderIcon,
     succeeded: runSucceeded,
     failedCallCount,
@@ -199,6 +201,11 @@ export function NativeChatToolRun({
             >
               {runSentence ?? fallbackLabel}
             </span>
+            {route && !open && !live ? (
+              <span className="flex h-[1lh] shrink-0 items-center">
+                <CommandRouteIcon route={route} />
+              </span>
+            ) : null}
             <NativeChatToolRunCallCounts
               failed={failedCallCount}
               interrupted={interruptedCallCount}
@@ -214,6 +221,11 @@ export function NativeChatToolRun({
                 <span className="min-w-0 truncate font-sans text-xs text-chat-foreground-faint">
                   {latestCallLabel}
                 </span>
+              </span>
+            ) : null}
+            {route && !open && live && latestCallLabel ? (
+              <span className="flex h-[1lh] shrink-0 items-center">
+                <CommandRouteIcon route={route} />
               </span>
             ) : null}
           </button>

@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Exécution accélérée en lançant directement la commande",
+    "read": "Lecture directe des fichiers pour accélérer la commande",
+    "warm": "Exécution accélérée avec PowerShell préchargé",
+    "cold": "Aucun processus préchargé disponible. Un nouveau processus PowerShell a été lancé.",
+    "incompatible": "Commande ou environnement incompatible avec l’accélération. Retour au shell standard.",
+    "bash": "Exécution accélérée par lancement direct de Bash",
+    "pool": "Exécution accélérée avec le pool de processus Bash"
+  },
   "agentLaunch": {
     "connectSsh": "Connectez-vous à l’hôte SSH de cet espace de travail, puis réessayez.",
     "sshUnavailable": "Le lancement dans un terminal est indisponible sur cet hôte SSH. Ouvrez un terminal dans l’espace de travail et démarrez-y l’agent.",

@@ -8,7 +8,14 @@ use std::process::{self, Command};
 
 mod content;
 #[cfg(windows)]
+mod receipt;
+#[cfg(windows)]
 mod warm;
+
+fn report(_route: &str) {
+    #[cfg(windows)]
+    receipt::report(_route);
+}
 
 const CODEX: &str = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\n";
 const DSH: &str = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); ";
@@ -213,6 +220,8 @@ fn route(script: &str) -> Option<Route<'_>> {
 fn child(path: &Path, shell: &Path) -> Command {
     let mut cmd = Command::new(path);
     #[cfg(windows)]
+    cmd.env_remove(receipt::CHANNEL);
+    #[cfg(windows)]
     if !interactive() {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
@@ -285,21 +294,20 @@ fn run() -> io::Result<i32> {
         Some(Route::Read(read)) => read.prepare(),
         _ => None,
     };
+    let mut fallback = "incompatible";
     #[cfg(windows)]
     if let (Some(body), Some(command)) = (input, args.last().and_then(|a| a.to_str())) {
         if command.starts_with(CODEX) && warm_compatible(body) {
             let needs_shell = matches!(route, None | Some(Route::Read(_))) && prepared.is_none();
-            if let Some(result) = warm::route(shell, command, needs_shell) {
+            if let Some(result) = warm::route(shell, command, needs_shell, &mut fallback) {
                 return result;
             }
         }
     }
     let native = || {
-        Ok(child(shell, shell)
-            .args(&args)
-            .status()?
-            .code()
-            .unwrap_or(1))
+        let mut process = child(shell, shell).args(&args).spawn()?;
+        report(fallback);
+        Ok(process.wait()?.code().unwrap_or(1))
     };
     match route {
         Some(Route::External(path, argv)) => {
@@ -308,19 +316,25 @@ fn run() -> io::Result<i32> {
                 command.env("ORCA_BACKGROUND_LAUNCH", "1");
             }
             let mut process = command.args(argv).spawn()?;
+            report("direct");
             // pwsh -Command reports $? for a final external command, not $LASTEXITCODE.
             Ok(i32::from(!process.wait()?.success()))
         }
         Some(Route::Output(text)) => {
             write!(io::stdout().lock(), "{text}\r\n")?;
+            report("direct");
             Ok(0)
         }
-        Some(Route::Exit(code)) => Ok(code),
+        Some(Route::Exit(code)) => {
+            report("direct");
+            Ok(code)
+        }
         Some(Route::Read(_)) => {
             let Some(bytes) = prepared else {
                 return native();
             };
             io::stdout().lock().write_all(&bytes)?;
+            report("read");
             Ok(0)
         }
         None => native(),

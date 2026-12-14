@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "已加速，直接执行命令",
+    "read": "已加速，直接读取文件",
+    "warm": "已加速，使用预热的 PowerShell",
+    "cold": "没有可用的预热进程，已回退到新启动的 PowerShell",
+    "incompatible": "命令或环境不兼容加速，已回退到普通执行",
+    "bash": "已加速，直接启动 Bash",
+    "pool": "已加速，使用 Bash 工作进程池"
+  },
   "agentPicker": {
     "preferredChannel": "跟随首选渠道",
     "officialChannel": "官方渠道"

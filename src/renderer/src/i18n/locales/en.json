@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Accelerated by running the command directly",
+    "read": "Accelerated by reading files directly",
+    "warm": "Accelerated with prewarmed PowerShell",
+    "cold": "Fell back to a new PowerShell process because no prewarmed process was available",
+    "incompatible": "Fell back to the regular shell because the command or environment was incompatible with acceleration",
+    "bash": "Accelerated by launching Bash directly",
+    "pool": "Accelerated with the Bash worker pool"
+  },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
     "stopping": "Wait for the agent to stop before sending the queue.",

@@ -1,3 +1,4 @@
+import type { CommandRoute } from './command-route'
 import { formatNativeChatDuration } from '../transcript/turns/native-chat-turn-status'
 import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
 
@@ -6,6 +7,7 @@ export type NativeChatWebSearchResult = { title: string; url: string }
 export type NativeChatMcpIdentity = { server: string; tool: string }
 
 export type NativeChatToolMetadata = {
+  commandRoute?: CommandRoute
   mcpIdentity?: NativeChatMcpIdentity
   exitCode?: number
   durationMs?: number

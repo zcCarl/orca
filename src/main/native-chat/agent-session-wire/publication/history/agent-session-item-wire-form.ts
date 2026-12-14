@@ -1,6 +1,8 @@
 // Send bounded tool/diff heads with shortened markers; agentSession.item retrieves full stored content.
 // Shorten other oversized content visibly while retaining row identity and full-content access.
 
+import { commandRoute } from '../../../../../shared/native-chat/tools/command-route'
+import { isAgentShellTool } from '../../../../../shared/native-chat/tools/agent-shell-identity'
 import type {
   AgentJournalBoundedPayload,
   AgentJournalItemBody,
@@ -40,7 +42,24 @@ function wirePayload(payload: AgentJournalBoundedPayload): AgentJournalBoundedPa
 function wireBody(body: AgentJournalItemBody): AgentJournalItemBody {
   if (body.kind === 'tool-call' && body.output) {
     const output = wirePayload(body.output)
-    return output === body.output ? body : { ...body, output }
+    if (output === body.output) {
+      return body
+    }
+    // Keep the worker receipt when the wire clips the JSON envelope before the exit status.
+    if (
+      !body.commandRoute &&
+      !body.output.truncated &&
+      isAgentShellTool(body.name, body.mcpIdentity)
+    ) {
+      const route = commandRoute(
+        { ...body, type: 'tool-call' },
+        { type: 'tool-result', output: body.output.head }
+      )
+      if (route) {
+        return { ...body, output, commandRoute: route }
+      }
+    }
+    return { ...body, output }
   }
   if (body.kind === 'diff') {
     const patch = wirePayload(body.patch)

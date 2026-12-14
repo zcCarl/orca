@@ -70,6 +70,14 @@ export function preserveSavedHistoryPayload(
     if (item.status == null) {
       translated.state = old.state
     }
+    if (
+      item.type === 'commandExecution' &&
+      old.callId === item.id &&
+      old.commandRoute &&
+      item.status !== 'declined'
+    ) {
+      translated.commandRoute = old.commandRoute
+    }
     if (old.endedAs === 'interrupted') {
       translated = interruptedAgentJournalToolCall(translated)
     }

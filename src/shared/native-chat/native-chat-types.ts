@@ -130,7 +130,7 @@ export type NativeChatEditPatch = {
 }
 
 /** The result returned to the agent for a prior tool call. */
-export type NativeChatToolResultBlock = {
+export type NativeChatToolResultBlock = Pick<NativeChatToolMetadata, 'commandRoute'> & {
   type: 'tool-result'
   output: string
   isError?: boolean

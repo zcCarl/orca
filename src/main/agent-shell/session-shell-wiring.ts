@@ -4,6 +4,7 @@ import type { AgentSessionRecordStore } from '../runtime/agent-session/records/a
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { SessionShellService, supportsAgentShell } from './session-shell-service'
 import { ShellMcpServer } from './shell-mcp-server'
+import { closeCommandReceipts } from './command-receipts'
 import { hostShellEnvironment } from '../runtime/agent-session/environment/structured-agent-shell-environment'
 
 export function wireSessionShell(
@@ -27,6 +28,7 @@ export function wireSessionShell(
   const enabled = () => deps.agentShell?.enabled() === true
   const outdated = (id: string) => started.has(id) && started.get(id)?.on !== enabled()
   const release = (id: string) => {
+    closeCommandReceipts(id)
     started.delete(id)
     service.release(id)
   }
@@ -70,6 +72,7 @@ export function wireSessionShell(
                 return false
               }
               const on = enabled()
+              closeCommandReceipts(record.sessionId)
               started.set(record.sessionId, { on, token, permission })
               return on
             }
@@ -109,6 +112,7 @@ export function wireSessionShell(
       })
     },
     close: async () => {
+      started.forEach((_, id) => closeCommandReceipts(id))
       unbind?.()
       unwatch?.()
       await server.close()

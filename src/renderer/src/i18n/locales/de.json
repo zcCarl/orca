@@ -1,4 +1,13 @@
 {
+  "commandRoute": {
+    "direct": "Durch direkte Befehlsausführung beschleunigt",
+    "read": "Durch direktes Lesen der Dateien beschleunigt",
+    "warm": "Mit vorab gestarteter PowerShell beschleunigt",
+    "cold": "Keine vorbereitete PowerShell verfügbar. Neuer Prozess gestartet.",
+    "incompatible": "Befehl oder Umgebung nicht kompatibel. Reguläre Shell verwendet.",
+    "bash": "Durch direkten Bash-Start beschleunigt",
+    "pool": "Mit dem Bash-Worker-Pool beschleunigt"
+  },
   "agentLaunch": {
     "connectSsh": "Verbinde dich mit dem SSH-Host dieses Arbeitsbereichs und versuche es erneut.",
     "sshUnavailable": "Der Terminalstart ist auf diesem SSH-Host nicht verfügbar. Öffne ein Terminal im Arbeitsbereich und starte den Agenten dort.",

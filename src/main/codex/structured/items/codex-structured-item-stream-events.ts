@@ -1,3 +1,4 @@
+import type { CodexStructuredItemStreamHandleResult } from './codex-structured-item-stream-contracts'
 import { MAX_CODEX_ITEM_STREAM_PENDING_PATCH_BYTES } from './codex-structured-item-stream-bounds'
 
 export const CODEX_ITEM_STREAM_TYPES = {
@@ -39,4 +40,13 @@ export function codexPatchChangeBytes(changes: readonly unknown[]): number {
     }
   }
   return total
+}
+
+export const ADMITTED: CodexStructuredItemStreamHandleResult = {
+  handled: true,
+  admission: { accepted: true }
+}
+export const BACKPRESSURED: CodexStructuredItemStreamHandleResult = {
+  handled: true,
+  admission: { accepted: false, reason: 'backpressure' }
 }

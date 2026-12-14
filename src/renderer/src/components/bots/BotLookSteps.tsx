@@ -6,6 +6,8 @@ import { cn } from '@/lib/class-names'
 import { useStructuredAgentSessionRead } from '../native-chat/session/structured/read/use-structured-agent-session-read'
 import { projectStructuredAgentSessionMessages } from '../native-chat/conversation/projection/structured-agent-session-message-projection'
 import { nativeChatToolRowVerb } from '../native-chat/tools/lines/native-chat-tool-line-label'
+import { commandRoute } from '../../../../shared/native-chat/tools/command-route'
+import { CommandRouteIcon } from '../native-chat/tools/lines/CommandRouteIcon'
 import { NativeChatToolIcon } from '../native-chat/tools/lines/NativeChatToolIcon'
 import { nativeChatToolLineLabel } from '../../../../shared/native-chat/tools/native-chat-tool-line-label'
 import { LOOK_STEPS_SHOWN, lookSteps, type LookStep } from '../../../../shared/bots/bot-look-steps'
@@ -109,25 +111,29 @@ export function BotLookSteps({
   }
   return (
     <div className="mx-2 mb-1.5 flex flex-col gap-1 border-l border-border py-0.5 pl-2.5">
-      {steps.map((step) => (
-        <div
-          key={step.position}
-          className={cn(
-            'flex min-w-0 items-center gap-1.5 text-2xs',
-            step.state === 'running' ? 'text-foreground' : 'text-muted-foreground'
-          )}
-        >
-          <StepIcon step={step} />
-          <span className="min-w-0 flex-1 truncate">{stepText(step)}</span>
-          {step.state === 'running' ? (
-            <LoaderCircle className="size-3 shrink-0 animate-spin" />
-          ) : step.state === 'failed' ? (
-            <X className="size-3 shrink-0" />
-          ) : (
-            <Check className="size-3 shrink-0" />
-          )}
-        </div>
-      ))}
+      {steps.map((step) => {
+        const route = step.kind === 'tool' ? commandRoute(step.call, step.result) : undefined
+        return (
+          <div
+            key={step.position}
+            className={cn(
+              'flex min-w-0 items-center gap-1.5 text-2xs',
+              step.state === 'running' ? 'text-foreground' : 'text-muted-foreground'
+            )}
+          >
+            <StepIcon step={step} />
+            {route ? <CommandRouteIcon route={route} /> : null}
+            <span className="min-w-0 flex-1 truncate">{stepText(step)}</span>
+            {step.state === 'running' ? (
+              <LoaderCircle className="size-3 shrink-0 animate-spin" />
+            ) : step.state === 'failed' ? (
+              <X className="size-3 shrink-0" />
+            ) : (
+              <Check className="size-3 shrink-0" />
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
