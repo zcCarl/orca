@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 
 mod content;
+#[cfg(windows)]
+mod warm;
 
 const CODEX: &str = "try { [Console]::OutputEncoding=[System.Text.Encoding]::UTF8 } catch {}\n";
 const DSH: &str = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); ";
@@ -236,15 +238,62 @@ fn interactive() -> bool {
     io::stdin().is_terminal() || io::stdout().is_terminal() || io::stderr().is_terminal()
 }
 
+#[cfg(windows)]
+fn warm_compatible(input: &str) -> bool {
+    let lower = input.to_ascii_lowercase();
+    ![
+        "$myinvocation",
+        "${myinvocation",
+        "$pscommandpath",
+        "$psscriptroot",
+        "get-history",
+        "get-pscallstack",
+        "get-commandlineargs",
+        "::commandline",
+        "#requires",
+        "set-psdebug",
+        "set-psbreakpoint",
+        "start-process",
+        "start-job",
+    ]
+    .iter()
+    .any(|key| lower.contains(key))
+        && !lower.split_ascii_whitespace().any(|word| word == "using")
+        && !input.trim_end().ends_with(char::from(96))
+}
+
 fn run() -> io::Result<i32> {
     let shell = Path::new(r"C:\Program Files\PowerShell\7\pwsh.exe");
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let fast = if interactive() {
+    #[cfg(windows)]
+    if args.len() == 2 && args[0] == warm::SERVE {
+        let result = args[1]
+            .to_str()
+            .and_then(|s| s.parse().ok())
+            .and_then(|pid| warm::serve(shell, pid));
+        return Ok(i32::from(result.is_none()));
+    }
+    let input = if interactive() {
         None
     } else {
-        script(shell, &args).and_then(plan)
+        script(shell, &args)
     };
+    let fast = input.and_then(plan);
     let background = fast.as_ref().is_some_and(|p| p.background);
+    let route = fast.map(|p| p.route);
+    let prepared = match &route {
+        Some(Route::Read(read)) => read.prepare(),
+        _ => None,
+    };
+    #[cfg(windows)]
+    if let (Some(body), Some(command)) = (input, args.last().and_then(|a| a.to_str())) {
+        if command.starts_with(CODEX) && warm_compatible(body) {
+            let needs_shell = matches!(route, None | Some(Route::Read(_))) && prepared.is_none();
+            if let Some(result) = warm::route(shell, command, needs_shell) {
+                return result;
+            }
+        }
+    }
     let native = || {
         Ok(child(shell, shell)
             .args(&args)
@@ -252,7 +301,7 @@ fn run() -> io::Result<i32> {
             .code()
             .unwrap_or(1))
     };
-    match fast.map(|p| p.route) {
+    match route {
         Some(Route::External(path, argv)) => {
             let mut command = child(&path, shell);
             if background {
@@ -267,8 +316,8 @@ fn run() -> io::Result<i32> {
             Ok(0)
         }
         Some(Route::Exit(code)) => Ok(code),
-        Some(Route::Read(read)) => {
-            let Some(bytes) = read.prepare() else {
+        Some(Route::Read(_)) => {
+            let Some(bytes) = prepared else {
                 return native();
             };
             io::stdout().lock().write_all(&bytes)?;
