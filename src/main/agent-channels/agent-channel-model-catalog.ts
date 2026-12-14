@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
 import {
+  PREFERRED_CHANNEL,
+  PREFERRED_CHANNEL_NAME,
   agentChannelModelId,
   nativeAgentChannelModel
 } from '../../shared/agent-channels/agent-channel-model-selection'
@@ -100,8 +102,28 @@ export function withAgentChannelCatalog(
       throw first.reason
     }
     const active = activeAgentChannel(agent, settings())
+    const relay = settings().agentChannelRelay
+    if (relay?.enabled) {
+      const routed = new Map<string, AgentSessionModelOption>()
+      // Prefer the active channel's capabilities when two catalogs advertise the same model.
+      for (const row of models) {
+        if (!row.channel?.id) {
+          continue
+        }
+        const native = nativeAgentChannelModel(row.id)
+        if (routed.has(native) && row.channel.id !== active?.id) {
+          continue
+        }
+        routed.set(native, {
+          ...row,
+          id: agentChannelModelId(PREFERRED_CHANNEL, native),
+          channel: { id: PREFERRED_CHANNEL, name: PREFERRED_CHANNEL_NAME }
+        })
+      }
+      models.unshift(...routed.values())
+    }
     const defaultModel = active?.models?.main
-      ? agentChannelModelId(active.id, active.models.main)
+      ? agentChannelModelId(PREFERRED_CHANNEL, active.models.main)
       : base?.configured?.model
         ? agentChannelModelId(null, base.configured.model)
         : undefined
@@ -138,7 +160,7 @@ export function withAgentChannelCatalog(
     const keys = await Promise.all(channels().map((channel) => readAgentChannelKey(channel.id)))
     const identity = {
       official: 'value' in resolved ? resolved.value.identity : null,
-      channelModelVersion: 2,
+      channelModelVersion: 3,
       channels: snapshot.agentChannels,
       relay: snapshot.agentChannelRelay?.port
     }

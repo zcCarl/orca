@@ -1,3 +1,4 @@
+import { PREFERRED_CHANNEL } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import { agentChannelModelGroups } from '../../../../shared/agent-channels/agent-channel-model-groups'
 import { CommandGroup } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
@@ -36,7 +37,9 @@ export function AgentPickerChannelModels({
             group.channel
               ? group.channel.id === null
                 ? t('agentPicker.officialChannel', 'Official channel')
-                : group.channel.name
+                : group.channel.id === PREFERRED_CHANNEL
+                  ? t('agentPicker.preferredChannel', 'Follow preferred channel')
+                  : group.channel.name
               : undefined
           }
         >

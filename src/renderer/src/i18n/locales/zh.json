@@ -27175,6 +27175,7 @@
     "waitForImageUploads": "请等待图片上传完成，然后重试创建 PR"
   },
   "agentPicker": {
+    "preferredChannel": "跟随首选渠道",
     "officialChannel": "官方渠道",
     "refreshModels": "刷新模型",
     "catalogUnsupportedLaunch": "此主机上无法使用 {{agent}} 模型。当前选择仍会生效",
@@ -31804,7 +31805,7 @@
   },
   "agentChannels": {
     "title": "自定义渠道",
-    "description": "让 Claude Code 和 Codex 使用你自己的 API 中转，支持故障切换、失败冷却和用量统计。切换提供方或默认模型后，请重启已有 Agent 进程。",
+    "description": "在模型菜单中选择「跟随首选渠道」，切换后从下一次请求生效。选择具体渠道会锁定当前对话。生成中的回复仍由原渠道完成。",
     "relay": {
       "enable": "使用自定义渠道",
       "off": "已关闭，代理使用各自的配置",
@@ -31816,7 +31817,7 @@
       "label": "切换方式",
       "failover": "自动",
       "manual": "手动",
-      "failoverHint": "优先使用首选渠道；出错、限流或超时时按顺序切换到下一个",
+      "failoverHint": "优先使用首选渠道。模型不兼容或请求被拒绝时，在回复开始前尝试其他兼容渠道。",
       "manualHint": "只使用首选渠道（未设置时使用第一个）"
     },
     "cooldown": {

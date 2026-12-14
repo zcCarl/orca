@@ -1,4 +1,5 @@
 import {
+  PREFERRED_CHANNEL,
   agentChannelSelectionSettings,
   parseAgentChannelModelId
 } from './agent-channel-model-selection'
@@ -111,7 +112,7 @@ function normalizeModelMap(value: unknown): Record<string, string> | undefined {
 function normalizeChannel(item: Record<string, unknown>): AgentChannel | null {
   const id = typeof item.id === 'string' ? item.id.trim() : ''
   const baseUrl = normalizeAgentChannelBaseUrl(item.baseUrl)
-  if (!id || !isAgentChannelProtocol(item.protocol) || !baseUrl) {
+  if (!id || id === PREFERRED_CHANNEL || !isAgentChannelProtocol(item.protocol) || !baseUrl) {
     return null
   }
   const modelMap = normalizeModelMap(item.modelMap)
@@ -229,7 +230,10 @@ export function agentChannelRelayEnv(
   const channel = orderAgentChannelCandidates(settings?.agentChannels ?? [], relay, protocol)[0]
   const selected = parseAgentChannelModelId(selectedModel)
   const origin = agentChannelRelayOrigin(relay)
-  const route = selected?.channelId ? `/channel/${encodeURIComponent(selected.channelId)}` : ''
+  const route =
+    selected?.channelId && selected.channelId !== PREFERRED_CHANNEL
+      ? `/channel/${encodeURIComponent(selected.channelId)}`
+      : ''
   return protocol === 'anthropic'
     ? {
         ANTHROPIC_BASE_URL: `${origin}/anthropic${route}`,

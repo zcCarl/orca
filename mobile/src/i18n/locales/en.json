@@ -1,5 +1,6 @@
 {
   "agentPicker": {
+    "preferredChannel": "Follow preferred channel",
     "officialChannel": "Official channel"
   },
   "queueBatch": {

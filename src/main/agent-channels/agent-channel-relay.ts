@@ -1,7 +1,7 @@
+import { AgentChannelForwarder } from './agent-channel-forwarder'
 import { agentChannelRelayRoute } from './agent-channel-relay-route'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import {
-  agentChannelUpstreamUrl,
   isAgentChannelProtocol,
   orderAgentChannelCandidates,
   type AgentChannel,
@@ -13,19 +13,7 @@ import type {
   AgentChannelRelayStatus,
   AgentChannelStats
 } from '../../shared/agent-channels/agent-channel-status'
-import {
-  UpstreamFailure,
-  agentChannelAuthHeaders,
-  failoverFailure,
-  forwardedRequestHeaders,
-  forwardedResponseHeaders,
-  pipeUpstreamResponse,
-  presentsRelayToken,
-  readRequestBody,
-  relayErrorBody,
-  rewriteRequestModel,
-  shouldFailover
-} from './agent-channel-http'
+import { presentsRelayToken, readRequestBody, relayErrorBody } from './agent-channel-http'
 import { checkAgentChannelHealth, type FetchLike } from './agent-channel-health'
 import { AgentChannelLedger } from './agent-channel-ledger'
 
@@ -46,6 +34,7 @@ export class AgentChannelRelay {
   private error: string | undefined
   private settings: AgentChannelSettings = {}
   private readonly now: () => number
+  private readonly forwarder: AgentChannelForwarder
   private readonly ledger: AgentChannelLedger
 
   constructor(private readonly deps: AgentChannelRelayDeps) {
@@ -55,9 +44,21 @@ export class AgentChannelRelay {
       saveStats: deps.saveStats,
       now: this.now
     })
+    this.forwarder = new AgentChannelForwarder(deps, this.ledger, this.now)
   }
 
   async apply(settings: AgentChannelSettings): Promise<void> {
+    for (const old of this.settings.agentChannels ?? []) {
+      const next = settings.agentChannels?.find((row) => row.id === old.id)
+      if (
+        !next ||
+        old.baseUrl !== next.baseUrl ||
+        old.enabled !== next.enabled ||
+        old.authStyle !== next.authStyle
+      ) {
+        this.clearCooldown(old.id)
+      }
+    }
     this.settings = settings
     await this.ledger.load()
     const relay = settings.agentChannelRelay
@@ -143,16 +144,20 @@ export class AgentChannelRelay {
   }
 
   clearCooldown(id: string): void {
+    this.forwarder.compatibility.clear(id)
     this.ledger.clearCooldown(id)
   }
 
   /** Ready channels in order, then cooling ones soonest-first so a fully cooled pool still serves. */
-  private attemptOrder(protocol: AgentChannelProtocol): AgentChannel[] {
-    const relay = this.settings.agentChannelRelay
+  private attemptOrder(
+    protocol: AgentChannelProtocol,
+    settings: AgentChannelSettings
+  ): AgentChannel[] {
+    const relay = settings.agentChannelRelay
     if (!relay) {
       return []
     }
-    const ordered = orderAgentChannelCandidates(this.settings.agentChannels ?? [], relay, protocol)
+    const ordered = orderAgentChannelCandidates(settings.agentChannels ?? [], relay, protocol)
     const now = this.now()
     const until = (c: AgentChannel): number => this.ledger.cooldownUntil(c.id)
     const ready = ordered.filter((c) => until(c) <= now)
@@ -167,7 +172,8 @@ export class AgentChannelRelay {
       res.writeHead(status, { 'content-type': 'application/json' })
       res.end(relayErrorBody(protocol, message))
     }
-    const relay = this.settings.agentChannelRelay
+    const settings = this.settings
+    const relay = settings.agentChannelRelay
     if (!protocol || !relay) {
       reply(404, 'Unknown Orca relay route')
       return
@@ -191,109 +197,30 @@ export class AgentChannelRelay {
     const { channelId, path } = route
     const candidates =
       channelId !== undefined
-        ? (this.settings.agentChannels ?? []).filter(
+        ? (settings.agentChannels ?? []).filter(
             (channel) =>
               channel.id === channelId && channel.enabled && channel.protocol === protocol
           )
-        : this.attemptOrder(protocol)
+        : this.attemptOrder(protocol, settings)
     if (!candidates.length) {
-      reply(503, `No enabled ${protocol} channel is configured in Orca`)
-      return
-    }
-    const abort = new AbortController()
-    res.on('close', () => {
-      if (!res.writableFinished) {
-        abort.abort()
-      }
-    })
-    let lastFailure: UpstreamFailure | null = null
-    for (const [index, channel] of candidates.entries()) {
-      if (abort.signal.aborted) {
-        return
-      }
-      if (index > 0) {
-        this.ledger.noteFailover(channel.id)
-      }
-      try {
-        await this.forward(channel, req, path, body, res, abort.signal)
-        return
-      } catch (error) {
-        if (abort.signal.aborted) {
-          return
-        }
-        lastFailure =
-          error instanceof UpstreamFailure
-            ? error
-            : new UpstreamFailure(error instanceof Error ? error.message : String(error))
-        this.ledger.recordFailure(
-          channel,
-          lastFailure.message,
-          lastFailure.status,
-          relay.cooldownSeconds
-        )
-      }
-    }
-    const last = lastFailure?.response
-    if (last) {
-      res.writeHead(last.status, forwardedResponseHeaders(last.headers))
-      res.end(last.body)
-      return
-    }
-    reply(502, `All ${protocol} channels failed: ${lastFailure?.message ?? 'unknown error'}`)
-  }
-
-  private async request(
-    channel: AgentChannel,
-    req: IncomingMessage,
-    path: string,
-    body: Buffer,
-    signal: AbortSignal
-  ): Promise<Response> {
-    const key = await this.deps.readKey(channel.id)
-    if (!key) {
-      throw new UpstreamFailure('No API key saved for this channel')
-    }
-    const headers = { ...forwardedRequestHeaders(req), ...agentChannelAuthHeaders(channel, key) }
-    const method = req.method ?? 'GET'
-    const payload =
-      method === 'GET' || method === 'HEAD'
-        ? undefined
-        : rewriteRequestModel(body, channel, headers['content-type'] ?? '')
-    const timeout = AbortSignal.timeout(this.deps.headerTimeoutMs ?? 180_000)
-    try {
-      return await this.deps.fetch(agentChannelUpstreamUrl(channel.baseUrl, path), {
-        method,
-        headers,
-        ...(payload ? { body: new Uint8Array(payload) } : {}),
-        signal: AbortSignal.any([signal, timeout])
-      })
-    } catch (error) {
-      throw new UpstreamFailure(
-        timeout.aborted
-          ? 'Timed out waiting for the channel'
-          : error instanceof Error
-            ? error.message
-            : String(error)
+      reply(
+        503,
+        channelId !== undefined
+          ? 'The locked channel is disabled or missing. Select Follow preferred channel or another model in this chat.'
+          : `No enabled ${protocol} channel is configured in Orca`
       )
+      return
     }
-  }
-
-  private async forward(
-    channel: AgentChannel,
-    req: IncomingMessage,
-    path: string,
-    body: Buffer,
-    res: ServerResponse,
-    signal: AbortSignal
-  ): Promise<void> {
-    const started = this.now()
-    const response = await this.request(channel, req, path, body, signal)
-    if (shouldFailover(response.status)) {
-      throw await failoverFailure(response)
-    }
-    this.ledger.recordServed(channel, this.now() - started)
-    const outcome = await pipeUpstreamResponse(response, res)
-    this.ledger.recordOutcome(channel.id, outcome.error, outcome.usage)
+    await this.forwarder.send(
+      req,
+      res,
+      path,
+      body,
+      candidates,
+      relay.cooldownSeconds,
+      channelId === undefined && relay.mode === 'failover' && candidates.length > 1,
+      reply
+    )
   }
 
   async test(id: string): Promise<AgentChannelHealth> {

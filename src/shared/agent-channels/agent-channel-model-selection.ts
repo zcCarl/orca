@@ -2,6 +2,10 @@ import type { AgentChannelSettings } from './agent-channel-types'
 
 const PREFIX = 'orca-channel:'
 
+// Stable identity for an automatically routed model, independent of the serving channel.
+export const PREFERRED_CHANNEL = '@orca-preferred'
+export const PREFERRED_CHANNEL_NAME = 'Follow preferred channel'
+
 export type AgentChannelModelSelection = { channelId: string | null; model: string }
 
 export function agentChannelModelId(channelId: string | null, model: string): string {
@@ -47,6 +51,16 @@ export function agentChannelSelectionSettings<T extends AgentChannelSettings>(
   const protocol = agent === 'claude' ? 'anthropic' : 'openai'
   if (selection.channelId === null) {
     return { ...settings, agentChannels: [] }
+  }
+  if (selection.channelId === PREFERRED_CHANNEL) {
+    if (
+      !settings.agentChannelRelay?.enabled ||
+      !settings.agentChannelRelay.token ||
+      !settings.agentChannels?.some((c) => c.enabled && c.protocol === protocol)
+    ) {
+      throw new Error('Enable a compatible custom channel before using the preferred route.')
+    }
+    return { ...settings, agentChannelRelay: { ...settings.agentChannelRelay, official: [] } }
   }
   const channel = settings.agentChannels?.find((row) => row.id === selection.channelId)
   if (!channel?.enabled || channel.protocol !== protocol) {

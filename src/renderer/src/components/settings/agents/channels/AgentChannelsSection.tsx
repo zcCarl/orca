@@ -200,7 +200,7 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
         title={t('agentChannels.title', 'Custom channels')}
         description={t(
           'agentChannels.description',
-          'Route Claude Code and Codex through your own API relays, with failover, cooldown and usage tracking. Restart existing agents after changing provider or model defaults.'
+          'Choose “Follow preferred channel” in the model menu to switch on the next request. Choosing a named channel locks that chat to it. Replies in progress continue on their original channel.'
         )}
       >
         <SettingsSwitchRow
@@ -216,7 +216,7 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
             relay.mode === 'failover'
               ? t(
                   'agentChannels.mode.failoverHint',
-                  'Try the preferred channel, then the rest in order when one errors, rate-limits or times out.'
+                  'Try the preferred channel first. If it cannot serve the model or rejects a request, try a compatible channel before any reply starts.'
                 )
               : t(
                   'agentChannels.mode.manualHint',

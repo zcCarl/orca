@@ -1,5 +1,7 @@
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
 import {
+  PREFERRED_CHANNEL,
+  PREFERRED_CHANNEL_NAME,
   agentChannelModelId,
   nativeAgentChannelModel,
   parseAgentChannelModelId
@@ -13,7 +15,7 @@ import type {
 } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { AgentSessionOptionRejectedError } from '../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 
-type Route = { id: string | null; name: string; fence: number; qualified: boolean }
+type Route = { id: string | null; name: string; qualified: boolean }
 type Current = AgentSessionOptionsResult['current']
 
 function nativeOptions<T extends { model?: string }>(options: T): T {
@@ -31,20 +33,20 @@ export function createAgentChannelSessionAdapter(
   }
   const routes = new Map<string, Route>()
   const settings = () => context.deps.resolveAgentCommandSettings?.() ?? {}
-  const resolveRoute = (model: string | undefined, fence: number): Route => {
+  const resolveRoute = (model: string | undefined): Route => {
     const selected = parseAgentChannelModelId(model)
     const channel = selected
       ? settings().agentChannels?.find((row) => row.id === selected.channelId)
       : activeAgentChannel(agent, settings())
+    const id = selected ? selected.channelId : channel ? PREFERRED_CHANNEL : null
     return {
-      id: selected ? selected.channelId : (channel?.id ?? null),
-      name: channel?.name ?? 'Official',
-      fence,
+      id,
+      name: id === PREFERRED_CHANNEL ? PREFERRED_CHANNEL_NAME : (channel?.name ?? 'Official'),
       qualified: selected !== null || Boolean(settings().agentChannels?.length)
     }
   }
   const routeFor = (id: string) =>
-    routes.get(id) ?? resolveRoute(context.store.getRecord(id)?.options?.model, 0)
+    routes.get(id) ?? resolveRoute(context.store.getRecord(id)?.options?.model)
   const encode = (route: Route, model: string) =>
     !route.qualified || parseAgentChannelModelId(model)
       ? model
@@ -116,7 +118,7 @@ export function createAgentChannelSessionAdapter(
   })
   const routeChanged = (id: string, model?: string) => {
     const current = routeFor(id)
-    const next = resolveRoute(model, 0)
+    const next = resolveRoute(model)
     return current.id !== next.id || (agent === 'codex' && current.qualified !== next.qualified)
   }
   const mismatch = (id: string, model?: string) => model !== undefined && routeChanged(id, model)
@@ -133,12 +135,12 @@ export function createAgentChannelSessionAdapter(
   const overrides: Partial<StructuredAgentRuntimeAdapter> = {
     acquire: async (input) => {
       const selectedModel = launchModel(input.identity.sessionId, input.options)
-      const route = resolveRoute(selectedModel, input.fence)
+      const route = resolveRoute(selectedModel)
       routes.set(input.identity.sessionId, route)
       if (!route.qualified) {
         return adapter.acquire(input)
       }
-      // Pin legacy defaults too, so another chat changing host settings cannot redirect this child.
+      // Persist the routing intent, never the temporary upstream selected by the relay.
       const channelModel = agentChannelModelId(
         route.id,
         selectedModel ? nativeAgentChannelModel(selectedModel) : 'default'
@@ -215,7 +217,7 @@ export function createAgentChannelSessionAdapter(
       if (!value) {
         return value
       }
-      const route = resolveRoute(options.model, 0)
+      const route = resolveRoute(options.model)
       return {
         models: models(route, value.models),
         options: value.options.model

@@ -4,6 +4,7 @@ import type {
 } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
 import {
+  PREFERRED_CHANNEL,
   agentChannelModelId,
   parseAgentChannelModelId
 } from '../../shared/agent-channels/agent-channel-model-selection'
@@ -30,7 +31,7 @@ export function withAgentChannelSelection(
           return prior
         }
         const channel = activeAgentChannel(agent, settings())
-        const model = agentChannelModelId(channel?.id ?? null, options.model)
+        const model = agentChannelModelId(channel ? PREFERRED_CHANNEL : null, options.model)
         return listed.some((row) => row.id === model) ? { ...options, model } : prior
       }
     }

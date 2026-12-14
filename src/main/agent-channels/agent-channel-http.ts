@@ -58,7 +58,8 @@ export class UpstreamFailure extends Error {
   constructor(
     message: string,
     readonly status?: number,
-    readonly response?: BufferedUpstreamResponse
+    readonly response?: BufferedUpstreamResponse,
+    readonly ambiguous = false
   ) {
     super(message)
   }

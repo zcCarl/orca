@@ -116,7 +116,7 @@ it.each(['codex', 'claude'] as const)(
       const defaults = { sessionId: 'session', fence: 2, executionOptions: {} }
       expect(adapter.requiresModelTransitionRestart?.(defaults)).toBe(true)
       settings.agentChannelRelay!.pinned.openai = 'b'
-      expect(adapter.requiresModelTransitionRestart?.(defaults)).toBe(false)
+      expect(adapter.requiresModelTransitionRestart?.(defaults)).toBe(true)
     }
     expect(environment[agent === 'codex' ? 'OPENAI_BASE_URL' : 'ANTHROPIC_BASE_URL']).toContain(
       '/channel/b'
@@ -129,7 +129,23 @@ it.each(['codex', 'claude'] as const)(
         executionOptions: { model: 'orca-channel::same-model' }
       })
     ).toBe(true)
-    await acquire('orca-channel::same-model', 3)
+    await acquire('same-model', 3)
+    const endpoint = agent === 'codex' ? 'OPENAI_BASE_URL' : 'ANTHROPIC_BASE_URL'
+    expect(environment[endpoint]).toBe(
+      agent === 'codex' ? 'http://127.0.0.1:15721/openai/v1' : 'http://127.0.0.1:15721/anthropic'
+    )
+    settings.agentChannelRelay!.pinned[protocol] = 'a'
+    expect(
+      adapter.requiresModelTransitionRestart?.({
+        ...next,
+        fence: 3,
+        executionOptions: { model: 'same-model' }
+      })
+    ).toBe(false)
+    expect(await send('same-model')).toMatchObject({
+      ranOptions: { model: 'orca-channel:%40orca-preferred:same-model' }
+    })
+    await acquire('orca-channel::same-model', 4)
     expect(environment).toEqual({})
     expect(await send('orca-channel::same-model')).toEqual({
       state: 'admitted',

@@ -114,8 +114,9 @@ export async function handleSettingsSet(
     sanitizedArgs.agentChannels = normalizeAgentChannels(args.agentChannels)
   }
   if ('agentChannelRelay' in args) {
-    sanitizedArgs.agentChannelRelay = normalizeAgentChannelRelay(args.agentChannelRelay, () =>
-      randomBytes(24).toString('base64url')
+    sanitizedArgs.agentChannelRelay = normalizeAgentChannelRelay(
+      { ...args.agentChannelRelay, token: store.getSettings().agentChannelRelay?.token },
+      () => randomBytes(24).toString('base64url')
     )
   }
   if ('uiLanguage' in args) {

@@ -1,4 +1,8 @@
-import { agentChannelModelId } from '../../../../../../../shared/agent-channels/agent-channel-model-selection'
+import {
+  agentChannelModelId,
+  PREFERRED_CHANNEL,
+  PREFERRED_CHANNEL_NAME
+} from '../../../../../../../shared/agent-channels/agent-channel-model-selection'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
@@ -180,8 +184,10 @@ export const customChannel = defineFixture({
           valueSource: 'reported',
           kind: {
             type: 'select',
-            currentValue: agentChannelModelId('team', 'gpt-6.2-sol'),
-            choices: [{ value: agentChannelModelId('team', 'gpt-6.2-sol'), label: 'GPT-6.2-Sol' }]
+            currentValue: agentChannelModelId(PREFERRED_CHANNEL, 'gpt-6.2-sol'),
+            choices: [
+              { value: agentChannelModelId(PREFERRED_CHANNEL, 'gpt-6.2-sol'), label: 'GPT-6.2-Sol' }
+            ]
           }
         }
       ]}
@@ -192,11 +198,17 @@ export const customChannel = defineFixture({
         switching: false,
         entries: [
           {
-            ...makeEntry('codex', 'Codex', [], agentChannelModelId('team', 'gpt-6.2-sol')),
+            ...makeEntry(
+              'codex',
+              'Codex',
+              [],
+              agentChannelModelId(PREFERRED_CHANNEL, 'gpt-6.2-sol')
+            ),
             catalog: {
               origin: 'probe',
               fetchedAt: 1,
               models: [
+                { id: PREFERRED_CHANNEL, name: PREFERRED_CHANNEL_NAME },
                 { id: null, name: 'Official' },
                 { id: 'team', name: 'Team API' },
                 { id: 'backup', name: 'Personal API' }
@@ -205,7 +217,7 @@ export const customChannel = defineFixture({
                   id: agentChannelModelId(channel.id, id),
                   label: id,
                   channel,
-                  isDefault: channel.id === null && id === 'gpt-6.2-sol',
+                  isDefault: channel.id === PREFERRED_CHANNEL && id === 'gpt-6.2-sol',
                   efforts: [],
                   effortsKnown: false as const
                 }))

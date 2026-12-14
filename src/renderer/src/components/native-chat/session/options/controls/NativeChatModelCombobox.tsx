@@ -1,3 +1,4 @@
+import { PREFERRED_CHANNEL } from '../../../../../../../shared/agent-channels/agent-channel-model-selection'
 import { useMemo, useRef, useState } from 'react'
 import {
   Command,
@@ -98,7 +99,11 @@ export function NativeChatModelCombobox({
         key={choice.value}
         value={choice.value}
         label={label}
-        detail={duplicateDetails.get(choice.value)}
+        detail={
+          choice.channel?.id === PREFERRED_CHANNEL
+            ? t('agentPicker.preferredChannel', 'Follow preferred channel')
+            : duplicateDetails.get(choice.value)
+        }
         legacy={Boolean(searching && choice.legacy)}
         current={current}
         disabled={readOnly}

@@ -1,3 +1,4 @@
+import { PREFERRED_CHANNEL } from '../../../../../../src/shared/agent-channels/agent-channel-model-selection'
 import type { ReactElement, ReactNode } from 'react'
 import { agentChannelModelGroups } from '../../../../../../src/shared/agent-channels/agent-channel-model-groups'
 import { Pressable, Text, View } from 'react-native'
@@ -324,7 +325,9 @@ export function selectItemRow(
       <SessionOptionCaption key={selectListItemKey(item)}>
         {item.heading.id === null
           ? t('agentPicker.officialChannel', 'Official channel')
-          : item.heading.name}
+          : item.heading.id === PREFERRED_CHANNEL
+            ? t('agentPicker.preferredChannel', 'Follow preferred channel')
+            : item.heading.name}
       </SessionOptionCaption>
     )
   }

@@ -1,3 +1,4 @@
+import { PREFERRED_CHANNEL } from '../../../../shared/agent-channels/agent-channel-model-selection'
 import { useEffect, type ReactNode, type Ref } from 'react'
 import { Check } from 'lucide-react'
 import { AgentVariantIcon } from '@/components/agent/icons/AgentVariantIcon'
@@ -177,7 +178,9 @@ export function AgentPickerSearchResults({
                 <span className="ml-2 text-xs text-muted-foreground">
                   {setup.model.channel.id === null
                     ? t('agentPicker.officialChannel', 'Official channel')
-                    : setup.model.channel.name}
+                    : setup.model.channel.id === PREFERRED_CHANNEL
+                      ? t('agentPicker.preferredChannel', 'Follow preferred channel')
+                      : setup.model.channel.name}
                 </span>
               ) : null}
               {!setup.model.channel && details.has(setup) ? (

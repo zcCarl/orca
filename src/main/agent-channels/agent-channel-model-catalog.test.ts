@@ -116,8 +116,9 @@ it('admits saved channel models under their own scope and preserves unreadable c
     expect(first).toMatchObject({
       origin: 'probe',
       models: [
+        { id: 'orca-channel:%40orca-preferred:custom-one', isDefault: true },
         { id: 'orca-channel::custom-one', isDefault: false, channel: { id: null } },
-        { id: 'orca-channel:a:custom-one', isDefault: true, channel: { id: 'a', name: 'A' } },
+        { id: 'orca-channel:a:custom-one', isDefault: false, channel: { id: 'a', name: 'A' } },
         { id: 'orca-channel:b:custom-one', isDefault: false, channel: { id: 'b', name: 'B' } }
       ]
     })
@@ -127,13 +128,14 @@ it('admits saved channel models under their own scope and preserves unreadable c
     expect(first.models.map((row) => row.efforts.map((level) => level.value))).toEqual([
       ['medium', 'high'],
       ['medium', 'high'],
+      ['medium', 'high'],
       ['low', 'high']
     ])
-    expect(first.models[2]?.defaultEffort).toBe('low')
+    expect(first.models[3]?.defaultEffort).toBe('low')
     const legacy = withAgentChannelSelection(CODEX_STRUCTURED_AGENT, () => settings)
     expect(
       legacy.restingOptions.listedSelection?.({ model: 'custom-one', effort: 'high' }, first.models)
-    ).toEqual({ model: 'orca-channel:a:custom-one', effort: 'high' })
+    ).toEqual({ model: 'orca-channel:%40orca-preferred:custom-one', effort: 'high' })
     settings.agentChannels![0] = { ...settings.agentChannels![0], models: { main: 'custom-two' } }
     store.expireLaunchScopes((agent) => agent === 'codex')
     const second = await service.read({
@@ -145,13 +147,17 @@ it('admits saved channel models under their own scope and preserves unreadable c
     expect(second).toMatchObject({
       origin: 'probe',
       models: [
+        { id: 'orca-channel:%40orca-preferred:custom-two', isDefault: true },
+        { id: 'orca-channel:%40orca-preferred:custom-one', isDefault: false },
         { id: 'orca-channel::custom-one', isDefault: false },
-        { id: 'orca-channel:a:custom-two', isDefault: true },
+        { id: 'orca-channel:a:custom-two', isDefault: false },
         { id: 'orca-channel:b:custom-one', isDefault: false }
       ]
     })
     if (second.origin !== 'unknown') {
       expect(second.models.map((model) => model.id)).toEqual([
+        'orca-channel:%40orca-preferred:custom-two',
+        'orca-channel:%40orca-preferred:custom-one',
         'orca-channel::custom-one',
         'orca-channel:a:custom-two',
         'orca-channel:b:custom-one'
@@ -167,7 +173,12 @@ it('admits saved channel models under their own scope and preserves unreadable c
     expect(await unavailableOfficial({ variable: 'CODEX_HOME', path: home.path })).toMatchObject({
       complete: true,
       accountKnown: true,
-      models: [{ id: 'orca-channel:a:custom-two' }, { id: 'orca-channel:b:custom-one' }]
+      models: [
+        { id: 'orca-channel:%40orca-preferred:custom-two' },
+        { id: 'orca-channel:%40orca-preferred:custom-one' },
+        { id: 'orca-channel:a:custom-two' },
+        { id: 'orca-channel:b:custom-one' }
+      ]
     })
     const path = join(home.path, '.orca', 'agent-channel-keys.enc')
     await writeFile(path, 'unreadable-original-credentials')

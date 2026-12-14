@@ -1,5 +1,6 @@
 {
   "agentPicker": {
+    "preferredChannel": "跟随首选渠道",
     "officialChannel": "官方渠道"
   },
   "accounts": {
