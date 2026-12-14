@@ -1,15 +1,20 @@
 import * as z from 'zod'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export const ToolMetadata = {
-  commandRoute: z.string().optional(),
-  mcpIdentity: z.object({ server: z.string(), tool: z.string() }).optional(),
-  exitCode: z.number().int().optional(),
-  durationMs: z.number().nonnegative().optional(),
-  webSearchResults: z.array(z.object({ title: z.string(), url: z.string() })).optional(),
-  outputImagePaths: z.array(z.string()).optional()
+  commandRoute: lazyZodSchema(() => z.string().optional()),
+  mcpIdentity: lazyZodSchema(() => z.object({ server: z.string(), tool: z.string() }).optional()),
+  exitCode: lazyZodSchema(() => z.number().int().optional()),
+  durationMs: lazyZodSchema(() => z.number().nonnegative().optional()),
+  webSearchResults: lazyZodSchema(() =>
+    z.array(z.object({ title: z.string(), url: z.string() })).optional()
+  ),
+  outputImagePaths: lazyZodSchema(() => z.array(z.string()).optional())
 }
 
 /** Provider IDs are opaque; reject all-whitespace values without rewriting valid IDs. */
-export const ProviderCallId = z
-  .string()
-  .refine((value) => value.trim().length > 0, 'callId must contain a non-whitespace character')
+export const ProviderCallId = lazyZodSchema(() =>
+  z
+    .string()
+    .refine((value) => value.trim().length > 0, 'callId must contain a non-whitespace character')
+)

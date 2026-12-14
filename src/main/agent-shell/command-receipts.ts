@@ -35,7 +35,7 @@ async function observeCommandRoutes(session: string): Promise<Record<string, str
     socket.setEncoding('utf8')
     let line = ''
     socket.on('data', (chunk) => {
-      line += chunk
+      line += chunk.toString()
       if (line.length > 1050) {
         socket.destroy()
         return
