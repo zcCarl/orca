@@ -29,6 +29,7 @@ const BOOT: &str = concat!(
 
 pub struct Slot {
     job: OwnedHandle,
+    token_id: u64,
     child: Child,
     started: Instant,
     pub ready: bool,
@@ -51,6 +52,7 @@ impl Slot {
             return None;
         }
         Some(Self {
+            token_id: context::same_token(child.as_raw_handle())?,
             job,
             child,
             started: Instant::now(),
@@ -92,8 +94,9 @@ impl Slot {
         Some(())
     }
 
-    pub fn offer(&self) -> Option<[u8; 20]> {
-        let mut data = [0; 20];
+    pub fn offer(&self) -> Option<[u8; 28]> {
+        let mut data = [0; 28];
+        data[20..].copy_from_slice(&self.token_id.to_le_bytes());
         let handles = [
             self.child.as_raw_handle(),
             self.job.as_raw_handle(),
@@ -131,7 +134,7 @@ fn set_limits(job: HANDLE, flags: u32) -> Option<()> {
 }
 
 impl Lease {
-    pub fn take(server: HANDLE, data: [u8; 20], shell: &Path) -> Option<Self> {
+    pub fn take(server: HANDLE, data: [u8; 28], shell: &Path) -> Option<Self> {
         let mut fields = data.as_chunks::<4>().0.iter();
         let mut copy = || {
             let handle = u32::from_le_bytes(*fields.next()?) as HANDLE;
@@ -158,7 +161,7 @@ impl Lease {
         {
             return None;
         }
-        context::same_token(raw)?;
+        context::verify_worker(raw, u64::from_le_bytes(data[20..].try_into().ok()?))?;
         let job = copy()?;
         let mut member = 0;
         if unsafe { IsProcessInJob(raw, job.as_raw_handle(), &mut member) } == 0 || member == 0 {

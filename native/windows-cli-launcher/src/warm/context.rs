@@ -52,7 +52,14 @@ pub fn image(process: HANDLE) -> Option<PathBuf> {
     }
 }
 
-fn identity(token: HANDLE) -> Option<(u32, i32, u32, u32)> {
+#[derive(PartialEq)]
+pub struct Identity {
+    authentication: u64,
+    elevation: u32,
+    restrictions: u32,
+}
+
+fn identity(token: HANDLE) -> Option<(Identity, u64)> {
     let mut stats = TOKEN_STATISTICS::default();
     let mut len = 0;
     let field = |kind| {
@@ -77,27 +84,40 @@ fn identity(token: HANDLE) -> Option<(u32, i32, u32, u32)> {
     {
         return None;
     }
+    let luid = |id: LUID| u64::from(id.LowPart) | ((id.HighPart as u64) << 32);
     Some((
-        stats.AuthenticationId.LowPart,
-        stats.AuthenticationId.HighPart,
-        field(TokenElevationType)?,
-        field(TokenHasRestrictions)?,
+        Identity {
+            authentication: luid(stats.AuthenticationId),
+            elevation: field(TokenElevationType)?,
+            restrictions: field(TokenHasRestrictions)?,
+        },
+        luid(stats.TokenId),
     ))
 }
 
-pub fn same_token(process: HANDLE) -> Option<()> {
+// The native PowerShell bootstrap can toggle privileges already present in its inherited token.
+// Compare the full token at creation, then require the same token object and logon at checkout.
+pub fn verify_worker(process: HANDLE, expected: u64) -> Option<()> {
+    let own = token(unsafe { GetCurrentProcess() })?;
+    let other = token(process)?;
+    let (identity_after, id) = identity(other.as_raw_handle())?;
+    (id == expected && identity_after == identity(own.as_raw_handle())?.0).then_some(())
+}
+
+pub fn same_token(process: HANDLE) -> Option<u64> {
     #[link(name = "ntdll")]
     extern "system" {
         fn NtCompareTokens(first: HANDLE, second: HANDLE, equal: *mut u8) -> i32;
     }
     let own = token(unsafe { GetCurrentProcess() })?;
     let other = token(process)?;
+    let (other_identity, id) = identity(other.as_raw_handle())?;
     let mut equal = 0;
     unsafe {
-        (identity(own.as_raw_handle())? == identity(other.as_raw_handle())?
+        (identity(own.as_raw_handle())?.0 == other_identity
             && NtCompareTokens(own.as_raw_handle(), other.as_raw_handle(), &mut equal) == 0
             && equal == 1)
-            .then_some(())
+            .then_some(id)
     }
 }
 
@@ -216,5 +236,5 @@ pub fn key(pid: u32) -> Option<String> {
         return None;
     }
     let hash: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-    Some(format!("orca-pwsh-v1-{pid}-{hash}"))
+    Some(format!("orca-pwsh-v2-{pid}-{hash}"))
 }
