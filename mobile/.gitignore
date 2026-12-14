@@ -18,3 +18,4 @@ dist/
 *.mobileprovision
 *.orig.*
 web-build/
+/private-google-services.json

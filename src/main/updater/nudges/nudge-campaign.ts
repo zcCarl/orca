@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { resourceText } from '../releases/private-feed'
 import { net } from 'electron'
 import { compareVersions, isValidVersion } from '../releases/updater-fallback'
 import { recordRolloutPayload } from '../rollout/rollout-flags'
@@ -10,9 +12,11 @@ export type NudgeConfig = {
 
 export async function fetchNudge(): Promise<NudgeConfig | null> {
   try {
-    const res = await net.fetch('https://orca.dev/whats-new/nudge.json', {
-      signal: AbortSignal.timeout(5000)
-    })
+    const res = privateOrigins
+      ? new Response(await resourceText('nudge.json', 512 * 1024, AbortSignal.timeout(5000)))
+      : await net.fetch('https://orca.dev/whats-new/nudge.json', {
+          signal: AbortSignal.timeout(5000)
+        })
     if (!res.ok) {
       return null
     }

@@ -1,3 +1,4 @@
+import { privateShareExample } from '../../../../src/shared/private-cloud/instance'
 // From a link's first page: the link field, with Paste reading the clipboard on a tap (iOS asks on
 // every read, so it never reads on its own). Continue waits until the text reads as a bot link.
 import { Text } from 'react-native'
@@ -41,7 +42,10 @@ export function MobileBotSharePasteLink(props: {
       <TextField
         value={value}
         onChangeText={setValue}
-        placeholder={t('bots.share.receive.linkPlaceholder', 'https://app.orca.dev/bots/share/…')}
+        placeholder={
+          privateShareExample('bots') ??
+          t('bots.share.receive.linkPlaceholder', 'https://app.orca.dev/bots/share/…')
+        }
         accessibilityLabel={t('bots.share.receive.link', 'Link')}
         monospace
         autoFocus

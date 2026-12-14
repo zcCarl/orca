@@ -1,4 +1,10 @@
 {
+  "privateCloud": {
+    "support": "支持",
+    "share": {
+      "access": "新链接默认仅自己可用。可在私有控制台管理访问权限和版本。"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",
     "sshUnavailable": "此 SSH 主机无法启动终端会话。请在工作区中打开终端，并在那里启动智能体",

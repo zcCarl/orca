@@ -13,7 +13,7 @@ export function startOrcadDesktopPushService(
   const pushService = DesktopPushService.create({
     runtime,
     runtimeRpc,
-    gatewayUrl: resolvePushGatewayOrigin(process.env, getAppEnvironment().isPackaged())
+    gatewayUrl: () => resolvePushGatewayOrigin(process.env, getAppEnvironment().isPackaged())
   })
   pushService?.start()
   getAppEnvironment().onWillQuit(() => pushService?.stop())

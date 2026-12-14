@@ -1,3 +1,4 @@
+import { applicationScheme } from '../private-cloud/instance'
 // Lightweight pure-scalar connector return-link contract (zero runtime dependencies) so WebView
 // boot code can validate and parse `orca://<source>/link?t=<token>` without pulling cloud schemas.
 
@@ -28,7 +29,7 @@ export function parseConnectorLinkUrl(value: string): ConnectorLinkDeepLink | nu
   }
   const source = CONNECTOR_CONNECT_SOURCES.find((known) => known === url.host)
   const token = url.searchParams.get('t')
-  return url.protocol === 'orca:' &&
+  return url.protocol === `${applicationScheme}:` &&
     source !== undefined &&
     /^\/link\/?$/.test(url.pathname) &&
     token !== null &&

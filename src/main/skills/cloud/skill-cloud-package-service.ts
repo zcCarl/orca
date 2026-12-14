@@ -1,3 +1,4 @@
+import { readSharedPackage } from './shared-package-access'
 import { createHash, randomUUID } from 'node:crypto'
 import type {
   SkillCloudDownloadGrant,
@@ -175,10 +176,10 @@ export class SkillCloudService {
     shareId: string,
     options: SkillCloudOptions
   ): Promise<SkillCloudOperation<{ id: string; version: SkillCloudVersion }>> {
-    return this.withoutAuth(options, async (apiUrl) => {
+    return this.readShare(options, async (apiUrl, authToken) => {
       const result = await skillCloudRequest<{
         share: { id: string; version: SkillCloudVersion }
-      }>({ apiUrl, path: `/v1/skill-shares/${id(shareId)}` })
+      }>({ apiUrl, authToken, path: `/v1/skill-shares/${id(shareId)}` })
       return result.share
     })
   }
@@ -187,9 +188,10 @@ export class SkillCloudService {
     shareId: string,
     options: SkillCloudOptions & { versionId?: string; installTarget?: SkillCloudInstallTarget }
   ): Promise<SkillCloudOperation<SkillCloudDownloadGrant>> {
-    return this.withoutAuth(options, (apiUrl) =>
+    return this.readShare(options, (apiUrl, authToken) =>
       skillCloudRequest<SkillCloudDownloadGrant>({
         apiUrl,
+        authToken,
         path: `/v1/skill-shares/${id(shareId)}/download-grants`,
         method: 'POST',
         body: {
@@ -294,11 +296,12 @@ export class SkillCloudService {
     })
   }
 
-  private async withoutAuth<T>(
+  private readShare<T>(
     options: SkillCloudOptions,
-    operation: (apiUrl: string) => Promise<T>
-  ): Promise<SkillCloudOperation<T>> {
-    const value = await operation(resolveArtifactCloudApiUrl(options.apiUrl))
-    return { status: 'ok', value }
+    operation: (apiUrl: string, token?: string) => Promise<T>
+  ) {
+    return readSharedPackage(resolveArtifactCloudApiUrl(options.apiUrl), operation, (op) =>
+      this.withAuth(options, op)
+    )
   }
 }

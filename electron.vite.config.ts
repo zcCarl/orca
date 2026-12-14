@@ -1,3 +1,5 @@
+import deployment from './src/shared/private-cloud/deployment.json'
+import { createInstanceFolderPlugin } from './config/build-plugins/instance-folder'
 import { markdownParserAliases } from './config/build-plugins/markdown-parser-exports'
 import { resolve } from 'node:path'
 import { defineConfig, type UserConfig } from 'electron-vite'
@@ -46,16 +48,11 @@ const ORCA_BUILD_IDENTITY_LITERAL =
   orcaBuildIdentity === 'stable' || orcaBuildIdentity === 'rc'
     ? JSON.stringify(orcaBuildIdentity)
     : 'null'
-const orcaPostHogWriteKey = process.env.ORCA_POSTHOG_WRITE_KEY
-const ORCA_POSTHOG_WRITE_KEY_LITERAL =
-  typeof orcaPostHogWriteKey === 'string' && orcaPostHogWriteKey.length > 0
-    ? JSON.stringify(orcaPostHogWriteKey)
-    : 'null'
-const orcaDiagnosticsTokenUrl = process.env.ORCA_DIAGNOSTICS_TOKEN_URL
-const ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL =
-  typeof orcaDiagnosticsTokenUrl === 'string' && orcaDiagnosticsTokenUrl.length > 0
-    ? JSON.stringify(orcaDiagnosticsTokenUrl)
-    : 'null'
+function upstreamLiteral(value: string | undefined): string {
+  return deployment.kind === 'upstream' && value ? JSON.stringify(value) : 'null'
+}
+const ORCA_POSTHOG_WRITE_KEY_LITERAL = upstreamLiteral(process.env.ORCA_POSTHOG_WRITE_KEY)
+const ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL = upstreamLiteral(process.env.ORCA_DIAGNOSTICS_TOKEN_URL)
 
 const DARK_BUILD_DEFINES = darkBuildDefinesWithFold()
 const LAYOUT_OWNER_FOLD_PLUGINS = layoutOwnerSwitchFoldPlugins()
@@ -182,7 +179,11 @@ const mainChunkGrouping = createMainChunkGrouping()
 export const electronViteConfig: UserConfig = {
   main: {
     // A Vite `pre` plugin: Rollup-level plugins only see ids Vite's resolver leaves unresolved.
-    plugins: [...LAYOUT_OWNER_FOLD_PLUGINS, createSucraseUnusedTransformersPlugin()],
+    plugins: [
+      ...LAYOUT_OWNER_FOLD_PLUGINS,
+      createSucraseUnusedTransformersPlugin(),
+      createInstanceFolderPlugin()
+    ],
     build: {
       // Use Rolldown’s in-process oxc minifier; esbuild mode depends on an undeclared hoisted package.
       minify: MAIN_MINIFY,

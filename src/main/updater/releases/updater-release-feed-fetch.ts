@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { releaseIndex } from './private-feed'
 import { net } from 'electron'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isValidVersion } from './updater-fallback'
@@ -21,6 +23,21 @@ export async function fetchReleaseFeedTags(
 ): Promise<DatedReleaseTag[] | null> {
   if (signal?.aborted) {
     return null
+  }
+  if (privateOrigins) {
+    try {
+      const items = await releaseIndex(
+        signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(FEED_TOTAL_TIMEOUT_MS)])
+          : AbortSignal.timeout(FEED_TOTAL_TIMEOUT_MS)
+      )
+      return items
+        .filter((i) => i.channel === 'stable' || i.channel === 'rc')
+        .map((i) => ({ tag: i.tag, version: i.version, releasedAt: i.publishedAt }))
+        .sort((a, b) => compareVersions(b.version, a.version))
+    } catch {
+      return null
+    }
   }
   const existing = inFlightFeedFetch
   if (existing) {

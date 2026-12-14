@@ -7,6 +7,7 @@ import {
 } from '../../../cloud/packages/connector-contract/src/wake-messages'
 import type { ConnectorWakeTokenResult } from './connector-transport'
 import {
+  allowedConnectorWakeUrl,
   openConnectorWakeSocket,
   type ConnectorWakeSocketEnd,
   type ConnectorWakeSocketFactory
@@ -171,6 +172,11 @@ export class ConnectorWakeChannel {
     if (!offer || this.refused || this.stopped || this.socket || this.dialing || this.redial) {
       return
     }
+    if (!allowedConnectorWakeUrl(offer.wakeUrl)) {
+      this.refused = true
+      this.notify()
+      return
+    }
     this.dialing = true
     void this.deps
       .token(renewed)
@@ -186,7 +192,7 @@ export class ConnectorWakeChannel {
           return
         }
         // An auth service without wake tokens: long-poll until the next hello.
-        if (token === 'none') {
+        if (token === 'none' || !allowedConnectorWakeUrl(offer.wakeUrl)) {
           this.refused = true
           this.notify()
           return

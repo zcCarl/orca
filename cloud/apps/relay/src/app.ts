@@ -1,8 +1,26 @@
-import { AssignmentRequestSchema, ResolveRequestSchema } from '@orca-cloud/relay-contract/director-messages'
-import { IdleRegionalRehomeRequestSchema, type IdleRegionalRehomeRequest, type IdleRegionalRehomeResult } from '@orca-cloud/relay-contract/idle-regional-rehome'
+import {
+  AssignmentRequestSchema,
+  ResolveRequestSchema
+} from '@orca-cloud/relay-contract/director-messages'
+import {
+  IdleRegionalRehomeRequestSchema,
+  type IdleRegionalRehomeRequest,
+  type IdleRegionalRehomeResult
+} from '@orca-cloud/relay-contract/idle-regional-rehome'
 import type { RegionCorrectionResponse } from '@orca-cloud/relay-contract/region-correction'
-import { isRelayCellConnectionHardCap, RELAY_ADMISSION_BUDGETS, RELAY_MAX_CELL_CONNECTION_UNOBSERVED_BOUND, cellPlacementCeiling, relayCellAdmissionBounds, type RelayCellConnectionHardCap } from '@orca-cloud/relay-contract/admission-budgets'
-import { RELAY_DEFAULT_REGION, RelayRegionSchema, type RelayRegion } from '@orca-cloud/relay-contract/relay-regions'
+import {
+  isRelayCellConnectionHardCap,
+  RELAY_ADMISSION_BUDGETS,
+  RELAY_MAX_CELL_CONNECTION_UNOBSERVED_BOUND,
+  cellPlacementCeiling,
+  relayCellAdmissionBounds,
+  type RelayCellConnectionHardCap
+} from '@orca-cloud/relay-contract/admission-budgets'
+import {
+  RELAY_DEFAULT_REGION,
+  RelayRegionSchema,
+  type RelayRegion
+} from '@orca-cloud/relay-contract/relay-regions'
 import { RELAY_PROTOCOL_LIMITS } from '@orca-cloud/relay-contract/protocol-limits'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -31,9 +49,20 @@ import { ASSIGNMENT_LEASE_AUDIENCE, assignmentLeaseKeyId } from './assignment/as
 import { AssignmentRejectionLogWindow } from './assignment/assignment-rejection-log-window.js'
 import { CELL_ADMISSION_STATES } from './cell/admission/cell-admission-selector.js'
 import { registerCellSeatFeedRoute } from './cell/seats/cell-seat-feed-route.js'
-import { ReservePaceError, type ReserveAssignment, type ReservePlan } from './assignment/reserve-placement/reserve-assignment.js'
-import { CELL_RESERVE_ROUTE_PATHS, registerCellReserveRoutes } from './cell/reservations/cell-reserve-routes.js'
-import type { DemoteRequest, ReserveOutcome, ReserveRequest } from './cell/reservations/cell-reserve-contract.js'
+import {
+  ReservePaceError,
+  type ReserveAssignment,
+  type ReservePlan
+} from './assignment/reserve-placement/reserve-assignment.js'
+import {
+  CELL_RESERVE_ROUTE_PATHS,
+  registerCellReserveRoutes
+} from './cell/reservations/cell-reserve-routes.js'
+import type {
+  DemoteRequest,
+  ReserveOutcome,
+  ReserveRequest
+} from './cell/reservations/cell-reserve-contract.js'
 import type { CellSeatFeedPage } from './cell/seats/cell-seat-log.js'
 import { type CellFlags, supportedCellFlags } from './cell/control-flags/cell-flags.js'
 import type { AppliedControlFlags } from './cell/control-flags/relay-control-flag-channel.js'
@@ -114,10 +143,12 @@ export function createRelayApp(
     store: RelayCredentialStore
     assignments: RelayAssignmentStore
     drain: (graceMs: number, options?: { paceWindowMs?: number }) => void
-    idleRehome?: (input: IdleRegionalRehomeRequest & {
-      cohortPercent: number
-      directorSafety: RegionalRehomeSafetySnapshot
-    }) => Promise<IdleRegionalRehomeResult>
+    idleRehome?: (
+      input: IdleRegionalRehomeRequest & {
+        cohortPercent: number
+        directorSafety: RegionalRehomeSafetySnapshot
+      }
+    ) => Promise<IdleRegionalRehomeResult>
     drainHost?: (input: {
       attemptId: string
       userId: string
@@ -215,8 +246,7 @@ export function createRelayApp(
     createRegionalRehomeControlApplyTokenVerifier(config)
   const verifyRuntimeToken = createRuntimeTokenVerifier(config)
   const verifyRegionalRehomeToken = createRegionalRehomeTokenVerifier(config)
-  const verifyRegionalRehomeRuntimeToken =
-    createRegionalRehomeRuntimeTokenVerifier(config)
+  const verifyRegionalRehomeRuntimeToken = createRegionalRehomeRuntimeTokenVerifier(config)
   const regionalRehomeFetch = operations.regionalRehomeFetch ?? fetch
   const regionalRehomeIdentityToken =
     operations.regionalRehomeIdentityToken ??
@@ -309,11 +339,7 @@ export function createRelayApp(
     return context.json({ error: 'assignments_temporarily_unavailable' }, 503)
   }
   // Rollout tooling retries only 503; classify transient admin DB failures like public routes while preserving other route mappings.
-  const rejectAdminOperation = (
-    context: Context,
-    error: unknown,
-    status: 404 | 409
-  ): Response => {
+  const rejectAdminOperation = (context: Context, error: unknown, status: 404 | 409): Response => {
     // The reserve-mode set could not be read: retry, as for a database blip.
     const unknownReserveSet = error instanceof RelayCellInReserveModeError && error.cellId === null
     if (!isRelayDatabaseTransientError(error) && !unknownReserveSet) {
@@ -349,6 +375,7 @@ export function createRelayApp(
     CELL_RESERVE_ROUTE_PATHS.has(context.req.path) ? next() : limitBody(context, next)
   )
   app.use('/v1/admin/*', async (context, next) => {
+    if (config.vps) return context.notFound()
     if (
       context.req.path === '/v1/admin/cell-heartbeat' ||
       context.req.path === '/v1/admin/cell-rehome-status' ||
@@ -460,7 +487,11 @@ export function createRelayApp(
     const signAssignment = async (assignment: RelayAssignment) => {
       if (leftEdge && assignment.cellId !== EDGE_CELL_ID) {
         leftEdge = false
-        await operations.edgeAssignments?.fenceAway(identity, assignment.cellId, assignment.assignmentEpoch)
+        await operations.edgeAssignments?.fenceAway(
+          identity,
+          assignment.cellId,
+          assignment.assignmentEpoch
+        )
       }
       return await signLease(assignment)
     }
@@ -521,7 +552,9 @@ export function createRelayApp(
         if (error instanceof EdgeMoveDeferredError) {
           // Nothing moved (old-cell units still held, or the edge did not take the push): today's
           // path below keeps the host where it is, and a later ask moves it. Never a 503 loop.
-          console.warn(JSON.stringify({ event: 'orca_relay_edge_move_deferred', reason: error.message }))
+          console.warn(
+            JSON.stringify({ event: 'orca_relay_edge_move_deferred', reason: error.message })
+          )
           moved = null
         } else {
           if (!(error instanceof EdgeMoveBusyError) && !isRelayDatabaseTransientError(error)) {
@@ -550,7 +583,8 @@ export function createRelayApp(
       }
     }
     // Step 5: switched-on cells answer from the map; anything else keeps today's path below.
-    let step5: Pick<AssignOptions, 'epochFloor' | 'placeFresh' | 'regionReserve' | 'reserveSpill'> = {}
+    let step5: Pick<AssignOptions, 'epochFloor' | 'placeFresh' | 'regionReserve' | 'reserveSpill'> =
+      {}
     if (operations.reservePlacement && body.data.regionCorrection?.action !== 'report') {
       let plan: ReservePlan
       try {
@@ -722,7 +756,9 @@ export function createRelayApp(
     } catch (error) {
       if (error instanceof ReservePaceError) {
         operations.recordRegionSelection?.({ targetRegion, fallback: false })
-        operations.recordAssignmentUnavailable?.(error.drained ? 'reserve-paced-drained' : 'reserve-paced')
+        operations.recordAssignmentUnavailable?.(
+          error.drained ? 'reserve-paced-drained' : 'reserve-paced'
+        )
         context.header('Retry-After', String(error.retryAfterSeconds))
         return context.json({ error: 'assignment_temporarily_unavailable' }, 503)
       }
@@ -824,7 +860,8 @@ export function createRelayApp(
       // A host on the relay edge: the liveness rule below would read its row as no answer.
       const edgeAssignments = operations.edgeAssignments
       const onEdge =
-        edgeAssignments && mayBeOnEdge(edgeAssignments.config, identity.relayHostId, identity.userId)
+        edgeAssignments &&
+        mayBeOnEdge(edgeAssignments.config, identity.relayHostId, identity.userId)
           ? await edgeAssignments.edgeAssignment(identity)
           : null
       if (onEdge) {
@@ -876,7 +913,11 @@ export function createRelayApp(
     const body = z
       .object({
         v: z.literal(1),
-        graceMs: z.number().int().nonnegative().max(60 * 60 * 1000),
+        graceMs: z
+          .number()
+          .int()
+          .nonnegative()
+          .max(60 * 60 * 1000),
         // Spreads the drain sends, and so the re-dials, over this window.
         paceWindowMs: z.number().int().nonnegative().max(DRAIN_PACE_WINDOW_MAX_MS).optional()
       })
@@ -926,9 +967,7 @@ export function createRelayApp(
     if (requestTooLarge(context.req.header('content-length'))) {
       return context.json({ error: 'request_too_large' }, 413)
     }
-    const body = RegionalHostDrainSchema.safeParse(
-      await context.req.json().catch(() => null)
-    )
+    const body = RegionalHostDrainSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     if (
       body.data.sourceCellId !== config.cellId ||
@@ -1080,9 +1119,7 @@ export function createRelayApp(
     if (requestTooLarge(context.req.header('content-length'))) {
       return context.json({ error: 'request_too_large' }, 413)
     }
-    const body = RegionalRehomeControlSchema.safeParse(
-      await context.req.json().catch(() => null)
-    )
+    const body = RegionalRehomeControlSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     if (body.data.action === 'inspect') {
       const control = await operations.assignments.inspectRegionalRehomeControl()
@@ -1290,9 +1327,7 @@ export function createRelayApp(
     )
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     try {
-      const result = await operations.assignments.inspectCellAdmissionSelector(
-        body.data.attemptId
-      )
+      const result = await operations.assignments.inspectCellAdmissionSelector(body.data.attemptId)
       return context.json({ v: 1, ...result })
     } catch (error) {
       return rejectAdminOperation(context, error, 409)
@@ -1343,11 +1378,7 @@ export function createRelayApp(
     try {
       await operations.assignments.setCellAdmissionState(
         body.data.cellId,
-        'state' in body.data
-          ? body.data.state
-          : body.data.enabled
-          ? 'general'
-          : 'existing-only'
+        'state' in body.data ? body.data.state : body.data.enabled ? 'general' : 'existing-only'
       )
       return context.json({ ok: true })
     } catch (error) {
@@ -1446,9 +1477,7 @@ export function createRelayApp(
     if (requestTooLarge(context.req.header('content-length'))) {
       return context.json({ error: 'request_too_large' }, 413)
     }
-    const body = AdminCellFenceAttestSchema.safeParse(
-      await context.req.json().catch(() => null)
-    )
+    const body = AdminCellFenceAttestSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     try {
       const evidence = cellFenceAttemptEvidence(body.data)
@@ -1521,9 +1550,7 @@ export function createRelayApp(
     if (requestTooLarge(context.req.header('content-length'))) {
       return context.json({ error: 'request_too_large' }, 413)
     }
-    const body = AdminCellFencePlanSchema.safeParse(
-      await context.req.json().catch(() => null)
-    )
+    const body = AdminCellFencePlanSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     try {
       const evidence = cellFenceAttemptEvidence(body.data)
@@ -1545,9 +1572,7 @@ export function createRelayApp(
     if (requestTooLarge(context.req.header('content-length'))) {
       return context.json({ error: 'request_too_large' }, 413)
     }
-    const body = AdminCellFenceOperationSchema.safeParse(
-      await context.req.json().catch(() => null)
-    )
+    const body = AdminCellFenceOperationSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     try {
       const evidence = cellFenceAttemptEvidence(body.data)
@@ -1663,9 +1688,7 @@ export function createRelayApp(
     )
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
     try {
-      const attempt = await operations.assignments.recordCellDrainApplicationReceipt(
-        body.data
-      )
+      const attempt = await operations.assignments.recordCellDrainApplicationReceipt(body.data)
       return context.json({ v: 1, attempt })
     } catch (error) {
       return rejectAdminOperation(context, error, 409)
@@ -1889,7 +1912,8 @@ export function createRelayApp(
         return context.json({ v: 1, status })
       }
       const result = await operations.assignments.reserveAwareCellDeploymentStatus(body.data.cellId)
-      if (result.admitMode === 'db') return context.json({ v: 1, status: { ...result.status, reserve: null } })
+      if (result.admitMode === 'db')
+        return context.json({ v: 1, status: { ...result.status, reserve: null } })
       const view = operations.reservePlacement?.cellStatus(
         body.data.cellId,
         result.status.runtime?.cellIncarnation
@@ -1898,7 +1922,10 @@ export function createRelayApp(
         context.header('Retry-After', String(config.publicAssignmentRetryAfterSeconds))
         return context.json({ error: 'reserve_status_unavailable', reason: view.reason }, 503)
       }
-      return context.json({ v: 1, status: { ...result.status, perHost: null, reserve: view.reserve } })
+      return context.json({
+        v: 1,
+        status: { ...result.status, perHost: null, reserve: view.reserve }
+      })
     } catch (error) {
       return rejectAdminOperation(context, error, 404)
     }
@@ -1937,23 +1964,14 @@ const RegionalRehomeSafetySchema = z
     observedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     sqlFailures: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     reconnects: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    controlActivityRecoveryFailures: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(Number.MAX_SAFE_INTEGER),
+    controlActivityRecoveryFailures: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     databasePoolWaiting: z.number().int().nonnegative().max(100),
     databasePoolWaitersMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     databasePoolWaitMsMax: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     // Accept cell pool gauges or strict validation rejects every rehome-status heartbeat, preventing protocol-1 registration.
     databasePoolTotal: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     databasePoolIdle: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
-    databasePoolOldestWaitMs: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(Number.MAX_SAFE_INTEGER)
-      .optional()
+    databasePoolOldestWaitMs: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional()
   })
   .strict()
 
@@ -2035,9 +2053,7 @@ const CellHeartbeatSchema = z
       value.inFlightConnections !== undefined &&
       value.reservedConnectionUnits !== undefined &&
       value.enforcedConnectionUnits !==
-        value.totalConnections +
-          value.inFlightConnections +
-          value.reservedConnectionUnits
+        value.totalConnections + value.inFlightConnections + value.reservedConnectionUnits
     ) {
       context.addIssue({
         code: 'custom',
@@ -2133,11 +2149,8 @@ const AdminRegisteredCellMigrationSupersedeSchema = z
   .strict()
   .refine(
     (value) =>
-      new Set([
-        value.sourceCellId,
-        value.currentTargetCellId,
-        value.replacementTargetCellId
-      ]).size === 3
+      new Set([value.sourceCellId, value.currentTargetCellId, value.replacementTargetCellId])
+        .size === 3
   )
 
 const CellIdSchema = z.string().min(1).max(128)
@@ -2156,15 +2169,16 @@ const AdminAdmissionSelectorApplySchema = z
     v: z.literal(1),
     attemptId: AdmissionSelectorAttemptIdSchema,
     expectedGeneration: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    expectedMembershipSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    expectedMembershipSha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     membership: AdmissionSelectorMembershipSchema,
     // Deploy director before callers: old callers omit this safely, but old strict directors reject it with 400 before isolation/MUTATION_STARTED, leaving hosts pinned.
     rollIsolatedCells: z.array(CellIdSchema).max(256).optional()
   })
   .strict()
-  .refine(
-    (value) => value.expectedGeneration > 0 || value.expectedMembershipSha256 !== undefined
-  )
+  .refine((value) => value.expectedGeneration > 0 || value.expectedMembershipSha256 !== undefined)
 
 const AdminStagingAsiaProofAdmissionApplySchema = z
   .object({
@@ -2190,11 +2204,7 @@ const AdminAdmissionSelectorAddMigrationCellsSchema = z
           .object({
             cellId: CellIdSchema,
             cellUrl: z.string().url().max(2_048).refine(isCanonicalRelayOrigin),
-            capacityRequests: z
-              .number()
-              .int()
-              .positive()
-              .max(RELAY_MAX_CELL_CAPACITY_REQUESTS),
+            capacityRequests: z.number().int().positive().max(RELAY_MAX_CELL_CAPACITY_REQUESTS),
             region: RelayRegionSchema.default(RELAY_DEFAULT_REGION),
             connectionHardCap: RelayCellConnectionHardCapSchema,
             connectionUnobservedBound: z
@@ -2228,7 +2238,11 @@ const AdminAdmissionSelectorAddMigrationCellsSchema = z
   )
 
 const AdminCellAdmitModeSchema = z
-  .object({ v: z.literal(1), cellId: CellIdSchema, admitMode: z.enum(['db', 'reserve']).optional() })
+  .object({
+    v: z.literal(1),
+    cellId: CellIdSchema,
+    admitMode: z.enum(['db', 'reserve']).optional()
+  })
   .strict()
 
 const AdminCellStateSchema = z.union([
@@ -2267,8 +2281,7 @@ const AdminCellConfigSchema = z
   ])
   .refine(
     (value) =>
-      (value.connectionHardCap === undefined) ===
-      (value.connectionUnobservedBound === undefined),
+      (value.connectionHardCap === undefined) === (value.connectionUnobservedBound === undefined),
     { message: 'connection hard cap and unobserved bound must be configured together' }
   )
   .refine(
@@ -2322,9 +2335,7 @@ const CellFenceAttemptBaseShape = {
   terraformStateSerial: z.number().int().nonnegative().safe(),
   terraformStateObjectGeneration: z.string().regex(/^[1-9][0-9]{0,30}$/),
   terraformStateObjectSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  requestReason: z
-    .string()
-    .regex(/^orca-relay-fence\/[0-9a-f]{8}-[0-9a-f-]{27}$/)
+  requestReason: z.string().regex(/^orca-relay-fence\/[0-9a-f]{8}-[0-9a-f-]{27}$/)
 } as const
 const CellFenceAttemptEvidenceShape = {
   ...CellFenceAttemptBaseShape,
@@ -2469,9 +2480,7 @@ const AdminCellStatusSchema = z
   })
   .strict()
 
-function cellFenceAttemptEvidence(
-  value: CellFenceAttemptEvidence
-): CellFenceAttemptEvidence {
+function cellFenceAttemptEvidence(value: CellFenceAttemptEvidence): CellFenceAttemptEvidence {
   return {
     attemptId: value.attemptId,
     environment: value.environment,
@@ -2496,7 +2505,6 @@ function cellFenceAttemptEvidence(
 function operationError(error: unknown): string {
   return error instanceof Error ? error.message : 'operation_failed'
 }
-
 
 // Only window-close logs carry suppressed, excluding the rejection already logged at window open.
 function logAssignmentRejection(input: {

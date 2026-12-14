@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../private-cloud/instance'
 import { z } from 'zod'
 import { safePluginDisplayText } from '../manifest/plugin-display-text'
 import { isAllowedPluginGitUrl } from '../installation/plugin-install-lockfile'
@@ -21,8 +22,8 @@ export const PLUGIN_MARKETPLACE_CATEGORY_LIMIT = 16
 
 export const OFFICIAL_PLUGIN_PUBLISHER = 'stablyai'
 export const OFFICIAL_PLUGIN_ID_PREFIX = 'orca-'
-export const OFFICIAL_MARKETPLACE_OWNER = 'stablyai'
-export const OFFICIAL_MARKETPLACE_REPOSITORY = 'orca-plugins'
+export const OFFICIAL_MARKETPLACE_OWNER = privateOrigins ? 'catalog' : 'stablyai'
+export const OFFICIAL_MARKETPLACE_REPOSITORY = privateOrigins ? 'official' : 'orca-plugins'
 
 // Why: skill contributions are not supported, so a plugin declaring one fails to install.
 // Shared catalogs this build does not control still list such packs; hide them so users never
@@ -226,7 +227,9 @@ export type PluginCatalogGitSource = z.infer<typeof catalogV2GitSourceSchema>
 
 export const OFFICIAL_MARKETPLACE_GIT_SOURCE: PluginMarketplaceGitSource = {
   kind: 'git',
-  url: 'https://github.com/stablyai/orca-plugins.git',
+  url: privateOrigins
+    ? `${privateOrigins.distribution}/catalog/official.git`
+    : 'https://github.com/stablyai/orca-plugins.git',
   ref: 'main'
 }
 
@@ -267,11 +270,17 @@ export {
 } from './plugin-git-repository-identity'
 
 export function isOfficialOrganizationGitSource(url: string): boolean {
+  if (privateOrigins) {
+    return false
+  }
   const source = parseGitRepositoryIdentity(url)
   return source?.host === 'github.com' && source.owner.toLowerCase() === OFFICIAL_PLUGIN_PUBLISHER
 }
 
 export function isOfficialMarketplaceGitSource(url: string): boolean {
+  if (privateOrigins) {
+    return url === OFFICIAL_MARKETPLACE_GIT_SOURCE.url
+  }
   const source = parseGitRepositoryIdentity(url)
   return (
     source?.host === 'github.com' &&

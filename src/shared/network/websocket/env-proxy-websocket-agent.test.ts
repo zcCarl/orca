@@ -794,7 +794,11 @@ describe('env-proxy-websocket-agent', () => {
       expect(hanging.connects).toHaveLength(1)
 
       // A direct dial that fails clears the skip and tries the proxy in the same dial.
-      const unreachable = dial('wss://relay.test:443/v1/host/control')
+      // Drop the TLS handshake locally so the assertion does not depend on system DNS timeouts.
+      const refusal = createNetServer((socket) => socket.destroy())
+      await new Promise<void>((resolve) => refusal.listen(0, '127.0.0.1', resolve))
+      cleanups.push(() => new Promise<void>((resolve) => refusal.close(() => resolve())))
+      const unreachable = dial(`wss://127.0.0.1:${listeningPort(refusal)}/v1/host/control`)
       unreachable.on('error', () => {})
       await vi.waitFor(() => expect(hanging.connects).toHaveLength(2))
       unreachable.terminate()

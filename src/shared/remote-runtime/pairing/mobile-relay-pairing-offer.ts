@@ -1,3 +1,4 @@
+import { trustedRelayOrigin } from '../../private-cloud/instance'
 import * as z from 'zod'
 import {
   PAIRING_DEVICE_TOKEN_MAX_CHARACTERS,
@@ -25,7 +26,7 @@ function isCanonicalHttpsOrigin(value: string): boolean {
   }
   try {
     const parsed = new URL(value)
-    return parsed.protocol === 'https:' && value === parsed.origin
+    return trustedRelayOrigin(value) && parsed.protocol === 'https:' && value === parsed.origin
   } catch {
     return false
   }

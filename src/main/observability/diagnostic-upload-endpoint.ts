@@ -1,4 +1,8 @@
+import { privateOrigins, privateInstanceExpired } from '../../shared/private-cloud/instance'
 export function resolveDiagnosticBuildTokenEndpoint(): string | null {
+  if (privateOrigins) {
+    return privateInstanceExpired() ? null : `${privateOrigins.support}/v1/diagnostics/token`
+  }
   const endpoint =
     typeof ORCA_DIAGNOSTICS_TOKEN_URL !== 'undefined'
       ? ORCA_DIAGNOSTICS_TOKEN_URL
@@ -19,7 +23,7 @@ export function resolveDiagnosticBuildIdentity(): 'stable' | 'rc' | null {
 export function resolveDiagnosticTokenEndpoint(): string | null {
   const buildEndpoint = resolveDiagnosticBuildTokenEndpoint()
   // Pin official builds to the support endpoint named by the UI, regardless of user environment.
-  if (resolveDiagnosticBuildIdentity()) {
+  if (privateOrigins || resolveDiagnosticBuildIdentity()) {
     return buildEndpoint
   }
   const fromEnv = process.env.ORCA_DIAGNOSTICS_TOKEN_URL

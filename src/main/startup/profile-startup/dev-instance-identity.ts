@@ -1,9 +1,12 @@
+import { privateCloud } from '../../../shared/private-cloud/instance'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
 
-const BASE_APP_NAME = 'Orca'
-const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
+const BASE_APP_NAME = privateCloud ? `Orca Private ${privateCloud.namespace.slice(0, 8)}` : 'Orca'
+const BASE_APP_USER_MODEL_ID = privateCloud
+  ? `${privateCloud.mobileId}.desktop`
+  : 'com.stablyai.orca'
 const MAX_LABEL_LENGTH = 80
 
 export type DevInstanceIdentity = AppIdentity & {

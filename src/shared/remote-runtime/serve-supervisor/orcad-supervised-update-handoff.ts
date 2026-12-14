@@ -2,7 +2,8 @@
 import { join } from 'node:path'
 import type { OrcadHealth } from '../orcad-distribution/orcad-health-types'
 
-export const ORCAD_REMOTE_DIRNAME = '.orca-remote'
+import { managedHostInstallName as ORCAD_REMOTE_DIRNAME } from '../../private-cloud/managed-host-paths'
+export { ORCAD_REMOTE_DIRNAME }
 export const ORCAD_PENDING_ACTIVATION_FILENAME = 'orcad-pending-activation.json'
 export const ORCAD_UPDATE_NOTICE_FILENAME = 'orcad-update-notice.json'
 

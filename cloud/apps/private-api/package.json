@@ -1,0 +1,29 @@
+{
+  "name": "@orca-cloud/private-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@orca-cloud/connector-contract": "workspace:*",
+    "ws": "^8.22.2",
+    "@hono/node-server": "^2.1.6",
+    "@orca-cloud/cloud-database": "workspace:*",
+    "hono": "^4.13.17",
+    "jose": "^6.2.16",
+    "zod": "^4.6.7",
+    "nodemailer": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "@types/nodemailer": "^8.0.0"
+  }
+}

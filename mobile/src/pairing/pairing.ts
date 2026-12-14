@@ -1,4 +1,8 @@
 import {
+  extractPairingCodeFromUrl,
+  pairingLinkPrefix
+} from '../../../src/shared/remote-runtime/pairing/pairing-link'
+import {
   PairingOfferSchema,
   type PairingOffer
 } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
@@ -19,38 +23,7 @@ export function decodePairingUrl(url: string): PairingOffer | null {
   }
 }
 
-// Share custom-scheme extraction across camera, paste and external deep-link pairing.
-export function extractPairingCodeFromUrl(url: string): string | null {
-  if (url.length > PAIRING_INPUT_MAX_CHARACTERS) {
-    return null
-  }
-  const trimmed = url.trim()
-  const match = /^orca:\/\/([^/?#]*)([^?#]*)?/i.exec(trimmed)
-  if (!match) {
-    return null
-  }
-  const host = match[1]?.toLowerCase()
-  const pathname = match[2] ?? ''
-  if (host !== 'pair' || (pathname !== '' && pathname !== '/')) {
-    return null
-  }
-
-  const rest = trimmed.slice(match[0].length)
-  const queryIndex = rest.indexOf('?')
-  if (queryIndex !== -1) {
-    const query = rest.slice(queryIndex + 1).split('#')[0] ?? ''
-    const params = new URLSearchParams(query)
-    const code = params.get('code')
-    if (code) {
-      return code
-    }
-  }
-  const hashIndex = rest.indexOf('#')
-  if (hashIndex !== -1) {
-    return rest.slice(hashIndex + 1) || null
-  }
-  return null
-}
+export { extractPairingCodeFromUrl }
 
 export function parsePairingCode(input: string): PairingOffer | null {
   if (input.length > PAIRING_INPUT_MAX_CHARACTERS) {
@@ -61,7 +34,7 @@ export function parsePairingCode(input: string): PairingOffer | null {
     return null
   }
   try {
-    if (/^orca:\/\//i.test(trimmed)) {
+    if (trimmed.toLowerCase().startsWith(pairingLinkPrefix)) {
       return decodePairingUrl(trimmed)
     }
     return decodePairingBase64(trimmed)
@@ -72,6 +45,7 @@ export function parsePairingCode(input: string): PairingOffer | null {
 
 function decodePairingBase64(base64url: string): PairingOffer {
   // Restore desktop-stripped QR padding for runtimes that reject unpadded atob input.
-  const json = atob(normalizePairingBase64(base64url))
+  const bytes = Uint8Array.from(atob(normalizePairingBase64(base64url)), (c) => c.charCodeAt(0))
+  const json = new TextDecoder().decode(bytes)
   return PairingOfferSchema.parse(JSON.parse(json))
 }

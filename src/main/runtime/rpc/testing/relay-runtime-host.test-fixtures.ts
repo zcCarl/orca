@@ -32,7 +32,8 @@ import type { RelayRevokeOutboxItem } from '../../mobile-cloud-relay/pairing/rel
 import { deriveRelayHostId } from '../../mobile-cloud-relay/director/relay-http-client'
 import { STATUS_METHODS } from '../methods/host-management/status'
 import { PAIRING_METHODS } from '../methods/pairing/pairing'
-import { OrcaRuntimeService } from '../../orca-runtime'
+import type { OrcaRuntimeService } from '../../orca-runtime'
+import { PairingRuntime } from './pairing-runtime.test-fixture'
 import { CloudRelayTransport } from '../transports/relay-transport'
 import { OrcaRuntimeRpcServer } from '../server/runtime-rpc'
 import { burst, ticks } from './one-link-burst-streams.test-fixtures'
@@ -63,7 +64,7 @@ export async function startHostOverRelay(
   vi.stubEnv('ORCA_TEST_RUNTIME_RELAY_PAIRING', '1')
   const userDataPath = mkdtempSync(join(tmpdir(), 'orca-relay-link-'))
   const server = new OrcaRuntimeRpcServer({
-    runtime: options.runtime ?? new OrcaRuntimeService(),
+    runtime: options.runtime ?? new PairingRuntime(),
     userDataPath,
     enableWebSocket: true,
     wsPort: 0,

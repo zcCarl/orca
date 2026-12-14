@@ -4,7 +4,7 @@ import {
   replaceCredentialMetadataFile
 } from '../credentials/credential-file-io'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { integrationHome } from '../credentials/integration-home'
 import { join } from 'node:path'
 import { writeEncryptedCredential } from '../credentials/integration-credential-file'
 import { readCredentialFileProtection } from '../credentials/credential-file-protection'
@@ -33,7 +33,7 @@ export async function getCredentialError(siteId: string): Promise<string | undef
 }
 
 function getOrcaDir(): string {
-  return join(homedir(), '.orca')
+  return integrationHome()
 }
 
 function getSiteFilePath(): string {

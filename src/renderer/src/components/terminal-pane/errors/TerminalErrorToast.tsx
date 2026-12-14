@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import {
   isSshReconnectOwnedTerminalError,
   shouldOfferDaemonRestart,
@@ -195,7 +196,11 @@ export function TerminalErrorToast({
               'If this persists, please'
             )}{' '}
             <a
-              href="https://github.com/stablyai/orca/issues"
+              href={
+                privateOrigins
+                  ? `${privateOrigins.distribution}/support`
+                  : 'https://github.com/stablyai/orca/issues'
+              }
               className="underline underline-offset-2"
             >
               {t('auto.components.terminal.pane.TerminalErrorToast.a7e2fd2699', 'file an issue')}

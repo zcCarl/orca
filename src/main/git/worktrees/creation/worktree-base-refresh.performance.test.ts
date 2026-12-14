@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { removeTempDirs } from '../../../../shared/testing/remove-temp-dirs.test-support'
 import * as gitRunner from '../../command-runner/git-exec-file'
 import {
   fastForwardCheckedOutLocalBaseAfterCreate,
@@ -97,11 +98,7 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
   // A detached follow-up's Git child can still hold the directory on Windows.
-  await Promise.all(
-    roots
-      .splice(0)
-      .map((root) => rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }))
-  )
+  await removeTempDirs(roots.splice(0))
 })
 
 it.each([3, 30])('moves an unchecked-out main without listing %i worktrees', async (linked) => {

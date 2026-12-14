@@ -18,6 +18,7 @@ export async function execFileCaptureToTermination(
   options: Omit<ExecFileCaptureOptions, 'onStderr' | 'stdin'> & {
     stdin?: string | Uint8Array
     allowTruncatedOutput?: boolean
+    windowsBarrierLauncher?: ProcessSpec['launch']
     onTreeTerminationVerified?: () => void
   },
   termination?: WslProcessGroupTermination
@@ -85,6 +86,9 @@ export async function execFileCaptureToTermination(
         ? {}
         : {
             launch: (spec: ProcessSpec, captureMode?: 'head' | 'tail') =>
+              (process.platform === 'win32' && !termination
+                ? options.windowsBarrierLauncher?.(spec, captureMode)
+                : null) ??
               launchProcessSpecOnWindowsWorker(
                 spec,
                 options.onWorkerLost,

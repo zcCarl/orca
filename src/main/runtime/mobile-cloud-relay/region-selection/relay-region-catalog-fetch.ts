@@ -1,4 +1,5 @@
 import { cancelUnreadResponseBody } from '../../../lib/unread-response-body'
+import { privateOrigins, trustedRelayOrigin } from '../../../../shared/private-cloud/instance'
 import { readFetchResponseJsonWithinLimit } from '../../../../shared/network/fetch-response-body'
 import { RelayRegionCatalogSchema, type RelayRegionCatalog } from './relay-region-probe'
 
@@ -9,7 +10,7 @@ export async function fetchRelayRegionCatalog(
   fetch: typeof globalThis.fetch,
   timeoutMs: number
 ): Promise<RelayRegionCatalog> {
-  if (!isCanonicalDirectorOrigin(directorUrl)) {
+  if (!trustedRelayOrigin(directorUrl) || !isCanonicalDirectorOrigin(directorUrl)) {
     throw new Error('invalid relay director origin')
   }
   const response = await fetch(`${directorUrl}/v1/regions`, {
@@ -59,5 +60,8 @@ function isCanonicalDirectorOrigin(value: string): boolean {
 }
 
 function isProbeOriginForDirector(origin: string, directorUrl: string): boolean {
+  if (privateOrigins) {
+    return origin === directorUrl && trustedRelayOrigin(origin)
+  }
   return new URL(origin).hostname.endsWith(`.${new URL(directorUrl).hostname}`)
 }

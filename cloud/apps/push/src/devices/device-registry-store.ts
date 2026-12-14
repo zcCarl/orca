@@ -112,6 +112,11 @@ export class PushDeviceRegistryStore {
         'DELETE FROM push_devices WHERE registration_id = ? AND host_fingerprint = ?',
         [registrationId, hostFingerprint]
       )
+      if (Number(result?.changes ?? 0) > 0)
+        await transaction.query(
+          'DELETE FROM push_delivery_batches WHERE host_fingerprint=? AND registration_id=?',
+          [hostFingerprint, registrationId]
+        )
       return Number(result?.changes ?? 0) > 0
     })
   }

@@ -34,6 +34,7 @@ export type ChatUiLaunchTipCohort =
 export type TelemetrySettings = {
   /** New users: true at install. Existing users: null until they resolve the first-launch banner. */
   optedIn: boolean | null
+  privateConsentNamespace?: string
   /** Local day sharing last turned on after being off; daily rows up to it are never sent. */
   sharingResumedDay?: string
   /** A launch or toggle saw sharing off and its resumed day is not yet stamped. */

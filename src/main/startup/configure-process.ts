@@ -1,3 +1,5 @@
+import { privateFolder } from '../../shared/private-cloud/instance'
+import { instanceHome, privateUserDataOverride } from '../../shared/private-cloud/instance-home'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
@@ -205,6 +207,7 @@ export function patchPackagedProcessPath(): void {
 
 export function configureDevUserDataPath(isDev: boolean): void {
   const e2eConfig = getMainE2EConfig()
+  let directory: string | undefined
   if (e2eConfig.userDataDir) {
     // Isolate each E2E launch from persisted profiles while leaving the real packaged profile untouched.
     const e2eHomeDir = process.env.ORCA_E2E_HOME_DIR ?? join(e2eConfig.userDataDir, 'home')
@@ -212,14 +215,21 @@ export function configureDevUserDataPath(isDev: boolean): void {
     if (!areSameE2EHomePath(homedir(), e2eHomeDir)) {
       throw new Error('Refusing to start E2E outside its disposable home boundary')
     }
-    // macOS Electron reads home from the native user database, so set it before building Codex paths.
-    mkdirSync(e2eHomeDir, { recursive: true, mode: 0o700 })
-    app.setPath('home', e2eHomeDir)
-    app.setPath('userData', e2eConfig.userDataDir)
-    guardExternalOpensInE2E()
+    directory = e2eHomeDir
+  } else if (privateFolder) {
+    directory = privateUserDataOverride(process.env, isDev) ?? instanceHome(app.getPath('appData'))
+  }
+  if (directory) {
+    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    if (e2eConfig.userDataDir) {
+      app.setPath('home', directory)
+      app.setPath('userData', e2eConfig.userDataDir)
+      guardExternalOpensInE2E()
+    } else {
+      app.setPath('userData', directory)
+    }
     return
   }
-
   if (!isDev) {
     return
   }

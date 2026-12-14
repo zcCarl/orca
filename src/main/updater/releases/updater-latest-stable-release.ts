@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { releaseIndex } from './private-feed'
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
@@ -15,6 +17,21 @@ let inFlightLatestReleaseTag: Promise<string | null> | null = null
 async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string | null> {
   if (signal?.aborted) {
     return null
+  }
+  if (privateOrigins) {
+    try {
+      return (
+        (
+          await releaseIndex(
+            signal
+              ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
+              : AbortSignal.timeout(8000)
+          )
+        ).find((item) => item.channel === 'stable')?.tag ?? null
+      )
+    } catch {
+      return null
+    }
   }
   const existing = inFlightLatestReleaseTag
   if (existing) {

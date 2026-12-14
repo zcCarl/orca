@@ -1,3 +1,4 @@
+import { privateOrigins, applicationScheme } from '../../private-cloud/instance'
 import { isAllowedPluginGitUrl } from '../installation/plugin-install-lockfile'
 import { isQualifiedPluginKey } from '../frames/plugin-tab-key'
 import {
@@ -8,11 +9,13 @@ import {
 
 export const PLUGIN_INSTALL_LINK_MAX_LENGTH = 2048
 const CATALOG_URL_MAX_LENGTH = 512
-const PLUGIN_INSTALL_LINK_PREFIX = 'orca://plugins'
+const PLUGIN_INSTALL_LINK_PREFIX = `${applicationScheme}://plugins`
 
 export const COMMUNITY_MARKETPLACE_GIT_SOURCE: PluginMarketplaceGitSource = {
   kind: 'git',
-  url: 'https://github.com/stablyai/orca-community-plugins.git',
+  url: privateOrigins
+    ? `${privateOrigins.distribution}/catalog/community.git`
+    : 'https://github.com/stablyai/orca-community-plugins.git',
   ref: 'main'
 }
 

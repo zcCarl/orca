@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
@@ -51,7 +52,12 @@ export async function uploadSkillPackageToSignedPolicy(input: {
   timeoutMs?: number
 }): Promise<void> {
   const policyUrl = new URL(input.policy.url)
-  if (policyUrl.protocol !== 'https:' || policyUrl.username || policyUrl.password) {
+  if (
+    (privateOrigins && policyUrl.origin !== privateOrigins.share) ||
+    policyUrl.protocol !== 'https:' ||
+    policyUrl.username ||
+    policyUrl.password
+  ) {
     throw new Error('skill-cloud-upload-url-invalid')
   }
   const archive = await stat(input.archivePath)

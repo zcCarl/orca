@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
@@ -29,14 +30,17 @@ import { UpdaterDownloadInstall } from './updater-download-install'
 import type { TeamRestartOptions } from './updater-required-restart'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
-import { handleElectronUpdaterProxyLogin } from './electron-updater-proxy-session'
+import {
+  getElectronUpdaterSession,
+  handleElectronUpdaterProxyLogin
+} from './electron-updater-proxy-session'
 import { resolveWindowsUpdateInstallDirectory } from './windows-update-install-directory'
 import type {
   PreQuitCleanupFailureMode,
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { getDefaultUpdateFeedOptions } from '../updater-generic-feed-options'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null
@@ -201,10 +205,13 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     const autoUpdater = this.getAutoUpdater()
     configureMacShipItScheduling()
     // Start automatic downloads after Orca publishes the offer and finishes release checks.
+    if (privateOrigins) {
+      getElectronUpdaterSession()
+    }
     autoUpdater.autoDownload = false
     if (this.activeUpdateSource === 'release') {
       autoUpdater.allowDowngrade = false
-      autoUpdater.disableDifferentialDownload = false
+      autoUpdater.disableDifferentialDownload = !!privateOrigins && process.platform === 'linux'
     }
     // Implicit quit install requires interactive mode and an explicit non-root/AppImage marker; serve requires handoff.
     this.implicitInstallOnQuit =
@@ -220,15 +227,11 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       process.execPath
     )
     if (installDirectory) {
-      // NsisUpdater reads installDirectory, which the cross-platform AppUpdater type omits.
       Object.assign(autoUpdater, { installDirectory })
     }
-
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
     if (this.activeUpdateSource === 'release') {
-      autoUpdater.setFeedURL(
-        getGenericUpdateFeedOptions('https://github.com/stablyai/orca/releases/latest/download')
-      )
+      autoUpdater.setFeedURL(getDefaultUpdateFeedOptions())
     }
     if (this.autoUpdaterInitialized) {
       return

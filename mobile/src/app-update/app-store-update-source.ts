@@ -1,8 +1,10 @@
+import { privateReleases } from '../../../src/shared/private-cloud/releases'
+import { privateCloud } from '../../../src/shared/private-cloud/instance'
 import * as z from 'zod'
 import type { AppUpdateCheckResult, AppUpdateSource } from './app-update-source'
 import { isNewerReleaseVersion } from './app-update-source'
 
-const LOOKUP_URL = 'https://itunes.apple.com/lookup?bundleId=com.stably.orca.mobile'
+const LOOKUP_URL = `https://itunes.apple.com/lookup?bundleId=${privateCloud?.mobileId ?? 'com.stably.orca.mobile'}`
 
 type Fetch = typeof fetch
 
@@ -19,6 +21,20 @@ export function parseAppStoreLookup(reply: unknown): { version: string; url: str
 export function createAppStoreUpdateSource(fetchImpl: Fetch): AppUpdateSource {
   return {
     async check(installedVersion, signal): Promise<AppUpdateCheckResult> {
+      if (privateCloud) {
+        const release = (await privateReleases(fetchImpl, signal)).find((r) => r.channel === 'ios')
+        if (!release || !isNewerReleaseVersion(release.version, installedVersion)) {
+          return { kind: 'current' }
+        }
+        if (
+          !release.store ||
+          !/^https:\/\/(?:apps|testflight)\.apple\.com\/[\w/-]+$/.test(release.store) ||
+          release.store.endsWith('id6766130217')
+        ) {
+          throw new Error('untrusted_store_listing')
+        }
+        return { kind: 'available', version: release.version, url: release.store }
+      }
       const reply = await fetchImpl(LOOKUP_URL, { signal })
       if (!reply.ok) {
         throw new Error(`App Store lookup HTTP ${reply.status}`)

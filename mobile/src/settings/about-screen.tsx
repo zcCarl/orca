@@ -1,3 +1,4 @@
+import { privateOrigins, privateProductName } from '../../../src/shared/private-cloud/instance'
 import { useState, type ReactNode } from 'react'
 import { View, Text } from 'react-native'
 import { Globe } from 'lucide-react-native'
@@ -62,25 +63,41 @@ export default function AboutScreen({
       <SettingsSection first separatorInset={LIST_LEADING_INSET}>
         <ListRow
           key="website"
-          title="orca.dev"
+          title={privateOrigins?.distribution ?? 'orca.dev'}
           leading={<Globe size={18} color={colors.textSecondary} />}
           accessibilityLabel={t('settings.aboutScreen.website', 'Orca website')}
-          onPress={() => openLink('https://orca.dev')}
+          onPress={() =>
+            openLink(
+              privateOrigins ? `${privateOrigins.distribution}/releases` : 'https://orca.dev'
+            )
+          }
         />
         <ListRow
           key="source"
-          title="stablyai/orca"
-          leading={<GithubIcon size={18} />}
-          accessibilityLabel={t('settings.aboutScreen.sourceCode', 'Orca source code')}
-          onPress={() => openLink('https://github.com/stablyai/orca')}
+          title={privateOrigins ? privateProductName : 'stablyai/orca'}
+          leading={privateOrigins ? <Globe size={18} /> : <GithubIcon size={18} />}
+          accessibilityLabel={
+            privateOrigins
+              ? privateProductName
+              : t('settings.aboutScreen.sourceCode', 'Orca source code')
+          }
+          onPress={() =>
+            openLink(
+              privateOrigins
+                ? `${privateOrigins.distribution}/docs`
+                : 'https://github.com/stablyai/orca'
+            )
+          }
         />
-        <ListRow
-          key="social"
-          title="@orca_build"
-          leading={<XIcon size={18} />}
-          accessibilityLabel={t('settings.aboutScreen.socialProfile', 'Orca on X')}
-          onPress={() => openLink('https://x.com/orca_build')}
-        />
+        {!privateOrigins && (
+          <ListRow
+            key="social"
+            title="@orca_build"
+            leading={<XIcon size={18} />}
+            accessibilityLabel={t('settings.aboutScreen.socialProfile', 'Orca on X')}
+            onPress={() => openLink('https://x.com/orca_build')}
+          />
+        )}
       </SettingsSection>
 
       {children}

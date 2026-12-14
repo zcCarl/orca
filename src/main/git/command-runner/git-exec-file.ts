@@ -190,6 +190,7 @@ async function gitExecFileAsyncUnlocked(
               command.args,
               {
                 ...captureOptions,
+                windowsBarrierLauncher: command.wsl ? undefined : options.windowsBarrierLauncher,
                 allowTruncatedOutput: options.allowTruncatedOutput,
                 onTreeTerminationVerified: reportTreeVerified
               },

@@ -34,6 +34,7 @@ export async function skillCloudRequest<T>(input: {
       },
       ...(input.body === undefined ? {} : { body: JSON.stringify(input.body) }),
       signal: deadline.signal,
+      credentials: 'omit',
       redirect: 'error'
     })
     if (response.status === 204) {

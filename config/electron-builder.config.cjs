@@ -177,7 +177,21 @@ const extraMetadata = buildElectronBuilderExtraMetadata({
 })
 // Separate dev-channel repos: 24 hourly tags/day would evict stable/RC from the ten-entry release feed; isolate adhoc from hourly subscribers too.
 const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
-const appId = 'com.stablyai.orca'
+const deployment = JSON.parse(
+  readFileSync(join(__dirname, '..', 'src', 'shared', 'private-cloud', 'deployment.json'), 'utf8')
+)
+const privateBuild = deployment.kind === 'selfHosted'
+if (deployment.kind !== 'upstream' && !privateBuild) {
+  throw new Error('Unknown deployment configuration')
+}
+if (
+  privateBuild &&
+  (!deployment.mobileId || !deployment.namespace || !deployment.origins.distribution)
+) {
+  throw new Error('Incomplete private deployment')
+}
+const privateName = `Orca Private ${deployment.namespace?.slice(0, 8)}`
+const appId = privateBuild ? `${deployment.mobileId}.desktop` : 'com.stablyai.orca'
 const featureWallResources = {
   from: 'resources/onboarding/feature-wall',
   to: 'onboarding/feature-wall'
@@ -331,20 +345,28 @@ const macUsageDescriptions = {
   ...MACOS_FOLDER_USAGE_DESCRIPTIONS
 }
 // Developer ID team that signs every release-channel mac build.
-const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
+const ORCA_MAC_TEAM_ID = privateBuild ? process.env.ORCA_PRIVATE_MAC_TEAM_ID : '6CX3WHS9HZ'
+if (privateBuild && isMacRelease && !ORCA_MAC_TEAM_ID) {
+  throw new Error('Private signing team required')
+}
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId,
-  productName: 'Orca',
-  protocols: [{ name: 'Orca', schemes: ['orca'] }],
+  productName: privateBuild ? privateName : 'Orca',
+  protocols: [
+    {
+      name: privateBuild ? privateName : 'Orca',
+      schemes: [privateBuild ? `orca-${deployment.namespace}` : 'orca']
+    }
+  ],
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
   // Temporary while on SignPath quota: omit the INTEGRITY/ELECTRONASAR resource from Orca.exe
   // so Orca.exe stays byte-identical across patch releases and hits the signed PE cache.
   // Re-enable once Windows signing moves to Azure Artifact Signing.
   // electron-builder only accepts disableAsarIntegrity at top level, so scope it to Windows builds.
-  ...(isWindowsBuild ? { disableAsarIntegrity: true } : {}),
+  ...(isWindowsBuild && !privateBuild ? { disableAsarIntegrity: true } : {}),
   ...(Object.keys(extraMetadata).length > 0 ? { extraMetadata } : {}),
   directories: {
     buildResources: 'resources/build'
@@ -722,7 +744,14 @@ module.exports = {
       )
     }
     // Validate real electron-builder output so broken extraResources mappings fail before shipping.
-    verifyPackagedPluginResources(resourcesDir)
+    if (privateBuild) {
+      const {
+        preparePrivatePluginResources
+      } = require('./scripts/desktop-distribution/runtime-verification/private-plugin-resources.cjs')
+      preparePrivatePluginResources(resourcesDir, deployment.origins.distribution)
+    } else {
+      verifyPackagedPluginResources(resourcesDir)
+    }
     verifyPackagedPluginTypings(resourcesDir)
     assertPackagedWebClient(resourcesDir)
     assertPackagedServeSelectionEntry(resourcesDir)
@@ -859,11 +888,15 @@ module.exports = {
     // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
-    signtoolOptions: {
-      sign: signWindowsUninstallerViaSignPath,
-      ...(isWinDevChannel ? {} : { publisherName: 'SignPath Foundation' })
-    },
-    ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
+    signtoolOptions: privateBuild
+      ? process.env.ORCA_PRIVATE_PUBLISHER
+        ? { publisherName: process.env.ORCA_PRIVATE_PUBLISHER }
+        : {}
+      : {
+          sign: signWindowsUninstallerViaSignPath,
+          ...(isWinDevChannel ? {} : { publisherName: 'SignPath Foundation' })
+        },
+    ...(isWinDevChannel && !privateBuild ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('win32'),
@@ -1062,14 +1095,14 @@ module.exports = {
     ],
     // Keep local artifacts aligned with the release pipeline.
     target: ['AppImage', 'deb', 'rpm'],
-    maintainer: 'stablyai',
+    maintainer: privateBuild ? privateName : 'stablyai',
     category: 'Development;IDE'
   },
   appImage: {
     artifactName: isLinuxArm64Release ? 'orca-linux-arm64.${ext}' : 'orca-linux.${ext}'
   },
   deb: {
-    packageName: 'orca-ide',
+    packageName: privateBuild ? `orca-private-${deployment.namespace}` : 'orca-ide',
     artifactName: 'orca-ide_${version}_${arch}.${ext}',
     // Headless Chromium still needs display service; orca serve starts packaged Xvfb when available (ensure-virtual-display.ts).
     depends: [
@@ -1089,7 +1122,7 @@ module.exports = {
     fpm: appImageNodeRuntimeFpmArgs
   },
   rpm: {
-    packageName: 'orca-ide',
+    packageName: privateBuild ? `orca-private-${deployment.namespace}` : 'orca-ide',
     artifactName: 'orca-ide-${version}.${arch}.${ext}',
     // Why: see deb depends. RPM distros ship Xvfb as xorg-x11-server-Xvfb (there
     // is no `xvfb` package), so the name differs from the deb here.
@@ -1113,14 +1146,16 @@ module.exports = {
   // Dual-arch builds need target node-pty rebuilds or Intel Macs get arm64 binaries and posix_spawnp failure.
   // beforeBuild performs targeted rebuild then returns false to skip optional cpu-features.
   npmRebuild: true,
-  publish: {
-    provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
-    // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
-    releaseType: devChannelRepo ? 'prerelease' : 'draft',
-    ...getWindowsUpdateChannelPublishOptions()
-  }
+  publish: privateBuild
+    ? { provider: 'generic', url: `${deployment.origins.distribution}/releases/stable/` }
+    : {
+        provider: 'github',
+        owner: 'stablyai',
+        repo: devChannelRepo ?? 'orca',
+        // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
+        releaseType: devChannelRepo ? 'prerelease' : 'draft',
+        ...getWindowsUpdateChannelPublishOptions()
+      }
 }
 
 // Stamp the effective channel version where node-mode CLI code can read it.

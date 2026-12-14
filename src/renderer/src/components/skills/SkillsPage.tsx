@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../shared/private-cloud/instance'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Share2, Trash2 } from 'lucide-react'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
@@ -167,7 +168,9 @@ export default function SkillsPage(): React.JSX.Element {
     if (!pendingSkillShareId) {
       return
     }
-    setInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)
+    setInstallLink(
+      `${privateOrigins?.share ?? 'https://app.orca.dev'}/skills/share/${pendingSkillShareId}`
+    )
     setInstallOpen(true)
     clearPendingSkillShare()
   }, [clearPendingSkillShare, pendingSkillShareId])

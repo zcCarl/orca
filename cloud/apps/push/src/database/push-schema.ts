@@ -2,6 +2,7 @@ import { DURABLE_PUSH_SCHEMA } from './durable-push-schema.js'
 // Applied at startup for both dialects, including additive queue tables,
 // so every column type has to read the same in SQLite and PostgreSQL.
 const PUSH_SCHEMA = `
+CREATE TABLE IF NOT EXISTS private_push_hosts(host TEXT PRIMARY KEY,state TEXT NOT NULL,updated BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS push_challenges (
   challenge_id TEXT PRIMARY KEY,
   host_fingerprint TEXT NOT NULL,

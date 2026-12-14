@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
@@ -80,10 +81,15 @@ function SkillShareAccessSummary({
   return (
     <p className="text-xs leading-5 text-muted-foreground">
       {hasCloudAccount
-        ? t(
-            'auto.components.skills.share.accessSummaryPlain',
-            'Unlisted link — anyone with it can install this.'
-          )
+        ? privateOrigins
+          ? t(
+              'privateCloud.share.access',
+              'New links are private. Manage access and versions in the private console.'
+            )
+          : t(
+              'auto.components.skills.share.accessSummaryPlain',
+              'Unlisted link — anyone with it can install this.'
+            )
         : t(
             'auto.components.skills.SkillShareReviewContent.c15d90c10b',
             'A connected Orca Cloud account is required.'

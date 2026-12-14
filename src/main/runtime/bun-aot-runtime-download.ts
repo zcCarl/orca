@@ -1,3 +1,6 @@
+import { privateOrigins } from '../../shared/private-cloud/instance'
+import { privateReleaseUrl } from '../../shared/private-cloud/releases'
+import { requireAsset } from '../updater/releases/private-feed'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, rename, rm } from 'node:fs/promises'
@@ -75,13 +78,19 @@ export function bunAotRuntimeDownloadUrl(
   arch: SupportedBunAotArch
 ): string {
   const override = process.env.ORCA_BUN_AOT_RUNTIME_URL?.trim()
-  if (override) {
+  if (!privateOrigins && override) {
     return override
   }
   const channel = getVersionChannel(appVersion)
   const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
   const normalizedVersion = normalizeTagToVersion(appVersion)
   const exeSuffix = platform === 'win32' ? '.exe' : ''
+  if (privateOrigins) {
+    return privateReleaseUrl(
+      `v${normalizedVersion}`,
+      `orca-runtime-${platform}-${arch}${exeSuffix}`
+    )
+  }
   return `https://github.com/${repo}/releases/download/v${normalizedVersion}/orca-runtime-${platform}-${arch}${exeSuffix}`
 }
 
@@ -113,9 +122,14 @@ export async function downloadAndVerifyBunAotBinary(options: {
   }
 
   try {
+    const signed = privateOrigins ? await requireAsset(url, signal) : null
     let response: Response
     try {
-      response = await fetch(url, { signal, redirect: 'follow' })
+      response = await fetch(url, {
+        signal,
+        redirect: signed ? 'error' : 'follow',
+        credentials: 'omit'
+      })
     } catch (error: unknown) {
       throwIfAborted(signal)
       throw new BunAotDownloadError(
@@ -161,6 +175,13 @@ export async function downloadAndVerifyBunAotBinary(options: {
         }
         if (value && value.byteLength > 0) {
           downloadedBytes += value.byteLength
+          if (signed && downloadedBytes > signed.size) {
+            await reader.cancel()
+            throw new BunAotDownloadError(
+              'checksum_mismatch',
+              'Private runtime exceeds release size'
+            )
+          }
           hash.update(value)
           if (!out.write(value)) {
             await Promise.race([
@@ -186,9 +207,9 @@ export async function downloadAndVerifyBunAotBinary(options: {
 
     throwIfAborted(signal)
     onVerifying(downloadedBytes, totalBytes)
-    const expectedSha = await fetchRequiredSha256(`${url}.sha256`, signal)
+    const expectedSha = signed?.sha256 ?? (await fetchRequiredSha256(`${url}.sha256`, signal))
     const actualSha = hash.digest('hex')
-    if (expectedSha !== actualSha) {
+    if (expectedSha !== actualSha || (signed && signed.size !== downloadedBytes)) {
       throw new BunAotDownloadError(
         'checksum_mismatch',
         `Checksum mismatch (expected ${expectedSha.slice(0, 12)}, got ${actualSha.slice(0, 12)})`

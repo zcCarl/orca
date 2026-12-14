@@ -5,6 +5,9 @@ import type {
   MobilePushRegisterResult
 } from '../../../shared/notifications/mobile-push-contract'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { privateCloud, privateOrigins } from '../../../shared/private-cloud/instance'
+import { PrivateInstanceLifetime } from '../../startup/private-instance-lifetime'
+import type { E2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
 import type { DeviceRegistry } from '../rpc/server/pairing/device-registry'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
@@ -26,13 +29,12 @@ import {
 } from './mobile-push-delivery-policy'
 import type { PushUnregisterOutbox } from './push-unregister-outbox'
 
-const OUTBOX_RETRY_BASE_MS = 30_000
-const OUTBOX_RETRY_MAX_MS = 10 * 60_000
+import { PushUnregisterDrain } from './push-unregister-drain'
 
 type DesktopPushServiceOptions = {
   runtime: OrcaRuntimeService
   runtimeRpc: OrcaRuntimeRpcServer
-  gatewayUrl: string
+  gatewayUrl: string | (() => string)
   /** Inject a gateway client for tests. */
   client?: PushGatewayClient
   /** Inject outbox backoff scheduling for tests. */
@@ -53,23 +55,33 @@ export class DesktopPushService {
   private readonly badgeSync: PushBadgeSync
   private readonly deliveryMode: MobilePushDeliveryMode
   private readonly registerThrottle: PushRegisterThrottle
-  private readonly scheduleRetry: (run: () => void, delayMs: number) => void
+  private readonly drain: PushUnregisterDrain
   private unsubscribe: (() => void) | null = null
-  private flushLoop: Promise<void> | null = null
-  private flushRequested = false
-  private retryArmed = false
-  private retryDelayMs = OUTBOX_RETRY_BASE_MS
   private stopped = false
+  private readonly lifetime = privateCloud
+    ? new PrivateInstanceLifetime(() => this.stopNetwork())
+    : null
   private readonly deviceOperations = new Map<string, Promise<void>>()
 
   private constructor(
     options: DesktopPushServiceOptions,
     registry: DeviceRegistry,
-    client: PushGatewayClient
+    keypair: E2EEKeypair
   ) {
     this.runtime = options.runtime
     this.runtimeRpc = options.runtimeRpc
     this.registry = registry
+    const gatewayUrl =
+      typeof options.gatewayUrl === 'string'
+        ? options.gatewayUrl
+        : (privateOrigins?.push ?? options.gatewayUrl())
+    const client =
+      options.client ??
+      new PushGatewayClient({
+        gatewayUrl,
+        keypair,
+        ...(this.lifetime && { fetch: this.lifetime.bind('push') })
+      })
     this.client = client
     this.outbox = options.runtimeRpc.getPushUnregisterOutbox()
     this.deliveryMode = readMobilePushDeliveryMode()
@@ -82,12 +94,15 @@ export class DesktopPushService {
       onRegistrationsDropped: () => this.badgeSync.noteRegistrationsChanged()
     })
     this.registerThrottle = options.registerThrottle ?? new PushRegisterThrottle()
-    this.scheduleRetry =
-      options.scheduleRetry ??
-      ((run, delayMs) => {
-        // Why: a queued gateway delete must never hold the app open at quit.
-        setTimeout(run, delayMs).unref?.()
-      })
+    this.drain = new PushUnregisterDrain({
+      client,
+      registry,
+      outbox: this.outbox,
+      deviceOperations: this.deviceOperations,
+      offline: () => this.offline(),
+      requestFlush: () => this.flushUnregisterOutbox(),
+      scheduleRetry: options.scheduleRetry
+    })
   }
 
   /** Returns null when the mobile runtime never came up, so there is nothing to push for. */
@@ -97,15 +112,18 @@ export class DesktopPushService {
     if (!keypair || !registry) {
       return null
     }
-    const client =
-      options.client ?? new PushGatewayClient({ gatewayUrl: options.gatewayUrl, keypair })
-    return new DesktopPushService(options, registry, client)
+    return new DesktopPushService(options, registry, keypair)
   }
 
   start(): void {
+    // Local opt-out must still enqueue durable deletes while cloud access is suspended.
+    this.runtime.setMobilePushRegistrar(this)
+    this.lifetime?.arm()
+    if (this.lifetime?.blocked()) {
+      return
+    }
     this.stopped = false
     this.dispatcher.start()
-    this.runtime.setMobilePushRegistrar(this)
     this.unsubscribe = this.runtime.onNotificationDispatched((event) => {
       this.dispatcher.enqueue(event)
     })
@@ -121,13 +139,23 @@ export class DesktopPushService {
   }
 
   stop(): void {
+    this.lifetime?.stop()
+    this.stopNetwork()
+    this.runtime.setMobilePushRegistrar(null)
+  }
+
+  private stopNetwork(): void {
     this.stopped = true
+    this.drain.stop()
     this.dispatcher.stop()
     this.unsubscribe?.()
     this.unsubscribe = null
     this.badgeSync.stop()
     this.runtimeRpc.setOnPushUnregisterQueued(null)
-    this.runtime.setMobilePushRegistrar(null)
+  }
+
+  private offline(): boolean {
+    return this.stopped || !!this.lifetime?.blocked()
   }
 
   test(deviceId: string): Promise<MobilePushTestResult> {
@@ -136,11 +164,14 @@ export class DesktopPushService {
       client: this.client,
       registration: device?.pushRegistration,
       isMobile: device?.scope === 'mobile',
-      active: !this.stopped && this.deliveryMode !== 'disabled'
+      active: !this.offline() && this.deliveryMode !== 'disabled'
     })
   }
 
   async register(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult> {
+    if (this.offline()) {
+      return { registered: false, reason: 'gateway_unreachable' }
+    }
     if (this.deliveryMode === 'disabled') {
       return { registered: false, reason: 'gateway_rejected' }
     }
@@ -174,15 +205,15 @@ export class DesktopPushService {
     }
     // A stable gateway ID must not inherit a delete from an earlier registration.
     for (const item of this.outbox.pending().filter((entry) => entry.deviceId === input.deviceId)) {
-      if (!(await this.deleteQueued(item.reqId, item.registrationId))) {
-        this.scheduleFlushRetry()
+      if (!(await this.drain.deleteQueued(item.reqId, item.registrationId))) {
+        this.drain.scheduleFlushRetry()
         return { registered: false, reason: 'gateway_unreachable' }
       }
     }
     if (this.registry.getDevice(input.deviceId)?.scope !== 'mobile') {
       return { registered: false, reason: 'not_mobile' }
     }
-    if (this.stopped) {
+    if (this.offline()) {
       return { registered: false, reason: 'gateway_unreachable' }
     }
     const previous = this.registry.getDevice(input.deviceId)?.pushRegistration
@@ -192,6 +223,10 @@ export class DesktopPushService {
         registered: false,
         reason: result.reason === 'unreachable' ? 'gateway_unreachable' : 'gateway_rejected'
       }
+    }
+    if (this.lifetime?.blocked()) {
+      this.outbox.enqueue({ registrationId: result.registrationId, deviceId: input.deviceId })
+      return { registered: false, reason: 'gateway_unreachable' }
     }
     const failure = storeDevicePushRegistration(this.registry, input, result.registrationId)
     if (failure) {
@@ -208,7 +243,7 @@ export class DesktopPushService {
   }
 
   coveredTokenDigests(request: PushCoverageRequest): Promise<string[]> {
-    return this.dispatcher.coveredTokenDigests(request)
+    return this.offline() ? Promise.resolve([]) : this.dispatcher.coveredTokenDigests(request)
   }
 
   async unregister(deviceId: string): Promise<{ unregistered: boolean }> {
@@ -247,87 +282,11 @@ export class DesktopPushService {
 
   /** Joining an in-flight drain still waits for the item this call queued. */
   async flushUnregisterOutbox(): Promise<void> {
-    if (this.stopped) {
+    if (this.offline()) {
       return
     }
     // Badges reach only a phone's newest row, so a removed row hands them to another one.
     this.badgeSync.request()
-    this.flushRequested = true
-    this.flushLoop ??= this.runFlushLoop()
-    await this.flushLoop
-  }
-
-  private async runFlushLoop(): Promise<void> {
-    try {
-      while (this.flushRequested && !this.stopped) {
-        // Cleared before the pass, so a delete queued mid-drain earns another one.
-        this.flushRequested = false
-        if (await this.drainPending()) {
-          this.scheduleFlushRetry()
-        } else {
-          this.retryDelayMs = OUTBOX_RETRY_BASE_MS
-        }
-      }
-    } finally {
-      // Clear ownership before the runner settles, so a late request starts a new drain.
-      this.flushLoop = null
-    }
-  }
-
-  /** Returns true when the pass left behind an item the gateway may still accept. */
-  private async drainPending(): Promise<boolean> {
-    let retryable = false
-    // Every enqueue requests a flush; the outer loop owns work added during this pass.
-    for (const item of this.outbox.pending()) {
-      try {
-        const deleted = await runKeyedSerializedOperation(
-          this.deviceOperations,
-          item.deviceId,
-          () => {
-            // Failed local removal must not delete a still-attached gateway registration.
-            if (
-              this.registry.getDevice(item.deviceId)?.pushRegistration?.registrationId ===
-              item.registrationId
-            ) {
-              return Promise.resolve(false)
-            }
-            return this.deleteQueued(item.reqId, item.registrationId)
-          }
-        )
-        if (!deleted) {
-          retryable = true
-        }
-      } catch (error) {
-        // One bad delete must not strand the rest of the queue.
-        console.warn('[push] Failed to drain the push unregister outbox:', error)
-        retryable = true
-      }
-    }
-    return retryable
-  }
-
-  private async deleteQueued(reqId: string, registrationId: string): Promise<boolean> {
-    if (!this.outbox.pending().some((item) => item.reqId === reqId)) {
-      return true
-    }
-    const deleted = await this.client.deleteDevice(registrationId)
-    if (!deleted) {
-      return false
-    }
-    this.outbox.remove(reqId)
-    return true
-  }
-
-  private scheduleFlushRetry(): void {
-    if (this.retryArmed || this.stopped) {
-      return
-    }
-    this.retryArmed = true
-    const delayMs = this.retryDelayMs
-    this.retryDelayMs = Math.min(delayMs * 2, OUTBOX_RETRY_MAX_MS)
-    this.scheduleRetry(() => {
-      this.retryArmed = false
-      void this.flushUnregisterOutbox()
-    }, delayMs)
+    await this.drain.flush()
   }
 }

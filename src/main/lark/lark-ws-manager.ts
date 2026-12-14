@@ -1,6 +1,10 @@
 // Manages 1 outbound WebSocket Long Connection per Feishu/Lark Custom App via @larksuiteoapi/node-sdk.
 import * as Lark from '@larksuiteoapi/node-sdk'
 import { larkEndpoints, type LarkRegion } from '../../shared/connector-bot-lark-contract'
+import {
+  getActiveOrcaSessionAccount,
+  onTeamCapabilitiesInvalidated
+} from '../orca-profiles/cloud-auth/active-team-capabilities'
 import { larkConnectorOn } from './lark-switch'
 import type { LarkStateStore } from './lark-state-store'
 import {
@@ -64,6 +68,7 @@ export type LarkWsManagerOptions = {
 type ManagedApp = {
   config: LarkWsAppConfig
   client: Lark.WSClient
+  stopWatching?: () => void
   state: LarkWsConnectionState
   history: LarkWsHistoryEntry[]
 }
@@ -106,6 +111,8 @@ export class LarkWsManager {
     }
     this.disconnectApp(config.appId)
 
+    const owner = getActiveOrcaSessionAccount()
+    const allowed = () => this.isEnabled() && owner === getActiveOrcaSessionAccount()
     const history = this.historyByApp.get(config.appId) ?? []
     this.historyByApp.set(config.appId, history)
 
@@ -137,6 +144,9 @@ export class LarkWsManager {
       onReconnecting: () => recordState('reconnecting'),
       onReconnected: () => recordState('connected', 'reconnected'),
       onError: (err: Error) => {
+        if (this.apps.get(config.appId)?.client !== client) {
+          return
+        }
         recordState('failed', err.message)
         this.restartAfterFailure(config, client)
       },
@@ -146,6 +156,12 @@ export class LarkWsManager {
 
     const managed: ManagedApp = { config, client, state: 'connecting', history }
     this.apps.set(config.appId, managed)
+    const current = () => this.apps.get(config.appId) === managed && allowed()
+    managed.stopWatching = onTeamCapabilitiesInvalidated(() => {
+      if (!allowed() && this.apps.get(config.appId) === managed) {
+        this.disconnectApp(config.appId)
+      }
+    })
     recordState('connecting', larkEndpoints(config.region).openApiBaseUrl)
 
     const eventDispatcher = new Lark.EventDispatcher({
@@ -153,6 +169,9 @@ export class LarkWsManager {
       logger: SILENT_SDK_LOGGER
     }).register({
       'im.message.receive_v1': (raw: unknown) => {
+        if (!current()) {
+          return
+        }
         const decoded = decodeInboundMessageEvent(config.appId, raw)
         if (!decoded) {
           return
@@ -163,23 +182,23 @@ export class LarkWsManager {
         }
         // Detach work immediately so the WS frame ACKs well inside the 3-second budget.
         void Promise.resolve()
-          .then(() => this.handlers.onMessage?.(decoded))
+          .then(() => (current() ? this.handlers.onMessage?.(decoded) : undefined))
           .catch((error: unknown) => {
             console.warn('[lark-ws] inbound message handler error', error)
           })
       },
       'card.action.trigger': async (raw: unknown) => {
         const decoded = decodeCardActionEvent(config.appId, raw)
-        if (!decoded || !this.handlers.onCardAction) {
+        if (!current() || !decoded || !this.handlers.onCardAction) {
           return undefined
         }
-        return this.runCardActionWithinBudget(decoded)
+        return this.runCardActionWithinBudget(decoded, current)
       },
       'im.chat.member.bot.added_v1': (raw: unknown) => {
         const decoded = decodeBotChatEvent(config.appId, 'added', raw)
         if (decoded) {
           void Promise.resolve()
-            .then(() => this.handlers.onBotChat?.(decoded))
+            .then(() => (current() ? this.handlers.onBotChat?.(decoded) : undefined))
             .catch(() => undefined)
         }
       },
@@ -187,14 +206,32 @@ export class LarkWsManager {
         const decoded = decodeBotChatEvent(config.appId, 'deleted', raw)
         if (decoded) {
           void Promise.resolve()
-            .then(() => this.handlers.onBotChat?.(decoded))
+            .then(() => (current() ? this.handlers.onBotChat?.(decoded) : undefined))
             .catch(() => undefined)
         }
       }
     })
 
-    await client.start({ eventDispatcher })
-    return true
+    try {
+      if (current()) {
+        await client.start({ eventDispatcher })
+      }
+    } catch (error) {
+      if (this.apps.get(config.appId) === managed) {
+        this.disconnectApp(config.appId)
+      }
+      throw error
+    }
+    if (current()) {
+      return true
+    }
+    if (this.apps.get(config.appId) === managed) {
+      this.disconnectApp(config.appId)
+    } else {
+      // An async handshake may finish after the old connection was replaced.
+      client.close({ force: true })
+    }
+    return false
   }
 
   disconnectApp(appId: string): void {
@@ -203,6 +240,7 @@ export class LarkWsManager {
       return
     }
     this.apps.delete(appId)
+    existing.stopWatching?.()
     clearTimeout(this.restartTimers.get(appId))
     this.restartTimers.delete(appId)
     existing.state = 'disconnected'
@@ -249,12 +287,13 @@ export class LarkWsManager {
   }
 
   private async runCardActionWithinBudget(
-    event: LarkCardActionEvent
+    event: LarkCardActionEvent,
+    current: () => boolean
   ): Promise<LarkCardActionResponse | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const work = Promise.resolve()
-        .then(() => this.handlers.onCardAction?.(event))
+        .then(() => (current() ? this.handlers.onCardAction?.(event) : undefined))
         .catch((error: unknown): undefined => {
           console.warn('[lark-ws] card action handler error', error)
           return undefined

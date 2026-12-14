@@ -19,7 +19,13 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     args[0] === '/proc/self/mountinfo'
       ? Promise.resolve(wslHostDriveMountInfo.text)
       : actual.readFile(...args)
-  return { ...actual, default: { ...actual, readFile }, readFile }
+  const realpath = async (path: string) => {
+    const resolved = await actual.realpath(path)
+    return wslHostDriveMountInfo.text && resolved.includes('orca-wsl-drive-rpc-')
+      ? resolved.replaceAll('\\', '/')
+      : resolved
+  }
+  return { ...actual, default: { ...actual, readFile, realpath }, readFile, realpath }
 })
 
 // End to end on a simulated WSL host: the real guard, store and RPC methods.
@@ -37,7 +43,7 @@ describe('agents-only Windows-drive folder over RPC', () => {
     await mkdir(project, { recursive: true })
     // A real checkout, so only the drive refusal can stop a folder-to-Git upgrade.
     await gitExecFileAsync(['init'], { cwd: project })
-    restore = simulateWslHostDrive(drive)
+    restore = simulateWslHostDrive(drive.replaceAll('\\', '/'))
     store = createSqliteTestStore(Store, { dataFile: join(sandbox, 'profile', 'data.json') })
     const dispatcher = new RpcDispatcher({
       runtime: new OrcaRuntimeService(store),

@@ -51,6 +51,11 @@ describe('agentStatus:getSnapshot after cold restart', () => {
   it('omits ended providerSessionOnly rows hydrated from disk while keeping active rows', async () => {
     const exitedProcess = JSON.stringify({ pid: 4001, platform: process.platform, startTime: 'a' })
     const activeProcess = JSON.stringify({ pid: 4002, platform: process.platform, startTime: 'b' })
+    agentHookServer.setHookRootEvidenceReader(async ({ paneKey, process: sender }) => {
+      const expected =
+        paneKey === PANE ? exitedProcess : paneKey === GOOD_PANE ? activeProcess : null
+      return expected && JSON.stringify(sender) === expected ? { verdict: 'root' } : undefined
+    })
     const startSession = async (
       paneKey: string,
       tabId: string,

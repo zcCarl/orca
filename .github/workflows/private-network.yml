@@ -1,0 +1,26 @@
+name: Private network inventory
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node cloud/deploy/vps/verify-network-targets.mjs
+      - run: node cloud/deploy/vps/verify-network-inventory.mjs
+      - run: node cloud/deploy/vps/network-inventory.mjs

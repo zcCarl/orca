@@ -1,0 +1,153 @@
+x-service: &service
+  user: '${SERVICE_UID:?}:${SERVICE_UID:?}'
+  init: true
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  networks: [backend, egress]
+  stop_grace_period: 25s
+  logging:
+    options: {max-size: 10m, max-file: '4'}
+x-health: &health
+  test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8080/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 15s
+  timeout: 6s
+  retries: 4
+  start_period: 20s
+x-api: &api
+  <<: *service
+  image: '${COMPOSE_PROJECT_NAME:?}-api:${PRIVATE_TAG:-local}'
+  environment:
+    DATABASE_URL: 'postgresql://orca_api:${API_DB_PASSWORD:?}@db:5432/orca_api'
+    PRIVATE_OBJECTS: /srv/objects
+    PRIVATE_RELEASES: /srv/releases
+    PRIVATE_USAGE_ENABLED: '${PRIVATE_USAGE_ENABLED:-false}'
+    PRIVATE_PUSH_ENABLED: '${PRIVATE_PUSH_ENABLED:-false}'
+  volumes:
+    - ${PRIVATE_DIR:?}/api:/run/private:ro
+    - ${PRIVATE_DIR:?}/objects:/srv/objects
+    - ${PRIVATE_DIR:?}/releases:/srv/releases:ro
+services:
+  db:
+    image: 'postgres:18-alpine@sha256:${PRIVATE_PG_SHA256:?}'
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      POSTGRES_USER: private_admin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: '${PG_ADMIN_PASSWORD:?}'
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --data-checksums'
+      API_DB_PASSWORD: '${API_DB_PASSWORD:?}'
+      RELAY_DB_PASSWORD: '${RELAY_DB_PASSWORD:?}'
+      PUSH_DB_PASSWORD: '${PUSH_DB_PASSWORD:?}'
+    command: [postgres, -c, wal_level=replica, -c, archive_mode=on, -c, archive_timeout=300s, -c, 'archive_command=test -f /var/lib/postgresql/archive/%f || (mkdir -p /var/lib/postgresql/archive && cp %p /var/lib/postgresql/archive/%f.tmp && mv /var/lib/postgresql/archive/%f.tmp /var/lib/postgresql/archive/%f)']
+    volumes:
+      - database:/var/lib/postgresql
+      - pg-socket:/var/run/postgresql
+      - ./roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready -h 127.0.0.1 -U private_admin -d postgres &&
+          psql -XAt -U private_admin -d postgres -c
+          "SELECT count(*) FROM pg_database d JOIN pg_roles r ON d.datdba=r.oid
+          WHERE d.datname=r.rolname AND d.datname IN ('orca_api','orca_relay','orca_push') AND r.rolcanlogin"
+          | grep -qx 3
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  physical:
+    image: 'postgres:18-alpine@sha256:${PRIVATE_PG_SHA256:?}'
+    profiles: [ops]
+    user: postgres
+    network_mode: none
+    working_dir: /tmp
+    volumes: ['pg-socket:/var/run/postgresql:ro']
+    entrypoint: [/bin/sh, -ec]
+    command: ['pg_basebackup "$$@" && tar -cf - -C base .', backup]
+  api:
+    <<: *api
+    build: {context: ../.., dockerfile: apps/private-api/Dockerfile}
+    healthcheck: *health
+    depends_on: {db: {condition: service_healthy}}
+  worker:
+    <<: *api
+    env_file: ['${PRIVATE_DIR:?}/worker.env']
+    command: [node, apps/private-api/dist/index.js, worker]
+    depends_on: {api: {condition: service_healthy}}
+  relay:
+    <<: *service
+    build: {context: ../.., dockerfile: apps/relay/Dockerfile}
+    image: '${COMPOSE_PROJECT_NAME:?}-relay:${PRIVATE_TAG:-local}'
+    depends_on: {api: {condition: service_healthy}}
+    networks: [backend]
+    environment:
+      ORCA_RELAY_DEPLOYMENT: vps
+      ORCA_RELAY_ROLE: combined
+      ORCA_RELAY_PUBLIC_URL: 'https://relay.${PRIVATE_DOMAIN:?}'
+      ORCA_RELAY_CELL_URL: 'https://relay.${PRIVATE_DOMAIN:?}'
+      ORCA_RELAY_AUTH_ISSUER: 'https://cloud.${PRIVATE_DOMAIN:?}'
+      ORCA_RELAY_JWKS_URL: 'http://api:8080/.well-known/jwks.json'
+      ORCA_RELAY_CELL_CAPACITY: '${RELAY_CAPACITY:-900}'
+      ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: '${ASSIGNMENT_KEY:?}'
+      DATABASE_URL: 'postgresql://orca_relay:${RELAY_DB_PASSWORD:?}@db:5432/orca_relay'
+    volumes: ['${PRIVATE_DIR:?}/relay:/run/private:ro']
+    healthcheck: *health
+  operator:
+    <<: *service
+    profiles: [ops]
+    restart: 'no'
+    networks: [backend]
+    image: '${COMPOSE_PROJECT_NAME:?}-api:${PRIVATE_TAG:-local}'
+    volumes:
+      - ${PRIVATE_DIR:?}/operator:/run/operator:ro
+      - ./operator.mjs:/app/operator.mjs:ro
+    entrypoint: [node, operator.mjs]
+    command: [status]
+  push:
+    <<: *service
+    profiles: [push]
+    build: {context: ../.., dockerfile: apps/push/Dockerfile}
+    image: '${COMPOSE_PROJECT_NAME:?}-push:${PRIVATE_TAG:-local}'
+    depends_on: {db: {condition: service_healthy}}
+    env_file: ['${PRIVATE_DIR:?}/push.env']
+    environment:
+      ORCA_PUSH_PUBLIC_URL: 'https://push.${PRIVATE_DOMAIN:?}'
+      ORCA_PUSH_DATABASE_URL: 'postgresql://orca_push:${PUSH_DB_PASSWORD:?}@db:5432/orca_push'
+    volumes: ['${PRIVATE_DIR:?}/push:/run/private:ro']
+    healthcheck: *health
+  catalog:
+    <<: *service
+    build: {context: ., dockerfile: catalog.Dockerfile}
+    image: '${COMPOSE_PROJECT_NAME:?}-catalog:${PRIVATE_TAG:-local}'
+    networks: [backend]
+    volumes: ['${PRIVATE_DIR:?}/catalogs:/srv/catalogs:ro']
+    mem_limit: 640m
+    pids_limit: 64
+    healthcheck: *health
+  edge:
+    image: 'caddy:2-alpine@sha256:${PRIVATE_CADDY_SHA256:?}'
+    restart: unless-stopped
+    depends_on: {api: {condition: service_healthy}, relay: {condition: service_healthy}}
+    networks: [backend,egress]
+    environment:
+      PRIVATE_SITE_SCHEME: 'http://'
+      PRIVATE_EDGE_BIND: 'bind 127.0.0.1'
+      PRIVATE_DOMAIN: '${PRIVATE_DOMAIN:?}'
+      CONTENT_DOMAIN: '${CONTENT_DOMAIN:?}'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../apps/private-console/dist:/srv/console:ro
+      - certificates:/data
+      - caddy-config:/config
+networks:
+  backend: {internal: true}
+  egress: {}
+volumes:
+  database: {}
+  pg-socket: {}
+  certificates: {}
+  caddy-config: {}

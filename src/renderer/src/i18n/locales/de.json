@@ -1,4 +1,10 @@
 {
+  "privateCloud": {
+    "support": "Support",
+    "share": {
+      "access": "Neue Links sind privat. Zugriff und Versionen verwaltest du in der privaten Konsole."
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Verbinde dich mit dem SSH-Host dieses Arbeitsbereichs und versuche es erneut.",
     "sshUnavailable": "Der Terminalstart ist auf diesem SSH-Host nicht verfügbar. Öffne ein Terminal im Arbeitsbereich und starte den Agenten dort.",

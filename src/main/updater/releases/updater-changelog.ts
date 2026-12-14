@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { resourceText } from './private-feed'
 import { net } from 'electron'
 import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { compareVersions } from './updater-fallback'
@@ -10,7 +12,7 @@ type ChangelogEntry = {
   releaseNotesUrl: string
 }
 
-const CHANGELOG_URL = 'https://orca.dev/changelog'
+const CHANGELOG_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/changelog`
 
 function isValidEntry(entry: ChangelogEntry): boolean {
   return (
@@ -29,9 +31,11 @@ export async function fetchChangelog(
   incomingVersion: string,
   localVersion: string
 ): Promise<ChangelogData | null> {
-  const res = await net.fetch('https://orca.dev/whats-new/changelog.json', {
-    signal: AbortSignal.timeout(5000)
-  })
+  const res = privateOrigins
+    ? new Response(await resourceText('changelog.json', 1024 * 1024, AbortSignal.timeout(5000)))
+    : await net.fetch('https://orca.dev/whats-new/changelog.json', {
+        signal: AbortSignal.timeout(5000)
+      })
   if (!res.ok) {
     return null
   }
@@ -41,6 +45,19 @@ export async function fetchChangelog(
     return null
   }
   const entries = json as ChangelogEntry[]
+  if (
+    privateOrigins &&
+    entries.some(
+      (e) =>
+        !e ||
+        !isValidEntry(e) ||
+        [e.mediaUrl, e.releaseNotesUrl].some(
+          (url) => url && !url.startsWith(`${privateOrigins?.distribution}/`)
+        )
+    )
+  ) {
+    return null
+  }
 
   const localIndex = entries.findIndex((e) => e.version === localVersion)
 

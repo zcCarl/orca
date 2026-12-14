@@ -1,0 +1,19 @@
+services:
+  edge:
+    user: '${SERVICE_UID:?}:${PRIVATE_PROXY_GID:?}'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      PRIVATE_SITE_SCHEME: 'http://'
+      PRIVATE_EDGE_BIND: 'bind unix//run/orca-edge/http.sock|0660'
+      PRIVATE_EDGE_SOURCE: socket_source
+      XDG_CONFIG_HOME: /tmp/config
+      XDG_DATA_HOME: /tmp/data
+    volumes:
+      - type: bind
+        source: ${PRIVATE_SOCKET_DIR:?}
+        target: /run/orca-edge
+        bind:
+          create_host_path: false

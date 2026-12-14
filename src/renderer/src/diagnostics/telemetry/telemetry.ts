@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../shared/private-cloud/instance'
 // Typed renderer-side wrapper around the preload bridge: gives call sites EventMap type safety, while main stays the single validator.
 // Security invariant: the renderer bundles no PostHog SDK — the sole client lives in main, off the renderer's attack surface.
 
@@ -11,7 +12,7 @@ import { utcDayIndex } from '../../../../shared/telemetry/telemetry-day'
 import '../../../../shared/agent-status/identity/agent-kind'
 
 // Single source-of-truth for the privacy doc URL so FirstLaunchBanner and PrivacyPane can't drift.
-export const PRIVACY_URL = 'https://orca.dev/docs/telemetry'
+export const PRIVACY_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/docs/telemetry`
 
 let lastTerminalUserInputAt: number | null = null
 

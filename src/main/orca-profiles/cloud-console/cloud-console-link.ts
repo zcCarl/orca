@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
 // Opens the web console in the system browser through a single-use ticket URL from auth, so the
 // browser lands signed in; on any failure the console opens without one and asks for a sign-in.
 // The ticket is never logged or kept.
@@ -28,6 +29,7 @@ export function cloudConsoleOrigin(
   allowLoopbackHttp: boolean
 ): string {
   return (
+    privateOrigins?.console ??
     cleanCloudServiceOrigin(env.ORCA_CLOUD_CONSOLE_URL, allowLoopbackHttp) ??
     new URL(config.apiBaseUrl).origin
   )
@@ -88,7 +90,8 @@ async function mintTicket(
   const orgId = active.profile.cloud.activeOrgId
   let consoleOrigin: string | null = null
   const result = await runWithFreshOrcaCloudSession(config, active, userDataPath, (session) => {
-    consoleOrigin = cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
+    consoleOrigin =
+      privateOrigins?.console ?? cleanCloudServiceOrigin(session.capabilities.consoleOrigin, false)
     return requestCloudConsoleTicket(
       config,
       session,

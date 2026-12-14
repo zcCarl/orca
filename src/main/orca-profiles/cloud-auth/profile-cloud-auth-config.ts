@@ -1,3 +1,4 @@
+import { privateInstanceExpired, privateOrigins } from '../../../shared/private-cloud/instance'
 import {
   cleanCloudServiceUrl as cleanUrl,
   cleanCloudServiceOrigin as cleanOrigin
@@ -43,7 +44,22 @@ export function getOrcaCloudAuthConfig(
   managed: boolean = isDeviceManaged()
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
-  const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
+  if (privateInstanceExpired()) {
+    return {
+      configured: false,
+      setupMessage:
+        'Private cloud configuration expired. Reconnect and restart after a signed update.'
+    }
+  }
+  const effectiveEnv: NodeJS.ProcessEnv = privateOrigins
+    ? {
+        ORCA_CLOUD_API_URL: privateOrigins.auth,
+        ORCA_RELAY_URL: privateOrigins.relay,
+        ORCA_CLOUD_CLIENT_ID: PRODUCTION_CLIENT_ID
+      }
+    : packaged && managed
+      ? {}
+      : env
   // Plain HTTP token endpoints are development-only.
   const allowLoopbackHttp = !packaged
   const cleanEndpointUrl = (value: string | undefined): string | null =>
@@ -57,6 +73,13 @@ export function getOrcaCloudAuthConfig(
       : null
   const clientId =
     effectiveEnv.ORCA_CLOUD_CLIENT_ID?.trim() || (packaged ? PRODUCTION_CLIENT_ID : undefined)
+  if (
+    privateOrigins &&
+    (apiBaseUrl !== privateOrigins.auth ||
+      cleanOrigin(effectiveEnv.ORCA_RELAY_URL, false) !== privateOrigins.relay)
+  ) {
+    return { configured: false, setupMessage: 'Invalid private cloud service origins.' }
+  }
   if (!apiBaseUrl || !clientId) {
     return {
       configured: false,
@@ -118,7 +141,10 @@ export function allowsPlaintextOrcaCloudSession(
   packaged: boolean = isPackagedOrcaBuild()
 ): boolean {
   return (
-    env.ORCA_CLOUD_ALLOW_PLAINTEXT_SESSION === '1' && env.NODE_ENV !== 'production' && !packaged
+    !privateOrigins &&
+    env.ORCA_CLOUD_ALLOW_PLAINTEXT_SESSION === '1' &&
+    env.NODE_ENV !== 'production' &&
+    !packaged
   )
 }
 
@@ -126,5 +152,7 @@ export function isOrcaCloudDevAuthEnabled(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedOrcaBuild()
 ): boolean {
-  return env.ORCA_CLOUD_DEV_AUTH === '1' && env.NODE_ENV !== 'production' && !packaged
+  return (
+    !privateOrigins && env.ORCA_CLOUD_DEV_AUTH === '1' && env.NODE_ENV !== 'production' && !packaged
+  )
 }

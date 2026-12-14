@@ -1186,6 +1186,7 @@
     "project.deleteSecretBinding",
     "project.list",
     "project.listSecretBindings",
+    "project.report",
     "project.setSecretBinding",
     "project.update",
     "projectGroup.checkHooks",

@@ -23,6 +23,7 @@ import type {
 import { pairingAuthorizationForContext } from './pairing/relay-pairing-authorization'
 import { deriveRelayHostId } from './director/relay-http-client'
 import { RelayDemandLedger } from './demand/relay-demand-ledger'
+import { RelayDemandTimers } from './demand/relay-demand-timers'
 import { createRelayRegionPreferenceReader } from './region-selection/relay-region-preference-reader'
 import { createRelayNetworkRoutes } from './relay-network-routes'
 
@@ -34,8 +35,6 @@ type DesktopRelayServiceOptions = {
   onStatus: MobileRelayStatusPublisher
 }
 
-// Revive dead brokers lacking retry timers (sleep/token expiry) without requiring user Retry.
-const RELAY_LIVENESS_INTERVAL_MS = 5 * 60_000
 // Phone readiness budgets are shorter so replies arrive before their deadline.
 const PAIRING_MINT_READINESS_WAIT_MS = 20_000
 const PHONE_REQUEST_READINESS_WAIT_MS = 10_000
@@ -45,8 +44,7 @@ export class DesktopRelayService {
   private readonly revokeOutbox: RelayRevokeOutbox
   private readonly runtimeRpc: OrcaRuntimeRpcServer
   private readonly demandLedger: RelayDemandLedger
-  private demandExpiryTimer: ReturnType<typeof setTimeout> | null = null
-  private livenessTimer: ReturnType<typeof setInterval> | null = null
+  private readonly timers = new RelayDemandTimers()
   private stopped = false
 
   constructor(options: DesktopRelayServiceOptions) {
@@ -65,6 +63,7 @@ export class DesktopRelayService {
     })
     const regionPreference = createRelayRegionPreferenceReader(options)
     this.coordinator = new RelayAuthCoordinator({
+      onInstanceExpired: () => this.stopTimers(),
       readContext: (authOrigin) =>
         readRelayAuthContext(options.authConfig, options.userDataPath, authOrigin),
       hasDemand: ({ identity }) => this.demandLedger.hasDemand(relayIdentityKey(identity)),
@@ -109,10 +108,7 @@ export class DesktopRelayService {
 
   fenceAndCloseNow(hostCloseReason?: RelayHostCloseReason): void {
     // Hard sign-out fences must stop ticks until the next auth mutation re-arms demand.
-    if (this.livenessTimer) {
-      clearInterval(this.livenessTimer)
-      this.livenessTimer = null
-    }
+    this.timers.stopLiveness()
     this.coordinator.fenceAndCloseNow(hostCloseReason)
   }
 
@@ -239,16 +235,13 @@ export class DesktopRelayService {
   }
 
   stop(): void {
-    this.stopped = true
-    if (this.demandExpiryTimer) {
-      clearTimeout(this.demandExpiryTimer)
-      this.demandExpiryTimer = null
-    }
-    if (this.livenessTimer) {
-      clearInterval(this.livenessTimer)
-      this.livenessTimer = null
-    }
+    this.stopTimers()
     this.coordinator.stop()
+  }
+
+  private stopTimers(): void {
+    this.stopped = true
+    this.timers.stop()
   }
 
   private async flushRevokeOutbox(broker: RelaySessionBroker): Promise<void> {
@@ -313,19 +306,11 @@ export class DesktopRelayService {
     if (this.stopped) {
       return
     }
-    if (!this.livenessTimer) {
-      this.livenessTimer = setInterval(() => this.ensureLive(), RELAY_LIVENESS_INTERVAL_MS)
-    }
-    if (this.demandExpiryTimer) {
-      clearTimeout(this.demandExpiryTimer)
-      this.demandExpiryTimer = null
-    }
+    this.timers.refresh(() => this.ensureLive())
     this.coordinator.reconcile()
-    const expiresAt = this.demandLedger.nextPendingExpiry()
-    if (expiresAt !== null) {
-      // Expired unscanned invites must release standing control even without a surviving renderer.
-      const delay = Math.max(1, expiresAt - Date.now() + 1)
-      this.demandExpiryTimer = setTimeout(() => this.refreshDemand(), delay)
+    if (this.stopped) {
+      return
     }
+    this.timers.scheduleExpiry(this.demandLedger.nextPendingExpiry(), () => this.refreshDemand())
   }
 }

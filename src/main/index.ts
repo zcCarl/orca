@@ -1,3 +1,4 @@
+import { privateCloud } from '../shared/private-cloud/instance'
 import { app, clipboard, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
@@ -234,6 +235,11 @@ if (preflightReady) {
   void app.whenReady().then(async () => {
     try {
       await wslHostsGateReady
+      if (privateCloud) {
+        await (
+          await import('./startup/private-instance')
+        ).startPrivateInstance(app.getPath('userData'))
+      }
       await initializeMainProcessReady({
         openMainWindow,
         handleMacAppActivation

@@ -1,3 +1,4 @@
+import { operatorListener } from './authentication/vps-operator.js'
 import type { Socket } from 'node:net'
 import {
   formatAssignmentInventorySnapshot,
@@ -84,7 +85,7 @@ const {
   shadowSeatPoller
 } = createRelayServer(config, database, { cellFlags: cellFlagChannel?.applied, edgeControl })
 // Cloud Run sets K_SERVICE; GCE cells and local runs skip the metadata read.
-if (process.env.K_SERVICE) {
+if (!config.vps && process.env.K_SERVICE) {
   void readCloudRunInstanceZone().then((zone) => observability.setInstanceZone(zone))
   observability.setTcpCounterReader(() => readSandboxTcpCounters())
 }
@@ -166,8 +167,7 @@ const heartbeat = startCellHeartbeat(config, {
     const counts = runtimeCounts()
     return {
       totalConnections: snapshot?.physicalConnections ?? counts.totalConnections,
-      inFlightConnections:
-        snapshot?.inFlightConnections ?? counts.inFlightConnections ?? 0,
+      inFlightConnections: snapshot?.inFlightConnections ?? counts.inFlightConnections ?? 0,
       reservedConnectionUnits:
         snapshot?.reservedConnectionUnits ?? counts.reservedConnectionUnits ?? 0,
       enforcedConnectionUnits:
@@ -189,6 +189,13 @@ server.on('connection', (socket: Socket) => {
   openSockets.add(socket)
   socket.once('close', () => openSockets.delete(socket))
 })
+const operator = config.vps
+  ? operatorListener(process.env.ORCA_RELAY_VPS_TLS_DIR ?? '/run/private', config, {
+      sessions,
+      runtimeCounts,
+      ready
+    }).listen(8443)
+  : null
 server.listen(config.port, () => {
   console.log(`[orca-relay] listening on ${config.publicUrl} (port ${config.port})`)
 })
@@ -233,6 +240,7 @@ const shutdown = (): void => {
   shadowSeatPoller?.stop()
   cellFlagChannel?.stop()
   edgeControl?.stop()
+  operator?.close()
   sessions.drain(0)
   server.close(() => void closeDatabaseAndExit(shutdownStartedAt).catch(() => undefined))
 }

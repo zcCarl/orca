@@ -1,6 +1,6 @@
 // Per-bot encrypted credential store for local Telegram bots (~/.orca/telegram/bots.enc).
 import { chmod, mkdir, readFile, unlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { integrationHome } from '../credentials/integration-home'
 import { dirname, join } from 'node:path'
 import * as z from 'zod'
 import {
@@ -67,7 +67,7 @@ export type TelegramBotCredentialInput = Omit<TelegramBotCredential, 'updatedAt'
 export type TelegramBotCredentialPatch = Partial<Omit<TelegramBotCredential, 'telegramBotId'>>
 
 export function defaultTelegramCredentialStorePath(): string {
-  return join(homedir(), '.orca', 'telegram', 'bots.enc')
+  return join(integrationHome(), 'telegram', 'bots.enc')
 }
 
 function isEnoentError(error: unknown): boolean {

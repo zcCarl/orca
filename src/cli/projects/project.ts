@@ -106,6 +106,15 @@ function resolveSetupPathArgument(
 }
 
 export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
+  'project report': async ({ flags, client, json }) => {
+    const result = await client.call<{ projectId: string; status: string }>('project.report', {
+      projectId: getRequiredStringFlag(flags, 'project'),
+      serviceId: getRequiredStringFlag(flags, 'service'),
+      principalKind: getRequiredStringFlag(flags, 'principal-kind'),
+      principalId: getRequiredStringFlag(flags, 'principal-id')
+    })
+    printResult(result, json, ({ projectId, status }) => `${projectId}: ${status}`)
+  },
   'project list': async ({ client, json }) => {
     const result = await client.call<{ projects: Project[] }>('project.list')
     printResult(result, json, formatProjectList)

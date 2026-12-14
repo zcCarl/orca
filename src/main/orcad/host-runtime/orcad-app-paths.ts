@@ -1,3 +1,4 @@
+import { instanceHome } from '../../../shared/private-cloud/instance-home'
 // Return real Node-host paths or throw: plausible catch-all directories can be forked as executables.
 import { realpathSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -17,10 +18,10 @@ function env(name: string): string | null {
 export function resolveUserDataPath(): string {
   const explicit = env('ORCA_USER_DATA')
   if (explicit) {
-    return explicit
+    return instanceHome(explicit)
   }
   const xdg = env('XDG_DATA_HOME')
-  return xdg ? join(xdg, 'Orca') : join(homedir(), '.orca')
+  return instanceHome(xdg ? join(xdg, 'Orca') : join(homedir(), '.orca'))
 }
 
 function resolveAppDataPath(): string {

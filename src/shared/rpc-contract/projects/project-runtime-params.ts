@@ -8,6 +8,16 @@ import {
   parseExecutionHostId
 } from '../../execution-host/execution-host'
 
+export const ProjectReportRequest = lazyZodSchema(() => {
+  const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
+  return z.strictObject({
+    projectId: id,
+    principalKind: z.enum(['user-workspace', 'bot', 'snapshot-build']),
+    principalId: id,
+    serviceId: id
+  })
+})
+
 export const ProjectProviderIdentity = lazyZodSchema(() =>
   z.object({
     provider: z.literal('github'),

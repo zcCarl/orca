@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { PUSH_DEFAULTS } from '@orca-cloud/push-contract/push-limits'
 import { z } from 'zod'
 
@@ -40,6 +41,7 @@ const EnvSchema = z.object({
 export type ApnsCredentials = { keyPem: string; keyId: string; teamId: string }
 
 export type PushConfig = {
+  privateDeployment?: boolean
   mode: 'active' | 'validation'
   port: number
   publicUrl: string
@@ -85,6 +87,10 @@ function readApnsCredentials(parsed: z.infer<typeof EnvSchema>): ApnsCredentials
 }
 
 export function loadPushConfig(env: NodeJS.ProcessEnv = process.env): PushConfig {
+  const privateDeployment = env.ORCA_PUSH_DEPLOYMENT === 'vps'
+  if (env.ORCA_PUSH_DEPLOYMENT && !privateDeployment) throw new Error('unknown_push_deployment')
+  if (privateDeployment && env.ORCA_PUSH_APNS_KEY_ID && !env.ORCA_PUSH_APNS_KEY)
+    env = { ...env, ORCA_PUSH_APNS_KEY: readFileSync('/run/private/apns.p8', 'utf8') }
   const parsed = EnvSchema.parse(
     Object.fromEntries(
       Object.entries(env).map(([key, value]) => [
@@ -93,7 +99,26 @@ export function loadPushConfig(env: NodeJS.ProcessEnv = process.env): PushConfig
       ])
     )
   )
+  if (privateDeployment) {
+    if (
+      !parsed.ORCA_PUSH_DATABASE_URL ||
+      /^com\.stably\.orca\.mobile(\.|$)/.test(parsed.ORCA_PUSH_APNS_TOPIC) ||
+      parsed.ORCA_PUSH_FCM_PROJECT_ID === 'onorca-cloud' ||
+      /(^|\.)(onorca|orca)\.dev\.?$/.test(new URL(parsed.ORCA_PUSH_PUBLIC_URL).hostname)
+    )
+      throw new Error('private_push_identity_required')
+    const firebase = JSON.parse(
+      readFileSync(env.GOOGLE_APPLICATION_CREDENTIALS ?? '/run/private/firebase.json', 'utf8')
+    )
+    if (
+      firebase.type !== 'service_account' ||
+      firebase.project_id !== parsed.ORCA_PUSH_FCM_PROJECT_ID ||
+      !env.GOOGLE_APPLICATION_CREDENTIALS
+    )
+      throw new Error('private_firebase_project_mismatch')
+  }
   return {
+    ...(privateDeployment ? { privateDeployment } : {}),
     mode: parsed.ORCA_PUSH_MODE,
     port: parsed.PORT,
     publicUrl: canonicalOrigin(parsed.ORCA_PUSH_PUBLIC_URL, 'ORCA_PUSH_PUBLIC_URL'),

@@ -17,27 +17,11 @@ import {
 } from './relay-readiness'
 import { RelayRetrySchedule } from './relay-retry-schedule'
 import { RelayLingerTimer } from './relay-linger-timer'
+import { PrivateInstanceDeadline } from '../../../startup/private-instance-deadline'
 import type { CoordinatedRelayBroker, RelayReadiness } from './relay-coordinated-broker'
 import { authLossCloseReason, relayIdentityKey, type RelayAuthContext } from './relay-auth-identity'
 
-type RelayAuthCoordinatorOptions = {
-  readContext: (authOrigin?: string) => Promise<RelayAuthContext | null>
-  hasDemand?: (context: RelayAuthContext) => boolean
-  openBroker: (input: {
-    context: RelayAuthContext
-    isCurrent: () => boolean
-    refreshAccessToken: (authOrigin?: string) => Promise<RelayAccessTokenRefresh>
-  }) => Promise<CoordinatedRelayBroker>
-  onStatus: RelayStatus.MobileRelayStatusPublisher
-  lingerMs?: number
-  random?: () => number
-}
-
-type BrokerOwnership = {
-  identityKey: string
-  broker: CoordinatedRelayBroker | null
-  valid: boolean
-}
+import type { BrokerOwnership, RelayAuthCoordinatorOptions } from './relay-coordinator-options'
 
 export class RelayAuthCoordinator {
   private authEpoch = 0
@@ -49,6 +33,10 @@ export class RelayAuthCoordinator {
   private unavailable: Omit<RelayUnavailable, 'retryAt'> = { reason: 'control_not_active' }
   private readonly readinessWaiters = new RelayReadinessWaiters()
   private stopped = false
+  private readonly instanceTimer = new PrivateInstanceDeadline(() => {
+    this.stop()
+    this.options.onInstanceExpired?.()
+  })
 
   constructor(private readonly options: RelayAuthCoordinatorOptions) {
     this.retry = new RelayRetrySchedule(options.random)
@@ -59,6 +47,9 @@ export class RelayAuthCoordinator {
   }
 
   private beginReconcile(resetRetry: boolean, expectedIdentityKey?: string): void {
+    if (!this.stopped) {
+      this.instanceTimer.arm()
+    }
     if (this.stopped) {
       return
     }
@@ -165,6 +156,7 @@ export class RelayAuthCoordinator {
 
   stop(): void {
     this.stopped = true
+    this.instanceTimer.cancel()
     this.fenceAndCloseNow()
   }
 

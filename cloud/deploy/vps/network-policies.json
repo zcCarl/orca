@@ -1,0 +1,116 @@
+{
+  "copy": {
+    "purpose": "翻译、示例与非运行时测试向量",
+    "source": "静态文案、演示地址和样例仓库",
+    "trigger": "展示、生成示例或开发验收",
+    "replacement": "不应自动发起请求；可点击地址由私有配置提供"
+  },
+  "provider": {
+    "purpose": "用户接入的开发工具和第三方服务",
+    "source": "用户配置或明确选择的服务提供方",
+    "trigger": "启用集成、读取项目或调用工具",
+    "replacement": "直接使用用户授权的服务，不转发给官方"
+  },
+  "auth": {
+    "purpose": "账号、设备审批与组织控制台",
+    "source": "签名 auth/console，受限回环回调",
+    "trigger": "登录、审批、刷新、退出",
+    "replacement": "私有 API 与控制台"
+  },
+  "relay": {
+    "purpose": "主机配对与远程连接",
+    "source": "签名 relay 与已配对主机",
+    "trigger": "分配、配对、重连、保活",
+    "replacement": "VPS Relay 或直连"
+  },
+  "push": {
+    "purpose": "设备通知",
+    "source": "签名 push 和实例持有的移动项目",
+    "trigger": "注册、通知、注销",
+    "replacement": "自建 Push 和自有 APNs/FCM"
+  },
+  "connector": {
+    "purpose": "平台集成及自动化事件",
+    "source": "签名 connector 与配置的平台 API",
+    "trigger": "授权、Webhook、订阅、回复",
+    "replacement": "私有 Connector 或用户授权的平台"
+  },
+  "share": {
+    "purpose": "分享、附件与安装",
+    "source": "实例 share/content 或显式用户内容",
+    "trigger": "创建、预览、接收、撤销",
+    "replacement": "私有分享站点与独立内容域"
+  },
+  "distribution": {
+    "purpose": "程序和运行时分发",
+    "source": "签名 distribution 和校验过的发行条目",
+    "trigger": "检查更新、首装、升级与恢复",
+    "replacement": "私有发行站，拒绝回落上游"
+  },
+  "plugins": {
+    "purpose": "插件目录、策略与安装",
+    "source": "实例目录、签名策略和核准的插件仓库",
+    "trigger": "发现、安装、刷新、撤销",
+    "replacement": "私有 Git 目录、镜像与禁用列表"
+  },
+  "support": {
+    "purpose": "帮助、反馈及诊断",
+    "source": "签名 support/distribution",
+    "trigger": "打开帮助、提交反馈或用户启用诊断",
+    "replacement": "自建支持服务、文档或关闭"
+  },
+  "identity": {
+    "purpose": "项目服务身份",
+    "source": "实例 projectOidc 和明确配置的受众",
+    "trigger": "项目授权、签发、在线校验",
+    "replacement": "自建项目 OIDC 与业务验证端"
+  },
+  "build": {
+    "purpose": "构建、开发工具和安装元数据",
+    "source": "构建配置、依赖源或上游发布脚本",
+    "trigger": "构建、CI 或运维显式调用",
+    "replacement": "隔离构建注入实例，禁用上游发布任务"
+  },
+  "client": {
+    "purpose": "本地客户端与外部资源交互",
+    "source": "用户指定的地址、项目配置或本机服务",
+    "trigger": "用户打开项目、浏览或执行工具",
+    "replacement": "用户选择的服务或本地处理，不代理至官方"
+  },
+  "instance": {
+    "purpose": "实例绑定与自建服务路由",
+    "source": "受信任的发行配置和私有部署配置",
+    "trigger": "引导、配置更新及服务请求",
+    "replacement": "自建实例的精确来源"
+  },
+  "local-acceptance": {
+    "purpose": "隔离测试主机的安装、复用与启动",
+    "source": "断网容器中的回环 SSH 测试端口与临时固定公钥",
+    "trigger": "开发人员显式运行部署验收",
+    "replacement": "仅连接本机合成 SSH 服务，不访问外网"
+  },
+  "database": {
+    "purpose": "数据库选主与服务通知",
+    "source": "运维指定的数据库连接配置",
+    "trigger": "实例服务启动、订阅与重连",
+    "replacement": "自建私网 PostgreSQL，不映射公网端口"
+  },
+  "direct-channel": {
+    "purpose": "飞书、Lark、Telegram 本地渠道",
+    "source": "用户授权的平台应用、地区 API 与本地配置",
+    "trigger": "注册、连接、接收事件或发送消息",
+    "replacement": "直连平台；自建实例仅下发飞书权限，不代理本地应用凭据"
+  },
+  "relay-managed": {
+    "purpose": "上游托管 Relay 的区域、身份及控制标记",
+    "source": "托管运行时元数据和管理端点",
+    "trigger": "上游托管模式的实例启动与管理",
+    "replacement": "单 VPS 固定 combined，不配置托管实例身份或托管控制面"
+  },
+  "ingress": {
+    "purpose": "独占或共用主机入口与反向代理",
+    "source": "本实例域名、受管的域名与路径清单及显式选择的 Compose 模式",
+    "trigger": "部署、升级和外部 HTTPS / WSS 请求",
+    "replacement": "共用机仅通过私有 Unix 套接字接入，不发布端口；独占机须显式选择"
+  }
+}

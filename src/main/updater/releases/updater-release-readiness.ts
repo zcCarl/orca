@@ -1,3 +1,6 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { privateReleaseUrl } from '../../../shared/private-cloud/releases'
+import { requireAsset, readPrivateAsset } from './private-feed'
 import { net } from 'electron'
 import { parse } from 'yaml'
 import {
@@ -15,6 +18,9 @@ const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/downlo
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
+  if (privateOrigins) {
+    return privateReleaseUrl(tag)
+  }
   return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag)}`
 }
 
@@ -82,6 +88,13 @@ export function requestReleaseHead(
     return Promise.resolve(null)
   }
   return new Promise((resolve) => {
+    if (privateOrigins) {
+      if (!assetUrl.startsWith(`${privateOrigins.distribution}/releases/`)) {
+        resolve(null)
+        return
+      }
+      redirect = 'manual'
+    }
     const request = net.request({ method: 'HEAD', url: assetUrl, redirect })
     let settled = false
     const onAbort = (): void => {
@@ -132,6 +145,24 @@ async function getReleaseAssetReadiness(
 ): Promise<ReleaseReadiness> {
   if (signal?.aborted) {
     return 'unavailable'
+  }
+  if (privateOrigins) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,175}$/.test(assetName)) {
+      return 'not-ready'
+    }
+    try {
+      const url = privateReleaseUrl(tag, assetName)
+      await requireAsset(
+        url,
+        signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)])
+          : AbortSignal.timeout(FETCH_TIMEOUT_MS)
+      )
+      const head = await requestReleaseHead(url, 'manual', signal)
+      return head?.statusCode === 200 && !head.redirectUrl ? 'ready' : 'not-ready'
+    } catch {
+      return 'unavailable'
+    }
   }
   const key = `${tag}\0${assetName}\0${forceManualRedirect ? 1 : 0}`
   const existing = inFlightAssetHeads.get(key)
@@ -220,7 +251,16 @@ export async function getPlatformManifestStatus(
     const fetchSignal = signal
       ? AbortSignal.any([AbortSignal.timeout(FETCH_TIMEOUT_MS), signal])
       : AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    const res = await net.fetch(manifestUrl, { signal: fetchSignal })
+    const res = privateOrigins
+      ? new Response(
+          await readPrivateAsset(
+            manifestUrl,
+            await requireAsset(manifestUrl, fetchSignal),
+            1024 * 1024,
+            fetchSignal
+          )
+        )
+      : await net.fetch(manifestUrl, { signal: fetchSignal })
     if (res.status === 404) {
       return status('not-ready')
     }

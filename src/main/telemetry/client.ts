@@ -1,5 +1,8 @@
+import { captureAdmittedEvent } from './capture-admitted-event'
 // All main/IPC telemetry shares shutdown → sampling → burst cap → consent → validation → capture ordering. Cap before settings reads to bound renderer flood cost; disable person profiles per capture because the Node SDK lacks an init-time equivalent.
 
+import { pinnedInstance } from '../../shared/private-cloud/instance'
+import { cancelPrivateUsage, countPrivateEvent } from './private-usage'
 import { randomUUID } from 'node:crypto'
 import type { PostHog } from 'posthog-node'
 import type * as events from '../../shared/telemetry/telemetry-event-classification'
@@ -7,11 +10,7 @@ import type { OptInVia } from '../../shared/telemetry/schemas/telemetry-property
 import type { Store } from '../persistence/loading-store/store'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import { consumeBurstToken, resetBurstCapsForSession } from './burst-cap'
-import {
-  noteTelemetryEventQueued,
-  resetEventSamplingForSession,
-  telemetryEventSampleRate
-} from './event-sampling'
+import { resetEventSamplingForSession, telemetryEventSampleRate } from './event-sampling'
 import * as protectedMilestones from './protected-milestones'
 import { experimentCohortProps } from './experiment-cohort-props'
 import { getCohortAtEmit } from './cohort-classifier'
@@ -30,14 +29,12 @@ import {
   observeTeamPolicyConsentSync
 } from './posthog-transport'
 import { captureOptOutBeforeSdkOptOut } from './opt-out-capture'
-import { flushPickerAccepts, rollUpPickerAccept } from './picker-accept-rollup'
+import { flushPickerAccepts } from './picker-accept-rollup'
 import {
   resolveTrackedDashboardActive,
-  saveDashboardActiveDay,
-  shouldSkipPersistedDashboardActiveDay,
   trackedDashboardActiveDays
 } from './agent-dashboard-active-days'
-import { commonPropsSchema, validate } from './validator'
+import { commonPropsSchema } from './validator'
 import { setRolloutInstallId } from '../updater/rollout/rollout-flags'
 
 export { shouldOptOutSdkAtInit } from './posthog-transport'
@@ -89,7 +86,13 @@ export function initTelemetry(store: Store, scheduleStart: postHogStart.StartSch
   stopObservingTeamCapabilities = null
   recordSharingAtLaunch(store)
 
-  if (!TELEMETRY_ENABLED || !IS_OFFICIAL_BUILD || BUILD_IDENTITY === null || WRITE_KEY === null) {
+  if (
+    pinnedInstance ||
+    !TELEMETRY_ENABLED ||
+    !IS_OFFICIAL_BUILD ||
+    BUILD_IDENTITY === null ||
+    WRITE_KEY === null
+  ) {
     return
   }
 
@@ -162,6 +165,14 @@ export const telemetrySettings = (): GlobalSettings['telemetry'] | undefined =>
 
 /** Lets producers avoid preparing usage payloads when transmission is disabled. */
 export function isTelemetryEnabled(): boolean {
+  if (pinnedInstance) {
+    return (
+      TELEMETRY_ENABLED &&
+      !shuttingDown &&
+      !!storeRef &&
+      resolveConsent(storeRef.getSettings()).effective === 'enabled'
+    )
+  }
   return (
     IS_OFFICIAL_BUILD &&
     TELEMETRY_ENABLED &&
@@ -179,6 +190,9 @@ export function onTelemetryAvailable(listener: () => void): () => void {
 }
 
 export function track<N extends events.EventName>(name: N, props: events.EventProps<N>): boolean {
+  if (pinnedInstance) {
+    return isTelemetryEnabled() && consumeBurstToken(name) && countPrivateEvent(name)
+  }
   if (!IS_OFFICIAL_BUILD || !TELEMETRY_ENABLED) {
     return false
   }
@@ -221,42 +235,19 @@ export function track<N extends events.EventName>(name: N, props: events.EventPr
     return false
   }
 
-  // Validate schemas, exact keys, enums and bounded strings at one entry point.
-  const result = validate(name, props)
-  if (!result.ok) {
-    return false
-  }
-  if (milestoneDay !== null) {
-    protectedMilestones.record(name, result.props, settings, milestoneDay)
-  }
-  if (!withinBudget) {
-    return false
-  }
-  if (
-    dashboardActive &&
-    shouldSkipPersistedDashboardActiveDay(settings, dashboardActive.surface, dashboardActive.day)
-  ) {
-    return false
-  }
-  const mainOwnedProps =
-    name === 'app_opened'
-      ? {
-          agent_dashboard_enabled: settings.experimentalAgentDashboardPopout === true,
-          bun_aot_runtime_enabled: settings.experimentalBunAotRuntime === true
-        }
-      : sampleRate < 1
-        ? { sample_rate: sampleRate }
-        : {}
-
-  if (name === 'native_chat_picker_item_accepted') {
-    return rollUpPickerAccept(result.props, now, storeRef, track)
-  }
-  enqueueCapture(name, { ...result.props, ...mainOwnedProps })
-  noteTelemetryEventQueued(name, result.props, now, storeRef)
-  if (dashboardActive) {
-    saveDashboardActiveDay(storeRef, settings, dashboardActive.surface, dashboardActive.day)
-  }
-  return true
+  return captureAdmittedEvent({
+    name,
+    props,
+    settings,
+    storeRef,
+    now,
+    withinBudget,
+    milestoneDay,
+    dashboardActive,
+    sampleRate,
+    track,
+    enqueueCapture
+  })
 }
 
 function enqueueCapture(name: events.EventName, props: Readonly<Record<string, unknown>>): void {
@@ -279,6 +270,9 @@ function enqueueCapture(name: events.EventName, props: Readonly<Record<string, u
 export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
   if (!storeRef) {
     return
+  }
+  if (pinnedInstance && !optedIn) {
+    cancelPrivateUsage()
   }
   // Start before consent changes: opt-out must flush held events and enqueue its own event first.
   await startPostHogClient()
@@ -316,6 +310,9 @@ export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
 
 // Banner dismissal persists silent opt-in: emit app_opened but no consent-change event. Keep distinct surfaces named explicitly.
 export async function persistBannerAcknowledgeWithoutEmitting(): Promise<void> {
+  if (pinnedInstance) {
+    return
+  }
   if (!storeRef) {
     return
   }
@@ -344,6 +341,7 @@ export function trackAppOpenedOnce(): void {
 export async function shutdownTelemetry(): Promise<void> {
   // Fence before flushing so late IPC cannot enqueue.
   shuttingDown = true
+  cancelPrivateUsage()
   stopObservingTeamCapabilities?.()
   stopObservingTeamCapabilities = null
   const instance = postHogStart.hasSendableHeldCaptures() ? await startPostHogClient() : posthog

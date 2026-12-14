@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../../shared/private-cloud/instance'
 import { useMemo, useRef, useState } from 'react'
 import { ExternalLink, KeyRound, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
@@ -26,7 +27,7 @@ import {
 import { ProjectSecretRow } from './ProjectSecretRow'
 import { useProjectSecretsState } from './use-project-secrets-state'
 
-const SECRETS_DOCS_URL = 'https://orca.dev/docs/model/secrets-and-environment'
+const SECRETS_DOCS_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/docs/model/secrets-and-environment`
 
 type ProjectSecretsSectionProps = {
   project: Project | null

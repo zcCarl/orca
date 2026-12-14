@@ -1,3 +1,4 @@
+import { privateOrigins, privateProductName } from '../../../../shared/private-cloud/instance'
 import type {
   ClaudeUsageDailyPoint,
   ClaudeUsageSummary
@@ -232,7 +233,9 @@ export function CardFooter(props: {
             marginLeft: 5
           }}
         >
-          {t('auto.components.stats.share.card.utils.19f4b4dc75', 'github.com/stablyai/orca')}
+          {privateOrigins
+            ? privateProductName
+            : t('auto.components.stats.share.card.utils.19f4b4dc75', 'github.com/stablyai/orca')}
         </span>
       </div>
     </div>

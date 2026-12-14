@@ -1,3 +1,4 @@
+import { trustedRelayOrigin } from '../../../../shared/private-cloud/instance'
 import { performance } from 'node:perf_hooks'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
@@ -13,7 +14,7 @@ const SPREAD_FLOOR_MS = 150
 
 export const RelayRegionSchema = lazyZodSchema(() => z.enum(RELAY_REGIONS))
 export const RelayProbeOriginSchema = lazyZodSchema(() =>
-  z.string().max(2_048).refine(isCanonicalHttpsOrigin)
+  z.string().max(2_048).refine(isCanonicalHttpsOrigin).refine(trustedRelayOrigin)
 )
 export const RelayRegionCatalogSchema = lazyZodSchema(() =>
   z

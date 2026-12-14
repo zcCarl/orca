@@ -1,3 +1,4 @@
+import { checkRelayOrigin } from '../../../private-cloud/instance'
 import * as z from 'zod'
 import { parseRetryAfterHeaderMs } from '../../../network/retry-after-header'
 import type { MobileRelayEndpoint } from '../mobile-relay-credential-contract'
@@ -123,6 +124,7 @@ async function postResolve(
   },
   origin: string
 ): Promise<MobileRelayEndpoint> {
+  checkRelayOrigin(origin)
   const controller = new AbortController()
   const timeoutMs = args.timeoutMs ?? 5000
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -130,6 +132,7 @@ async function postResolve(
     const url = new URL('/v1/resolve', origin)
     const response = await args.fetchImpl(url.toString(), {
       method: 'POST',
+      redirect: 'error',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         v: 1,
@@ -156,6 +159,7 @@ async function postResolve(
       throw new Error('relay director resolve response too large')
     }
     const resolved = ResolveResponseSchema.parse(JSON.parse(raw) as unknown)
+    checkRelayOrigin(resolved.cellUrl)
     return {
       ...args.relay,
       cellUrl: resolved.cellUrl,

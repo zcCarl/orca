@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../shared/private-cloud/instance'
+import { resourceText } from '../updater/releases/private-feed'
 import { join } from 'node:path'
 import { readFetchResponseTextWithinLimit } from '../../shared/network/fetch-response-body'
 import {
@@ -259,6 +261,17 @@ export class ReleaseAssetPolicyLiveUpdater<P extends { revision: number }> {
 
   private async fetchText(channel: ReleaseAssetPolicyChannel): Promise<string | null> {
     try {
+      if (privateOrigins) {
+        const tag =
+          typeof this.spec.releaseTag === 'string'
+            ? this.spec.releaseTag
+            : this.spec.releaseTag(channel)
+        return await resourceText(
+          `${tag}-${this.spec.assetName}`,
+          this.spec.maxBytes,
+          AbortSignal.timeout(FETCH_TIMEOUT_MS)
+        )
+      }
       const response = await this.deps.fetch(releaseAssetPolicyDownloadUrl(this.spec, channel), {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
       })

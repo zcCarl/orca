@@ -5,7 +5,9 @@ import {
   notificationViewingOfRoute,
   setNotificationViewingWorkspace
 } from '../src/notifications/delivery-policy/notification-viewing-policy'
-import { useCallback, useEffect, useRef } from 'react'
+import { prepareMobileInstance } from '../src/private-instance'
+import { pinnedInstance } from '../../src/shared/private-cloud/instance'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
   Stack,
@@ -103,7 +105,17 @@ function NotificationViewingTracker() {
   return null
 }
 
+const privateStartup = pinnedInstance ? prepareMobileInstance() : null
 export default function RootLayout() {
+  const [ready, setReady] = useState(!privateStartup)
+  useEffect(() => {
+    if (privateStartup) {
+      void privateStartup.then(() => setReady(true))
+    }
+  }, [])
+  return ready ? <ReadyLayout /> : null
+}
+function ReadyLayout() {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const colorScheme = useMobileColorScheme()

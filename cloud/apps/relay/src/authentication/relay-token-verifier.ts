@@ -4,6 +4,7 @@ import type { RelayConfig } from '../config.js'
 import { createStaleIfErrorJWKSet } from './stale-if-error-jwks.js'
 
 const ClaimsSchema = z.object({
+  jti: z.string().optional(),
   sub: z.string().min(1),
   prof: z.string().min(1),
   org: z.string().min(1).optional(),
@@ -25,7 +26,9 @@ export function createRelayTokenVerifier(
         audience: config.authAudience,
         algorithms: ['ES256']
       })
-      return ClaimsSchema.parse(verified.payload)
+      const claims = ClaimsSchema.parse(verified.payload)
+      if (config.vps && !(await config.vps.allowed(claims.jti))) return null
+      return claims
     } catch {
       return null
     }

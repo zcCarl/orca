@@ -1,3 +1,14 @@
+import {
+  isAllowedRelayOrigin,
+  isCanonicalHttpsOrigin,
+  relayAlternateCellUrls,
+  relayAuthOrigin
+} from './relay-assignment-origins'
+import {
+  checkRelayOrigin,
+  privateInstanceExpired,
+  privateOrigins
+} from '../../../../shared/private-cloud/instance'
 import { mainSessionFetch } from '../../../network/main-session-fetch'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
@@ -59,9 +70,6 @@ export const RELAY_ASSIGN_CAPABILITY_HEADERS = {
   'x-orca-host-capabilities': 'origin-alternates-v1, front-door-auth-v1'
 } as const
 
-// Mirror relay-contract AssignmentResponse.alternateCellUrls: at most two origins.
-const RELAY_MAX_ALTERNATE_CELL_URLS = 2
-
 export type RelayAuthorization = z.infer<typeof RelayTokenResponseSchema>
 export type RelayAssignment = Omit<
   z.infer<typeof AssignmentResponseSchema>,
@@ -117,60 +125,6 @@ export function deriveRelayHostId(publicKey: Uint8Array): string {
   return createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
 }
 
-function isAllowedRelayOrigin(value: string): boolean {
-  try {
-    const url = new URL(value)
-    const loopback =
-      url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'
-    return (
-      url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && loopback))
-    )
-  } catch {
-    return false
-  }
-}
-
-function isCanonicalHttpsOrigin(value: string): boolean {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' && url.origin === value
-  } catch {
-    return false
-  }
-}
-
-// Drop entries that are invalid, duplicate, or equal to cellUrl instead of failing the answer.
-function relayAlternateCellUrls(value: unknown, cellUrl: string): string[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined
-  }
-  const kept: string[] = []
-  for (const entry of value.slice(0, RELAY_MAX_ALTERNATE_CELL_URLS)) {
-    if (
-      typeof entry === 'string' &&
-      entry.length <= 2048 &&
-      entry !== cellUrl &&
-      !kept.includes(entry) &&
-      isCanonicalHttpsOrigin(entry)
-    ) {
-      kept.push(entry)
-    }
-  }
-  return kept.length > 0 ? kept : undefined
-}
-
-// Keep authOrigin only when it is a canonical https origin this assignment already connects to.
-function relayAuthOrigin(
-  value: unknown,
-  cellUrl: string,
-  alternateCellUrls: string[] | undefined
-): string | undefined {
-  if (typeof value !== 'string' || !isCanonicalHttpsOrigin(value)) {
-    return undefined
-  }
-  return value === cellUrl || alternateCellUrls?.includes(value) ? value : undefined
-}
-
 export async function exchangeRelayAuthorization(input: {
   endpoint: string
   accessToken: string
@@ -178,6 +132,12 @@ export async function exchangeRelayAuthorization(input: {
   fetch?: typeof globalThis.fetch
   requestDeadlineMs?: number
 }): Promise<RelayAuthorization> {
+  if (privateInstanceExpired()) {
+    throw new Error('expired_instance_update')
+  }
+  if (privateOrigins && input.endpoint !== `${privateOrigins.auth}/v1/desktop/auth/relay-token`) {
+    throw new Error('auth_instance_mismatch')
+  }
   const relayHostId = deriveRelayHostId(input.keypair.publicKey)
   const response = await (input.fetch ?? mainSessionFetch)(input.endpoint, {
     method: 'POST',
@@ -186,6 +146,7 @@ export async function exchangeRelayAuthorization(input: {
       'content-type': 'application/json'
     },
     signal: AbortSignal.timeout(input.requestDeadlineMs ?? RELAY_HTTP_REQUEST_DEADLINE_MS),
+    redirect: 'error',
     body: JSON.stringify({ relayHostId, hostPublicKeyB64: input.keypair.publicKeyB64 })
   })
   if (!response.ok) {
@@ -315,7 +276,9 @@ async function sendRelayAssignment(
     ...assignment
   } = parsed.data
   const alternateCellUrls = relayAlternateCellUrls(rawAlternateCellUrls, assignment.cellUrl)
-  const authOrigin = relayAuthOrigin(rawAuthOrigin, assignment.cellUrl, alternateCellUrls)
+  const authOrigin = privateOrigins
+    ? undefined
+    : relayAuthOrigin(rawAuthOrigin, assignment.cellUrl, alternateCellUrls)
   return {
     ...assignment,
     ...(alternateCellUrls ? { alternateCellUrls } : {}),
@@ -324,6 +287,7 @@ async function sendRelayAssignment(
 }
 
 function postRelayAssignment(input: RelayAssignmentRequest): Promise<Response> {
+  checkRelayOrigin(input.directorUrl)
   return (input.fetch ?? mainSessionFetch)(`${input.directorUrl}/v1/assign`, {
     method: 'POST',
     headers: {
@@ -332,6 +296,7 @@ function postRelayAssignment(input: RelayAssignmentRequest): Promise<Response> {
       ...RELAY_ASSIGN_CAPABILITY_HEADERS
     },
     signal: AbortSignal.timeout(input.requestDeadlineMs ?? RELAY_HTTP_REQUEST_DEADLINE_MS),
+    redirect: 'error',
     body: JSON.stringify({
       v: 1,
       relayHostId: input.relayHostId,
