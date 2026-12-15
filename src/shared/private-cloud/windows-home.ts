@@ -1,6 +1,8 @@
 import { lstatSync, mkdirSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
+import { errnoCodeOrUnknown } from '../errors/errno-code'
 import { privateFolder } from './instance-folder'
 import { instanceHome, privateUserDataOverride } from './instance-home'
 
@@ -11,11 +13,20 @@ const providerRoot =
   /^(?:(?:ORCA_)?(?:CLAUDE|OPENCLAUDE|CODEX|CLINE|GEMINI|COPILOT|GROK|KIRO|CURSOR|DSH|DEVIN|KIMI|JCODE|HERMES|MIMOCODE|OPENCODE|OPENCLAW|QODER|QODERCN|QWEN|CODEBUDDY|ZCODE|PI|OMP|PRIME_AGENT|ANTIGRAVITY|AMP|FACTORY|DROID|XDG)_(?:.*_)?(?:HOME|DIR|ROOT|CONFIG|PATH|HOME_OVERRIDE)|ZDOTDIR|ORCA_CLI_INSTALL_PATH)$/i
 
 function ensureOwnedDirectory(path: string): void {
-  mkdirSync(path, { recursive: true, mode: 0o700 })
-  const stat = lstatSync(path)
-  if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('invalid_private_home')
+  // Revalidate every component on the second startup pass without creating it twice.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (stat) {
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new Error('invalid_private_home')
+      }
+      return
+    }
+    if (attempt === 0) {
+      mkdirSync(path, { recursive: true, mode: 0o700 })
+    }
   }
+  throw new Error('invalid_private_home')
 }
 
 // Run before any provider singleton caches homedir(). Keep Electron and CLI metadata at the original pinned location.
@@ -77,7 +88,7 @@ export function claimPrivateDesktopHome(
 }
 
 // Do not follow a pre-isolation MCP ledger or an agent's custom launch setting back to a shared profile.
-export function allowsManagedAgentPath(path: string): boolean {
+export async function allowsManagedAgentPath(path: string): Promise<boolean> {
   if (!privateWindowsHost) {
     return true
   }
@@ -90,14 +101,17 @@ export function allowsManagedAgentPath(path: string): boolean {
     return false
   }
   let current = data
-  for (const part of offset.split(sep)) {
+  for (const part of ['', ...offset.split(sep).filter(Boolean)]) {
     current = join(current, part)
-    const stat = lstatSync(current, { throwIfNoEntry: false })
-    if (!stat) {
-      break
-    }
-    if (stat.isSymbolicLink()) {
-      return false
+    try {
+      if ((await lstat(current)).isSymbolicLink()) {
+        return false
+      }
+    } catch (error) {
+      if (part && errnoCodeOrUnknown(error) === 'ENOENT') {
+        break
+      }
+      throw error
     }
   }
   return true

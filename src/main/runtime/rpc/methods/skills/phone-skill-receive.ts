@@ -11,7 +11,7 @@ import {
   type PhoneSkillOutcome,
   type PhoneSkillReview
 } from '../../../../../shared/skills/sharing/phone-skill-share'
-import { ensureActiveOrcaProfile } from '../../../../orca-profiles/profile-index-store'
+import { readActiveProfileSnapshot } from '../../../../orca-profiles/profile-index-store'
 import { SkillCloudService } from '../../../../skills/cloud/skill-cloud-package-service'
 import { SkillCloudRequestError } from '../../../../skills/cloud/skill-cloud-request-error'
 import type { RpcContext } from '../../core'
@@ -28,7 +28,7 @@ type Review = {
 type Issue = Exclude<PhoneSkillOutcome, { status: 'result' }>
 const reviews = new WeakMap<RpcContext['runtime'], Map<string, Review>>()
 
-function owner(context: RpcContext, namespace: string, userData: string) {
+async function owner(context: RpcContext, namespace: string, userData: string) {
   const { caller, callerScope, pairedDeviceId, pairedDeviceParentId, clientKind, signal } = context
   if (
     !privateCloud ||
@@ -44,7 +44,10 @@ function owner(context: RpcContext, namespace: string, userData: string) {
   ) {
     return null
   }
-  const { profile } = ensureActiveOrcaProfile(userData)
+  const { profile } = await readActiveProfileSnapshot(userData)
+  if (signal?.aborted || privateInstanceExpired()) {
+    return null
+  }
   const cloud = profile.cloud
   return JSON.stringify([
     privateCloud.instanceId,
@@ -82,7 +85,7 @@ export async function reviewPhoneSkill(
 ): Promise<PhoneSkillReview | Issue> {
   try {
     const userData = getAppEnvironment().getPath('userData')
-    const stamp = owner(context, request.namespace, userData)
+    const stamp = await owner(context, request.namespace, userData)
     if (!stamp) {
       return { status: 'unavailable' }
     }
@@ -92,13 +95,13 @@ export async function reviewPhoneSkill(
     }
     if (
       share.value.id !== request.shareId ||
-      owner(context, request.namespace, userData) !== stamp
+      (await owner(context, request.namespace, userData)) !== stamp
     ) {
       return { status: 'changed' }
     }
     const version = reviewedVersion(share.value.version)
     const { skills, target } = await inspectTarget(context.runtime, version, request.destination)
-    if (owner(context, request.namespace, userData) !== stamp) {
+    if ((await owner(context, request.namespace, userData)) !== stamp) {
       return { status: 'changed' }
     }
     const reviewId = randomUUID()
@@ -149,24 +152,32 @@ export async function installPhoneSkill(
     }
     const { namespace, shareId, destination } = entry.request
     const userData = getAppEnvironment().getPath('userData')
-    const current = () =>
-      owner(context, namespace, userData) === entry.owner && entry.expires > Date.now()
-    if (!current() || !selectedSkillIds.every((id) => entry.ids.includes(id))) {
+    const current = async () =>
+      (await owner(context, namespace, userData)) === entry.owner && entry.expires > Date.now()
+    if (
+      !selectedSkillIds.every((id) => entry.ids.includes(id)) ||
+      !(await current()) ||
+      pending?.get(reviewId) !== entry
+    ) {
       return { status: 'denied' }
     }
-    // Consume before any await, even if an install reply is lost.
-    pending?.delete(reviewId)
+    // Recheck and consume atomically after the async owner lookup, before requesting the share.
+    pending.delete(reviewId)
     const service = new SkillCloudService(userData)
     const share = await service.resolveShare(shareId, {})
     if (share.status !== 'ok') {
       return { status: 'sign-in' }
     }
     const version = reviewedVersion(share.value.version)
-    if (share.value.id !== shareId || version.fingerprint !== entry.fingerprint || !current()) {
+    if (
+      share.value.id !== shareId ||
+      version.fingerprint !== entry.fingerprint ||
+      !(await current())
+    ) {
       return { status: 'changed' }
     }
     const preview = await inspectTarget(context.runtime, version, destination)
-    if (preview.target !== entry.target || !current()) {
+    if (preview.target !== entry.target || !(await current())) {
       return { status: 'changed' }
     }
     const download = await service.createDownloadGrant(shareId, {
@@ -180,7 +191,7 @@ export async function installPhoneSkill(
     const url = new URL(grant.url)
     if (
       reviewedVersion(download.value.version).fingerprint !== entry.fingerprint ||
-      !current() ||
+      !(await current()) ||
       url.origin !== privateCloud?.origins.content ||
       !/^\/content\/download\/[A-Za-z0-9_-]{1,128}$/.test(url.pathname) ||
       url.href !== `${url.origin}${url.pathname}` ||

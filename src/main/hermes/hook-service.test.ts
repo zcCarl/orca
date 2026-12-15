@@ -182,7 +182,7 @@ describe('HermesHookService', () => {
     expect(readSorosFiles()).toEqual(files)
     expect(existsSync(join(profile('other'), 'plugins'))).toBe(false)
 
-    service.remove()
+    await service.remove()
     expect(existsSync(join(profile('soros'), 'plugins', HERMES_PLUGIN_NAME))).toBe(false)
     await expect(bot()).rejects.toMatchObject({ reason: 'botToolsNeedStatusHooks' })
 
@@ -236,7 +236,7 @@ describe('HermesHookService', () => {
     expect(existsSync(join(profile('ghost'), 'config.yaml'))).toBe(false)
     expect(existsSync(profile('missing'))).toBe(false)
 
-    new HermesHookService().remove()
+    await new HermesHookService().remove()
     expect(existsSync(plugin('work'))).toBe(false)
     warn.mockRestore()
   })
@@ -264,7 +264,7 @@ describe('HermesHookService', () => {
     expect(existsSync(join(profile('sticky'), 'profiles'))).toBe(false)
     expect(existsSync(plugin('other'))).toBe(false)
 
-    new HermesHookService().remove({ launchSettings })
+    await new HermesHookService().remove({ launchSettings })
     expect(existsSync(plugin('work'))).toBe(false)
     expect(existsSync(plugin('sticky'))).toBe(false)
   })
@@ -298,7 +298,7 @@ describe('HermesHookService', () => {
     await new HermesHookService().install({ launchSettings })
     expect(readHomes()).toEqual(files)
 
-    new HermesHookService().remove({ launchSettings })
+    await new HermesHookService().remove({ launchSettings })
     for (const home of homes) {
       expect(existsSync(join(home, 'plugins', HERMES_PLUGIN_NAME))).toBe(false)
       expect(

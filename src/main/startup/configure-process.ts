@@ -1,5 +1,5 @@
-import { claimPrivateWindowsHome } from '../../shared/private-cloud/windows-home'
 import { privateFolder } from '../../shared/private-cloud/instance'
+import { claimPrivateWindowsHome } from '../../shared/private-cloud/windows-home'
 import { instanceHome, privateUserDataOverride } from '../../shared/private-cloud/instance-home'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
@@ -221,29 +221,27 @@ export function configureDevUserDataPath(isDev: boolean): void {
     directory = privateUserDataOverride(process.env, isDev) ?? instanceHome(app.getPath('appData'))
   }
   if (directory) {
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
+    if (privateFolder && process.platform === 'win32' && !e2eConfig.userDataDir) {
+      claimPrivateWindowsHome(directory)
+      app.setPath('home', homedir())
+      app.setPath('sessionData', directory)
+    } else {
+      mkdirSync(directory, { recursive: true, mode: 0o700 })
+    }
     if (e2eConfig.userDataDir) {
       app.setPath('home', directory)
       app.setPath('userData', e2eConfig.userDataDir)
       guardExternalOpensInE2E()
     } else {
-      if (privateFolder && process.platform === 'win32') {
-        claimPrivateWindowsHome(directory)
-        app.setPath('home', homedir())
-        app.setPath('sessionData', directory)
-      }
       app.setPath('userData', directory)
     }
-    return
+  } else if (isDev) {
+    // Direct dev launches must not replace the packaged CLI runtime pointer.
+    app.setPath(
+      'userData',
+      process.env.ORCA_DEV_USER_DATA_PATH || join(app.getPath('appData'), 'orca-dev')
+    )
   }
-  if (!isDev) {
-    return
-  }
-  // Direct dev launches must not replace the packaged CLI runtime pointer.
-  app.setPath(
-    'userData',
-    process.env.ORCA_DEV_USER_DATA_PATH || join(app.getPath('appData'), 'orca-dev')
-  )
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {

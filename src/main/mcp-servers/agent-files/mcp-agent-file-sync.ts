@@ -125,10 +125,10 @@ async function syncFile(
   wanted: ReadonlyMap<string, McpAgentFileEntry>,
   deps: McpAgentFileSyncDeps
 ): Promise<void> {
-  if (!allowsManagedAgentPath(path)) {
-    return
-  }
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (!(await allowsManagedAgentPath(path))) {
+      return
+    }
     if (await syncFileOnce(path, edit, wanted, deps)) {
       return
     }

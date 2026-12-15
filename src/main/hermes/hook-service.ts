@@ -79,12 +79,14 @@ type HermesHomes = { processHome: string; launchHome: string; roots: string[] }
 
 /** This process's Hermes home, and the roots whose homes Orca's copies serve: its own, and the one
  *  the settings' launch env pins (a HERMES_HOME inside `profiles/` belongs to its root). */
-function hermesHomesForSettings(
+async function hermesHomesForSettings(
   settings: AgentLaunchProfileSettings,
   processHome: string
-): HermesHomes {
+): Promise<HermesHomes> {
   const candidate = hermesSettingsHome(settings, processHome)
-  const launchHome = allowsManagedAgentPath(hermesProfileRoot(candidate)) ? candidate : processHome
+  const launchHome = (await allowsManagedAgentPath(hermesProfileRoot(candidate)))
+    ? candidate
+    : processHome
   return {
     processHome,
     launchHome,
@@ -95,16 +97,20 @@ function hermesHomesForSettings(
 // Why: each named profile loads plugins and client_env_passthrough from its own home, so a copy there must track Orca's.
 // A failed write must not leave orca-status enabled without its plugin: install writes the plugin
 // before the config, remove takes it out after.
-function updateManagedProfiles(
+async function updateManagedProfiles(
   homes: HermesHomes,
   update: (content: string | null, wanted: boolean) => { content: string | null },
   plugin: { beforeConfig?: (pluginDir: string) => void; afterConfig?: (pluginDir: string) => void },
-  wanted: ReadonlySet<string> = new Set()
-): void {
+  wanted: ReadonlySet<string> = new Set(),
+  shouldContinue?: () => boolean
+): Promise<void> {
   for (const home of listManagedProfileHomes(homes.roots, wanted)) {
     // The process's own home takes the full install, not a profile refresh.
-    if (!allowsManagedAgentPath(home) || resolve(home) === resolve(homes.processHome)) {
+    if (resolve(home) === resolve(homes.processHome) || !(await allowsManagedAgentPath(home))) {
       continue
+    }
+    if (shouldContinue?.() === false) {
+      return
     }
     try {
       const configPath = getConfigPath(home)
@@ -153,9 +159,26 @@ export class HermesHookService {
     return buildStatus(configPath, parsed.config)
   }
 
-  async install(options?: ManagedAgentHookInstallOptions): Promise<AgentHookInstallStatus> {
+  private tail: Promise<void> = Promise.resolve()
+
+  private enqueue(run: () => Promise<AgentHookInstallStatus>): Promise<AgentHookInstallStatus> {
+    const result = this.tail.then(run)
+    this.tail = result.then(
+      () => undefined,
+      () => undefined
+    )
+    return result
+  }
+
+  install(options?: ManagedAgentHookInstallOptions): Promise<AgentHookInstallStatus> {
+    return this.enqueue(() => this.installHooks(options))
+  }
+
+  private async installHooks(
+    options?: ManagedAgentHookInstallOptions
+  ): Promise<AgentHookInstallStatus> {
     const settings = options?.launchSettings ?? {}
-    const homes = hermesHomesForSettings(settings, getHermesHome())
+    const homes = await hermesHomesForSettings(settings, getHermesHome())
     // A launch runs its home's sticky profile, or the live one its Arguments select.
     const launchedHomes = await Promise.all([
       ...[...new Set([homes.processHome, homes.launchHome])].map(resolveHermesActiveProfileHome),
@@ -207,14 +230,15 @@ export class HermesHookService {
     }
     reloadStaleGateway(dirname(configPath))
     // A root's chats and bots run its active profile, which loads only its own plugins.
-    updateManagedProfiles(
+    await updateManagedProfiles(
       homes,
       refreshProfileOrcaStatusContent,
       {
         beforeConfig: writePluginFiles,
         afterConfig: (pluginDir) => reloadStaleGateway(dirname(dirname(pluginDir)))
       },
-      new Set(launchedHomes.flatMap((home) => (home ? [home] : [])))
+      new Set(launchedHomes.flatMap((home) => (home ? [home] : []))),
+      options?.shouldContinue
     )
     return this.getStatus()
   }
@@ -223,7 +247,16 @@ export class HermesHookService {
     return installHermesHooksRemote(sftp, remoteHome)
   }
 
-  remove(options?: Pick<ManagedAgentHookInstallOptions, 'launchSettings'>): AgentHookInstallStatus {
+  remove(
+    options?: Pick<ManagedAgentHookInstallOptions, 'launchSettings'>
+  ): Promise<AgentHookInstallStatus> {
+    return this.enqueue(() => this.removeHooks(options?.launchSettings))
+  }
+
+  private async removeHooks(
+    settings: AgentLaunchProfileSettings = {}
+  ): Promise<AgentHookInstallStatus> {
+    const homes = await hermesHomesForSettings(settings, getHermesHome())
     const configPath = getConfigPath()
     const parsed = readConfigFile(configPath)
     if (!parsed.ok) {
@@ -252,13 +285,9 @@ export class HermesHookService {
     if (getPluginFilesState(pluginDir).managed) {
       rmSync(pluginDir, { recursive: true, force: true })
     }
-    updateManagedProfiles(
-      hermesHomesForSettings(options?.launchSettings ?? {}, getHermesHome()),
-      removeOrcaStatusContent,
-      {
-        afterConfig: (dir) => rmSync(dir, { recursive: true, force: true })
-      }
-    )
+    await updateManagedProfiles(homes, removeOrcaStatusContent, {
+      afterConfig: (dir) => rmSync(dir, { recursive: true, force: true })
+    })
     return this.getStatus()
   }
 }
