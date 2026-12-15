@@ -83,6 +83,7 @@ const NON_UNIT_TEST_RUNNERS = [
     mirrors: ["include: ['test/**/*.test.ts']"]
   })),
   ...[
+    'cloud/apps/private-api',
     'cloud/apps/relay-ingress',
     'cloud/packages/cloud-database',
     'cloud/packages/connector-contract',

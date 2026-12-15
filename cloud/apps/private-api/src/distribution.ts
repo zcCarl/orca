@@ -60,7 +60,7 @@ async function validateFile(directory: string, file: Asset) {
   )
 }
 export async function loadDistribution(
-  s: Service,
+  s: Pick<Service, 'db' | 'instance' | 'origins'>,
   directory: string,
   key: string
 ): Promise<ReleaseSet | undefined> {
