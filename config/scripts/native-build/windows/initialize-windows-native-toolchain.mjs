@@ -32,7 +32,8 @@ export function parseWindowsCompilerEnvironment(output, arch) {
     throw new Error('Developer environment lacks the compiler or Windows SDK')
   }
   if (
-    !/^\d+\.\d+\./.test(value('VSCMD_VER')) ||
+    // Visual Studio 2026 reports a two-part VSCMD_VER such as 18.0.
+    !/^\d+\.\d+(?:\.|$)/.test(value('VSCMD_VER')) ||
     !/^\d+\.\d+\.\d+\.\d+\\?$/.test(value('WindowsSDKVersion'))
   ) {
     throw new Error('Developer environment has an invalid compiler or Windows SDK version')
