@@ -4842,6 +4842,42 @@
       "markdownTruncated": "Showing first {{loaded}} of {{total}}. Tap Source for the rest."
     }
   },
+  "skillShare": {
+    "archive": "{{size}} bytes · SHA-256 {{digest}}",
+    "binary": "Binary",
+    "bytes": "{{size}} bytes",
+    "cancelled": "Cancelled",
+    "change": "Change link or destination",
+    "changed": "The share, destination or account changed. Review again.",
+    "choose": "Choose a connected computer and an installation scope.",
+    "clean-update": "Update unmodified copy",
+    "conflict": "Conflict · local copy preserved",
+    "denied": "Access denied. Check the account and team on the computer.",
+    "executable": "Executable",
+    "expired": "This review expired. Review again.",
+    "external-link": "External link · keep local",
+    "failed": "Could not verify the result. Check the computer before retrying.",
+    "global": "All workspaces on this computer",
+    "install": "Install selected ({{total}})",
+    "installed": "Installed",
+    "invalid": "Paste a skill link from this instance.",
+    "kept-local": "Kept local copy",
+    "link": "Skill share link",
+    "missing": "New skill",
+    "modified": "Edited locally · keep local changes",
+    "name-collision": "Name conflict · keep local",
+    "open": "Install shared skills",
+    "partial": "Partially installed · check computer",
+    "preview": "Review skills",
+    "sign-in": "Sign in on the computer, then review the link again.",
+    "stopped": "This link has expired or was revoked.",
+    "text": "Text",
+    "unavailable": "Check the paired computer and private instance.",
+    "unchanged": "Already installed",
+    "unowned": "Unmanaged copy · keep local",
+    "updated": "Updated",
+    "warning": "Skills can change agent behavior and include executable files. Select only skills you trust. Local edits will not be overwritten."
+  },
   "sourceControl": {
     "hostedReview": {
       "prCopy": {

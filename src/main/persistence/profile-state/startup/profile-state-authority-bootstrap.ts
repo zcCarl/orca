@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
+import { profileStateStagingPath } from '../database/profile-state-staging-path'
 import { publishProfileStateDatabase } from '../database/profile-state-database-publication'
 import { ensureProfileStateAuthorityMarker } from '../database/profile-state-authority-marker'
 import type { ProfileStateAuthorityInitialState } from '../../loading-store/profile-writing/profile-state-authority'
@@ -132,7 +132,7 @@ function createEmptyProfileStateDatabase({
   databaseFile,
   profileId
 }: ProfileStateAuthorityBootstrapOptions): void {
-  const temporaryDatabaseFile = `${databaseFile}.empty.${process.pid}.${randomUUID()}.tmp`
+  const temporaryDatabaseFile = profileStateStagingPath(databaseFile, 'empty')
   let published = false
   try {
     const opened = openProfileStateDatabase(temporaryDatabaseFile, profileId)

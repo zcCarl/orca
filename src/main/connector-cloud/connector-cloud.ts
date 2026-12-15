@@ -174,6 +174,7 @@ export class ConnectorCloud {
 
   /** Quit or relaunch: stop now; pending turn ends stay on disk for the next launch of this account. */
   fence(): void {
+    this.options.onFence?.()
     this.reconcile()
   }
 

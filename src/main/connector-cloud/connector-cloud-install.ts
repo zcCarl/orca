@@ -13,6 +13,8 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { ConnectorCloud } from './connector-cloud'
 import { resolveConnectorOrigin } from './connector-origin'
+import { PrivateInstanceLifetime } from '../startup/private-instance-lifetime'
+import { privateCloud } from '../../shared/private-cloud/instance'
 import type { ConnectorGitHubInstallations } from './connector-github-installations'
 import type { ConnectorRuntimeKind } from './connector-machine'
 import { connectorBots, displayText, type ConnectorPlacesStore } from './connector-places'
@@ -31,6 +33,7 @@ import { botPlaceMigrationOnHello } from '../automations/bot-automation-ref-migr
 import { turnAutomations } from './connector-turn-automations'
 import { eventRun, takingAutomation } from '../automations/automation-trigger-runs'
 import { BotPrWaker } from '../bots/bot-pr-events'
+import { stopTelegramPairings } from '../telegram/telegram-pairing-lifetime'
 import { cancelConnectorConnectsForAccountChange } from './connector-connect'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { handleThreadMute, type ThreadMuteDeps } from './connector-thread-mute'
@@ -132,14 +135,30 @@ export function createConnectorCloud({
   // Batches held when Orca last quit go out when due.
   prWaker.resume()
   const muteDeps = threadMuteDeps(runtime, store)
-  return new ConnectorCloud({
+  const lifetime = privateCloud
+    ? new PrivateInstanceLifetime(() => {
+        cloud.fence()
+        runtime.notifyBotsChanged({ kinds: ['settings'] })
+      })
+    : null
+  const cloud: ConnectorCloud = new ConnectorCloud({
     userDataPath,
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
-    isFenced,
+    isFenced: () => isFenced() || !!lifetime?.blocked(),
+    ...(lifetime && {
+      fetchImpl: lifetime.bind('connector'),
+      onFence: () => {
+        lifetime.stop()
+        cloud.invites.stop()
+      }
+    }),
     account: () => connectorAccount(userDataPath),
-    ...desktopConnectorCredentials(auth.config, userDataPath),
+    ...desktopConnectorCredentials(auth.config, userDataPath, lifetime?.bind('auth')),
     onStatusChanged: () => runtime.notifyBotsChanged({ kinds: ['settings'] }),
-    onAccountSwitched: cancelConnectorConnectsForAccountChange,
+    onAccountSwitched: () => {
+      stopTelegramPairings()
+      cancelConnectorConnectsForAccountChange()
+    },
     replyJournal: () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null,
     botItemNumbers: () => runtime.botItems.numbers.known(),
     machine: {
@@ -265,6 +284,8 @@ export function createConnectorCloud({
       }
     }
   })
+  lifetime?.arm()
+  return cloud
 }
 
 /** A bot thread's mute as its link keeps it. */

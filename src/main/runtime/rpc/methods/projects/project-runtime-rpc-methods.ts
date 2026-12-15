@@ -1,4 +1,5 @@
-import { defineMethod } from '../../core'
+import { defineMethod, InvalidArgumentError } from '../../core'
+import { getCanonicalUserDataPath } from '../../../../persistence/loading-store/user-data-path'
 import { ownerOnly } from '../bots-caller-gates'
 import { refuseWindowsDriveGitMembers } from '../../../repositories/windows-drive-folder-exemption'
 import { projectRepoResultVisibilityForClient } from '../../workspace-client-views/repo-visibility-projection'
@@ -9,6 +10,7 @@ import {
   ProjectHostSetupDelete,
   ProjectHostSetupExistingFolder,
   ProjectHostSetupUpdate,
+  ProjectReportRequest,
   ProjectSecretBindingDelete,
   ProjectSecretBindingSet,
   ProjectSecretBindingsList,
@@ -17,6 +19,25 @@ import {
 } from '../../../../../shared/rpc-contract/projects/project-runtime-params'
 
 export const PROJECT_RUNTIME_METHODS = [
+  defineMethod({
+    name: 'project.report',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: ProjectReportRequest,
+    handler: async (params, context) => {
+      if (
+        (context.caller?.kind !== 'desktop' && context.caller?.kind !== 'local-cli') ||
+        (context.callerScope && context.callerScope.kind !== 'owner') ||
+        context.pairedDeviceId ||
+        context.plugin
+      ) {
+        throw new InvalidArgumentError('Project reports require the local desktop or owner CLI.')
+      }
+      const { readPrivateProjectReport } =
+        await import('../../../../orca-profiles/cloud-auth/private-project-report')
+      return readPrivateProjectReport(getCanonicalUserDataPath(), params)
+    }
+  }),
   defineMethod({
     name: 'project.list',
     permission: 'workspace',

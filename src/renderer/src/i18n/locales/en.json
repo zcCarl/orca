@@ -22,6 +22,12 @@
     "bash": "Accelerated by launching Bash directly",
     "pool": "Accelerated with the Bash worker pool"
   },
+  "privateCloud": {
+    "support": "Support",
+    "share": {
+      "access": "New links are private. Manage access and versions in the private console."
+    }
+  },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
     "stopping": "Wait for the agent to stop before sending the queue.",

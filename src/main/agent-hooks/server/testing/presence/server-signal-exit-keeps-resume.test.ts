@@ -49,6 +49,14 @@ class PaneRuntime extends OrcaRuntimeService {
   }
 }
 
+function bindTestAgent(server: AgentHookServer): void {
+  server.setHookRootEvidenceReader(async ({ paneKey, process: sender }) =>
+    paneKey === PANE && sender.pid === 4001 && sender.startTime === 'b'
+      ? { verdict: 'root' }
+      : undefined
+  )
+}
+
 // A host power-off SIGTERMs every agent seconds before the host goes (#9827). Its shell then
 // marks 143 and prints a prompt whose title (Ubuntu's default PS1) asks the probe again, which
 // finds the agent gone. The agent ended, but no user ended its conversation.
@@ -71,6 +79,7 @@ describe('an agent a signal ends', () => {
   beforeEach(async () => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-signal-exit-'))
     server = new AgentHookServer()
+    bindTestAgent(server)
     await server.start({ env: 'production', userDataPath })
     exits = []
     retireSavedRecord.mockClear()
@@ -184,6 +193,7 @@ describe('an agent its user quits', () => {
   beforeEach(async () => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-user-exit-'))
     server = new AgentHookServer()
+    bindTestAgent(server)
     await server.start({ env: 'production', userDataPath })
     retireSavedRecord.mockClear()
     probe.mockResolvedValue('live')
@@ -292,6 +302,7 @@ describe('an agent ending during host or OS shutdown', () => {
     shutdownState.systemSessionEnding = false
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-shutdown-exit-'))
     server = new AgentHookServer()
+    bindTestAgent(server)
     await server.start({ env: 'production', userDataPath })
     retireSavedRecord.mockClear()
     probe.mockResolvedValue('live')

@@ -1,0 +1,6 @@
+services:
+  edge:
+    ports: ['80:80','443:443','443:443/udp']
+    environment:
+      PRIVATE_SITE_SCHEME: 'https://'
+      PRIVATE_EDGE_BIND: ''

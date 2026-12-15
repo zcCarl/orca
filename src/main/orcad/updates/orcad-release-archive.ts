@@ -23,6 +23,8 @@ import {
 } from './orcad-release-source'
 import { streamAndHashDownload } from './orcad-release-stream'
 import { extractVerifiedOrcadTar } from './orcad-release-tar'
+import { privateCloud } from '../../../shared/private-cloud/instance'
+import { fetchPrivateOrcad } from './private-orcad-release'
 
 const ORCAD_STAGING_DIR_PREFIX = '.staging-'
 const MAX_VERSION_FILE_BYTES = 4 * 1024
@@ -104,12 +106,14 @@ export async function downloadAndExtractOrcadRelease(options: {
     ? AbortSignal.any([signal, downloadController.signal])
     : downloadController.signal
   try {
-    const { response } = await fetchWithVerifiedRedirects(release.tarballUrl, {
-      fixtureOrigin,
-      signal: combinedSignal,
-      headersTimeoutOnly: true,
-      fetcher: options.fetcher
-    })
+    const { response } = privateCloud
+      ? await fetchPrivateOrcad(release, combinedSignal, options.fetcher)
+      : await fetchWithVerifiedRedirects(release.tarballUrl, {
+          fixtureOrigin,
+          signal: combinedSignal,
+          headersTimeoutOnly: true,
+          fetcher: options.fetcher
+        })
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined)
       throw new Error(`Failed to download ${release.assetName} (HTTP ${response.status}).`)

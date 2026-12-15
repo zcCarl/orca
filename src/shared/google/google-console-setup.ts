@@ -1,3 +1,4 @@
+import { privateOrigins } from '../private-cloud/instance'
 // The Google Cloud steps an admin clicks through to make the team's Google app. Orca links each page
 // already pointed at the project and reads only the page address to tick steps off; it never clicks.
 import {
@@ -14,9 +15,13 @@ export type GoogleConsoleStep = 'project' | 'apis' | 'branding' | 'links' | 'pub
 
 /** What a personal app's Branding page gets so Publish unlocks; Google doesn't check them before verification. */
 export const GOOGLE_PERSONAL_APP_LINKS = {
-  homePage: 'https://www.onorca.dev',
-  privacyPolicy: 'https://www.onorca.dev/privacy',
-  authorizedDomain: 'onorca.dev'
+  homePage: privateOrigins ? `${privateOrigins.distribution}/docs` : 'https://www.onorca.dev',
+  privacyPolicy: privateOrigins
+    ? `${privateOrigins.distribution}/privacy`
+    : 'https://www.onorca.dev/privacy',
+  authorizedDomain: privateOrigins
+    ? new URL(privateOrigins.distribution).hostname.replace(/^dist\./, '')
+    : 'onorca.dev'
 } as const
 
 /** The APIs to turn on for these choices; the People API (name lookup) always comes first. */

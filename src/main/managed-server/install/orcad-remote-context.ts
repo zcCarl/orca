@@ -1,4 +1,5 @@
 import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
+import { managedHostDataPath } from '../../../shared/private-cloud/managed-host-paths'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { OrcadActivationRecord } from '../activation/orcad-activation-record'
 import { readOrcadActivationRecord } from '../activation/orcad-activation-record-store'
@@ -148,7 +149,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, managedHostDataPath)
     }
   }
   const probe = parseOrcadMachineHomeProbe(
@@ -182,7 +183,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, managedHostDataPath)
     }
   }
   const orcadHome = orcadMachineHomeDir(host, loginHome, decision.machineKey)

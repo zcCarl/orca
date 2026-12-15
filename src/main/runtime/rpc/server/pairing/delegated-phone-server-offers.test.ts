@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { decodePairingOffer } from '../../../../../shared/remote-runtime/pairing/pairing'
-import { OrcaRuntimeService } from '../../../orca-runtime'
+import { PairingRuntime } from '../../testing/pairing-runtime.test-fixture'
 import { OrcaRuntimeRpcServer } from '../runtime-rpc'
 import { createDelegatedPhoneServerOffer } from './delegated-phone-server-offers'
 
@@ -25,7 +25,7 @@ describe('a relayed phone minting its own server pairing', () => {
     const userDataPath = mkdtempSync(join(tmpdir(), 'orca-delegated-phone-offer-'))
     // Unpinned and loopback, as the desktop app's own server is until LAN pairing widens it.
     const server = new OrcaRuntimeRpcServer({
-      runtime: new OrcaRuntimeService(),
+      runtime: new PairingRuntime(),
       userDataPath,
       enableWebSocket: true,
       wsPort: 0

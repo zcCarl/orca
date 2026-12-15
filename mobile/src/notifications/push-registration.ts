@@ -2,6 +2,7 @@ import { ensureDesktopNotificationChannel } from './foreground-delivery/desktop-
 import {
   createHostPushSupportCompletion,
   createHostPushState,
+  retireHostPushProbe,
   type HostPushState,
   type HostPushSupportCompletion
 } from './push-registration/host-push-registration-state'
@@ -40,6 +41,7 @@ const TOKEN_TIMEOUT_MS = 2_000
 type RegistrationRecords = { registered: Set<string>; pending: Set<string> }
 
 const hostsById = new Map<string, HostPushState>()
+const removals = new Map<string, Promise<void>>()
 
 export function getHostPushSupported(hostId: string): boolean | null {
   return hostsById.get(hostId)?.supported ?? null
@@ -111,11 +113,12 @@ async function currentToken(): Promise<MobilePushToken | null> {
 async function reconcileHost(hostId: string): Promise<void> {
   const state = hostsById.get(hostId)
   const client = state?.connection.client
-  if (!state || !client) {
+  if (!state || !client || removals.has(hostId)) {
     return
   }
   const generation = consentGeneration
-  const isCurrent = () => hostsById.get(hostId) === state && state.connection.client === client
+  const isCurrent = () =>
+    !removals.has(hostId) && hostsById.get(hostId) === state && state.connection.client === client
   const value = await readRecords()
   // Unregister intent takes priority even before the capability probe answers.
   if (value.pending.has(hostId)) {
@@ -210,10 +213,8 @@ export function attachPushRegistration(
 ): () => void {
   const state = hostState(hostId)
   if (state.connection.client !== client) {
-    state.capabilityProbeStop?.()
-    state.capabilityProbeStop = null
-    state.connection.support?.retire()
-    state.connection.support = createHostPushSupportCompletion()
+    retireHostPushProbe(state)
+    state.connection.support = removals.has(hostId) ? null : createHostPushSupportCompletion()
     state.connection.client = client
     state.supported = null
   }
@@ -221,18 +222,9 @@ export function attachPushRegistration(
   const connection = state.connection
   return () => {
     if (connection.client === client) {
-      connection.support?.retire()
-      connection.support = null
+      retireHostPushProbe(state)
       connection.client = null
-      state.capabilityProbeStop?.()
-      state.capabilityProbeStop = null
       state.supported = null
-      const current = hostsById.get(hostId)
-      if (current && current !== state) {
-        current.capabilityProbeStop?.()
-        current.capabilityProbeStop = null
-        current.supported = null
-      }
     }
   }
 }
@@ -264,32 +256,42 @@ export async function setNotificationDeliveryPreferences(
   await reconcileAllHosts()
 }
 
-// Offline hosts retain the registration until unpaired or its mobile-use lease expires.
-export async function unregisterPushForRemovedHost(hostId: string): Promise<() => void> {
-  const state = hostsById.get(hostId)
-  // Retire ownership before waiting for earlier RPCs to settle.
-  hostsById.delete(hostId)
-  state?.connection.support?.retire()
-  state?.capabilityProbeStop?.()
-  if (state) {
-    state.capabilityProbeStop = null
+// Reconnects may replace the client during a catalog write, but must not renew the route.
+export function removeWithPushPaused(
+  hostId: string,
+  remove: () => Promise<void>,
+  onRemoved: () => void
+): Promise<void> {
+  const existing = removals.get(hostId)
+  if (existing) {
+    return existing
   }
-  await state?.chain
-  if (state?.connection.client && state.supported !== false) {
-    await sendUnregister(state.connection.client, REMOVAL_TIMEOUT_MS)
-  }
-  await mutateRecords((current) => {
-    current.registered.delete(hostId)
-    current.pending.delete(hostId)
-  }).catch(() => {})
-  return () => {
-    if (state && !hostsById.has(hostId)) {
-      // Preserve disconnect ownership without reviving stale registration work.
+  const state = hostState(hostId)
+  const removal = state.chain.then(async () => {
+    try {
+      // Offline hosts retain the route until desktop revocation or lease expiry.
+      if (state.connection.client && state.supported !== false) {
+        await sendUnregister(state.connection.client, REMOVAL_TIMEOUT_MS)
+      }
+      await remove()
+    } catch (error) {
+      removals.delete(hostId)
+      state.supported = null
       state.connection.support = state.connection.client ? createHostPushSupportCompletion() : null
-      hostsById.set(hostId, { ...state, supported: null, capabilityProbeStop: null })
       void enqueueReconcile(hostId)
+      throw error
     }
-  }
+    await mutateRecords((current) => {
+      current.registered.delete(hostId)
+      current.pending.delete(hostId)
+    }).catch(() => {})
+    hostsById.delete(hostId)
+    removals.delete(hostId)
+    onRemoved()
+  })
+  removals.set(hostId, removal)
+  retireHostPushProbe(state)
+  return removal
 }
 
 // Provider token rollover invalidates delivery, so refresh every connected host immediately.

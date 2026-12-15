@@ -31,8 +31,25 @@ vi.mock('../../../ssh/config/ssh-config-parser', () => ({
 }))
 
 const directories: string[] = []
+const runtimes = new Set<TabTestRuntime>()
+
+class TabTestRuntime extends OrcaRuntimeService {
+  constructor(store: Store) {
+    super(store)
+    runtimes.add(this)
+  }
+
+  closeOrchestrationDb(): void {
+    this._orchestrationDb?.close()
+    this._orchestrationDb = null
+  }
+}
 
 afterEach(async () => {
+  for (const runtime of runtimes) {
+    runtime.closeOrchestrationDb()
+  }
+  runtimes.clear()
   await closeTrackedTopologyStores()
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true })
@@ -43,7 +60,7 @@ async function openServer() {
   const directory = mkdtempSync(join(tmpdir(), 'orca-client-hosted-tabs-'))
   directories.push(directory)
   const store = await openTopologyStore(directory, emptyTerminalSessionProfile())
-  return { directory, store, runtime: new OrcaRuntimeService(store) }
+  return { directory, store, runtime: new TabTestRuntime(store) }
 }
 
 /** The saved browser tabs, as the store would load them, with the pairing each was recorded by. */
@@ -241,7 +258,7 @@ describe('the startup sweep', () => {
     await openClientPage(runtime, 'page-a', 'a')
     // Restarted: no desktop has published its page again yet, and none ever will for this one.
     const restarted = await reopenTopologyStore(store, directory)
-    const runtimeAfter = new OrcaRuntimeService(restarted)
+    const runtimeAfter = new TabTestRuntime(restarted)
 
     dropUnhostedClientBrowserTabs(runtimeAfter, now)
     await runtimeAfter.serveBrowserTabs.closesSettled()

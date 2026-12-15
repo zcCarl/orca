@@ -1,3 +1,5 @@
+import { applicationScheme, privateOrigins } from '../../private-cloud/instance'
+const protocol = `${applicationScheme}:`
 const SHARE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const PRODUCTION_HOSTS = new Set(['app.orca.dev', 'share.orca.dev', 'share.onorca.dev'])
 
@@ -14,14 +16,17 @@ function parseShareId(value: string, kind: 'skills' | 'bots'): string | null {
     return null
   }
   const path = new RegExp(`^/?${kind}/share/([A-Za-z0-9_-]{1,128})/?$`)
-  if (url.protocol === 'orca:') {
+  if (url.protocol === protocol) {
     return `${url.host}${url.pathname}`.match(path)?.[1] ?? null
+  }
+  if (privateOrigins && (url.origin !== privateOrigins.share || url.username || url.password)) {
+    return null
   }
   const developmentHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
   if (url.protocol !== 'https:' && !(developmentHost && url.protocol === 'http:')) {
     return null
   }
-  if (!PRODUCTION_HOSTS.has(url.hostname) && !developmentHost) {
+  if (!privateOrigins && !PRODUCTION_HOSTS.has(url.hostname) && !developmentHost) {
     return null
   }
   return url.pathname.match(path)?.[1] ?? null
@@ -35,7 +40,7 @@ export const parseBotShareId = (value: string): string | null => parseShareId(va
 function shareIdFromArguments(argv: readonly string[], kind: 'skills' | 'bots'): string | null {
   for (const value of argv) {
     const id = parseShareId(value, kind)
-    if (id && (value.includes(`/${kind}/share/`) || value.startsWith('orca:'))) {
+    if (id && (value.includes(`/${kind}/share/`) || value.startsWith(protocol))) {
       return id
     }
   }

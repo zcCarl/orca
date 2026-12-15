@@ -9,7 +9,7 @@ import { connectMobileRelayRpcSession } from '../relay/mobile-relay-rpc-session'
 import { resolveRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/client/relay-director-resolve'
 import {
   readMobileRelayCredentialBundle,
-  writeMobileRelayCredentialBundle
+  writePairedMobileRelayCredentialBundle
 } from '../../host-credentials/mobile-relay-credential-bundle'
 import { setRelayRouting } from '../../host-catalog/host-store'
 import { setHostReachesOffLan } from '../../host-descriptors/direct-pairing-installations'
@@ -182,7 +182,7 @@ function createSupervisor(
       }),
     resolveRelay: resolveRelayEndpoint,
     readBundle: readMobileRelayCredentialBundle,
-    writeBundle: writeMobileRelayCredentialBundle,
+    writeBundle: writePairedMobileRelayCredentialBundle,
     setRelayRouting,
     lastGoodPathWasDirectHere,
     recordGoodPath: recordHostGoodPath,

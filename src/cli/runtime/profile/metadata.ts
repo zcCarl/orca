@@ -1,3 +1,5 @@
+import { privateFolder } from '../../../shared/private-cloud/instance'
+import { privateUserDataOverride } from '../../../shared/private-cloud/instance-home'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
@@ -73,10 +75,11 @@ export function getDefaultUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
-  if (process.env.ORCA_USER_DATA_PATH) {
-    return process.env.ORCA_USER_DATA_PATH
-  }
-  return getPlatformUserDataPath(platform, homeDir)
+  const override = privateUserDataOverride(
+    process.env,
+    process.env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1'
+  )
+  return override || process.env.ORCA_USER_DATA_PATH || getPlatformUserDataPath(platform, homeDir)
 }
 
 /** The packaged app's own default profile, ignoring any CLI override. */
@@ -85,7 +88,7 @@ export function getPlatformUserDataPath(
   homeDir = homedir()
 ): string {
   if (platform === 'darwin') {
-    return join(homeDir, 'Library', 'Application Support', 'orca')
+    return join(homeDir, 'Library', 'Application Support', privateFolder ?? 'orca')
   }
   if (platform === 'win32') {
     const appData = process.env.APPDATA
@@ -95,8 +98,8 @@ export function getPlatformUserDataPath(
         'APPDATA is not set, so the Orca runtime metadata path cannot be resolved.'
       )
     }
-    return join(appData, 'orca')
+    return join(appData, privateFolder ?? 'orca')
   }
   // Match Electron’s packaged userData path.
-  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'orca')
+  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), privateFolder ?? 'orca')
 }

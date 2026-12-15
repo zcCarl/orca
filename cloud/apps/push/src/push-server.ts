@@ -1,3 +1,4 @@
+import { pushAccess } from './host-auth/private-hosts.js'
 import { PushAuthAdmission } from './http/push-auth-admission.js'
 import { createAdaptorServer } from '@hono/node-server'
 import { PUSH_LIMITS } from '@orca-cloud/push-contract/push-limits'
@@ -216,8 +217,18 @@ export function createPushServer(
         401
       )
     }
+    const host = verification.hostFingerprint
+    const session = config.privateDeployment
+      ? await pushAccess(
+          database,
+          host,
+          (tx) => new PushHostSessionStore(tx, now).create(host),
+          true
+        )
+      : await sessions.create(host)
+    if (!session) return context.json({ error: 'host_approval_required' }, 403)
     observability.record('session_issued')
-    return context.json(await sessions.create(verification.hostFingerprint))
+    return context.json(session)
   })
 
   app.post('/v1/devices', limitBody, async (context) => {
@@ -225,15 +236,22 @@ export function createPushServer(
       await context.req.json().catch(() => null)
     )
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
-    const registered = await devices.upsert({
-      hostFingerprint: context.get('hostFingerprint'),
-      deviceId: body.data.deviceId,
-      platform: body.data.platform,
-      token: body.data.token,
-      ...(body.data.apnsEnvironment === undefined
-        ? {}
-        : { apnsEnvironment: body.data.apnsEnvironment })
-    })
+    const register = (store: PushDeviceRegistryStore) =>
+      store.upsert({
+        hostFingerprint: context.get('hostFingerprint'),
+        deviceId: body.data.deviceId,
+        platform: body.data.platform,
+        token: body.data.token,
+        ...(body.data.apnsEnvironment === undefined
+          ? {}
+          : { apnsEnvironment: body.data.apnsEnvironment })
+      })
+    const registered = config.privateDeployment
+      ? await pushAccess(database, context.get('hostFingerprint'), (tx) =>
+          register(new PushDeviceRegistryStore(tx, now))
+        )
+      : await register(devices)
+    if (!registered) return context.json({ error: 'host_approval_required' }, 403)
     if (!registered.ok) {
       observability.record('device_rejected')
       return context.json({ error: 'too_many_devices' }, 409)
@@ -274,11 +292,22 @@ export function createPushServer(
         results.push({ registrationId, status: 'dead' })
         continue
       }
-      const reservation = await deliveryStore.accept(
-        hostFingerprint,
-        registrationId,
-        body.data.notification
-      )
+      const reservation = config.privateDeployment
+        ? ((await pushAccess(database, hostFingerprint, async (tx) => {
+            await tx.lockQuotaScope(`orca-push-device-cap:${hostFingerprint}`)
+            const [owned] = await tx.query(
+              'SELECT registration_id FROM push_devices WHERE host_fingerprint=? AND registration_id=? AND dead_at IS NULL',
+              [hostFingerprint, registrationId]
+            )
+            return owned
+              ? new DurablePushStore(tx, now).accept(
+                  hostFingerprint,
+                  registrationId,
+                  body.data.notification
+                )
+              : ('error' as const)
+          })) ?? 'error')
+        : await deliveryStore.accept(hostFingerprint, registrationId, body.data.notification)
       if (reservation !== 'queued') {
         observability.record(reservation === 'rate_limited' ? 'send_rate_limited' : 'send_error')
         results.push({ registrationId, status: reservation })

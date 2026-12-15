@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../shared/private-cloud/instance'
 import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { OrcaCloudRequestError } from '../../../orca-profiles/cloud-auth/profile-cloud-client'
 import {
@@ -16,6 +17,9 @@ export function relayAuthConfigAt(
   config: OrcaCloudAuthConfig,
   authOrigin: string
 ): OrcaCloudAuthConfig {
+  if (privateOrigins && authOrigin !== privateOrigins.auth) {
+    throw new Error('auth_instance_mismatch')
+  }
   return {
     ...config,
     refreshEndpoint: new URL('/v1/desktop/auth/refresh', `${authOrigin}/`).toString(),
@@ -66,6 +70,9 @@ export async function renewRelayAuthorization(
   >,
   authOrigin: string | undefined
 ): Promise<RelayRenewal> {
+  if (privateOrigins && authOrigin && authOrigin !== privateOrigins.auth) {
+    throw new Error('auth_instance_mismatch')
+  }
   const refresh = await options.refreshAccessToken(authOrigin)
   if (refresh.accessToken === null) {
     return { kind: 'refused', hostCloseReason: refresh.hostCloseReason }

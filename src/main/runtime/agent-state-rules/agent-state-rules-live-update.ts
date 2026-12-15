@@ -5,6 +5,8 @@ import { readFetchResponseTextWithinLimit } from '../../../shared/network/fetch-
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { getVersionChannel, MAIN_RELEASE_REPO } from '../../../shared/updater/release-channel'
 import { getMainHttpClient } from '../../network/http-client'
+import { privateCloud } from '../../../shared/private-cloud/instance'
+import { resourceText } from '../../updater/releases/private-feed'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 import {
   activateAgentStateRules,
@@ -39,6 +41,9 @@ export function agentStateRulesChannelForAppVersion(
 
 // Fixed download URLs avoid API rate limits and latest-release redirects.
 export function agentStateRulesDownloadUrl(channel: AgentStateRulesChannel): string {
+  if (privateCloud) {
+    throw new Error('signed_rules_resource_required')
+  }
   const tag = `agent-state-rules-engine-${AGENT_STATE_RULES_ENGINE_VERSION}-${channel}`
   return `https://github.com/${MAIN_RELEASE_REPO}/releases/download/${tag}/agent-state-rules.json`
 }
@@ -179,6 +184,13 @@ export class AgentStateRulesLiveUpdater {
 
   private async fetchText(channel: AgentStateRulesChannel): Promise<string | null> {
     try {
+      if (privateCloud) {
+        return await resourceText(
+          `agent-state-rules-engine-${AGENT_STATE_RULES_ENGINE_VERSION}-${channel}.json`,
+          AGENT_STATE_RULES_BUNDLE_MAX_BYTES,
+          AbortSignal.timeout(FETCH_TIMEOUT_MS)
+        )
+      }
       const response = await this.deps.fetch(agentStateRulesDownloadUrl(channel), {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
       })

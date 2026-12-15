@@ -1,6 +1,17 @@
 import { z } from 'zod'
-import { isRelayCellConnectionHardCap, RELAY_CELL_CONNECTION_HARD_CAP, RELAY_MAX_CELL_CONNECTION_UNOBSERVED_BOUND, relayCellAdmissionBounds, type RelayCellConnectionHardCap } from '@orca-cloud/relay-contract/admission-budgets'
-import { RELAY_DEFAULT_REGION, RelayRegionSchema, type RelayRegion } from '@orca-cloud/relay-contract/relay-regions'
+import { createVpsGrants } from './authentication/vps-grants.js'
+import {
+  isRelayCellConnectionHardCap,
+  RELAY_CELL_CONNECTION_HARD_CAP,
+  RELAY_MAX_CELL_CONNECTION_UNOBSERVED_BOUND,
+  relayCellAdmissionBounds,
+  type RelayCellConnectionHardCap
+} from '@orca-cloud/relay-contract/admission-budgets'
+import {
+  RELAY_DEFAULT_REGION,
+  RelayRegionSchema,
+  type RelayRegion
+} from '@orca-cloud/relay-contract/relay-regions'
 import {
   RELAY_MAX_READINESS_GRACE_MS,
   RELAY_READINESS_JWKS_GRACE_MS,
@@ -13,7 +24,6 @@ export const RELAY_DATABASE_POOL_MAX = 10
 export const RELAY_DIRECTOR_DATABASE_POOL_MAX = 3
 export const RELAY_PUBLIC_RESOLVE_CONCURRENCY = 1
 export const RELAY_PUBLIC_RESOLVE_WAIT_MS = 5_000
-
 
 const RelayCellConnectionHardCapSchema = z.custom<RelayCellConnectionHardCap>(
   isRelayCellConnectionHardCap
@@ -218,6 +228,7 @@ export type RelayCellConfig = Omit<z.infer<typeof RelayCellConfigSchema>, 'regio
 }
 
 export type RelayConfig = {
+  vps?: ReturnType<typeof createVpsGrants>
   port: number
   publicUrl: string
   cellUrl: string
@@ -284,7 +295,29 @@ function canonicalOrigin(value: string, name: string): string {
 }
 
 export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
-  const parsed = EnvSchema.parse(env)
+  const privateMode = env.ORCA_RELAY_DEPLOYMENT === 'vps'
+  if (env.ORCA_RELAY_DEPLOYMENT && !privateMode) throw new Error('unknown_relay_deployment')
+  if (
+    privateMode &&
+    (env.ORCA_RELAY_DIRECTOR_URL ||
+      env.ORCA_RELAY_EDGE_CELL_URL ||
+      env.ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT ||
+      env.ORCA_RELAY_ADMIN_AUDIENCE ||
+      env.ORCA_RELAY_CELL_URL !== env.ORCA_RELAY_PUBLIC_URL ||
+      (env.ORCA_RELAY_ROLE ?? 'combined') !== 'combined')
+  ) {
+    throw new Error('vps_requires_single_combined_relay')
+  }
+  const parsed = EnvSchema.parse(
+    privateMode
+      ? {
+          ...env,
+          ORCA_RELAY_ADMIN_AUDIENCE: env.ORCA_RELAY_PUBLIC_URL,
+          ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT: 'disabled@private.invalid',
+          ORCA_RELAY_ADMIN_JWKS_URL: env.ORCA_RELAY_JWKS_URL
+        }
+      : env
+  )
   const adminServiceAccounts = [
     parsed.ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT,
     parsed.ORCA_RELAY_CAPACITY_SERVICE_ACCOUNT,
@@ -375,6 +408,14 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     throw new Error('the relay edge cell id and URL must not be a configured cell')
   }
   return {
+    ...(privateMode
+      ? {
+          vps: createVpsGrants(
+            env.ORCA_RELAY_VPS_TLS_DIR ?? '/run/private',
+            env.ORCA_RELAY_GRANTS_URL ?? 'https://api:8443/grants'
+          )
+        }
+      : {}),
     port: parsed.PORT,
     publicUrl,
     cellUrl: ownCell.url,

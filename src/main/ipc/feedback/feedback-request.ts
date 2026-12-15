@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { privateOrigins, privateInstanceExpired } from '../../../shared/private-cloud/instance'
 import { net } from 'electron'
 import { appendFeedbackImagesToFormData } from './feedback-image-attachments'
 import type {
@@ -6,7 +8,8 @@ import type {
 } from '../../../shared/feedback/feedback-submit-contract'
 
 // Main-process HTTP avoids CORS preflights rejected by feedback when packaged renderers use file origins.
-export const FEEDBACK_API_URL = 'https://orca.dev/v1/feedback'
+export const FEEDBACK_API_URL = `${privateOrigins?.support ?? 'https://orca.dev'}/v1/feedback`
+const submissions = new WeakMap<FeedbackSubmitBody, string>()
 const FEEDBACK_REQUEST_TIMEOUT_MS = 10_000
 const DIAGNOSTIC_BUNDLE_CONTENT_TYPE = 'application/x-ndjson'
 
@@ -46,6 +49,16 @@ export async function postFeedback(
       method: 'POST',
       ...feedbackRequestBodyInit(body),
       signal: controller.signal
+    }
+    if (privateOrigins) {
+      if (privateInstanceExpired() || url !== FEEDBACK_API_URL) {
+        throw new Error('invalid_support_destination')
+      }
+      const key = submissions.get(body) ?? randomUUID()
+      submissions.set(body, key)
+      init.headers = { ...init.headers, 'idempotency-key': key }
+      init.credentials = 'omit'
+      init.redirect = 'error'
     }
     const response = await net.fetch(url, init)
     if (readResponse) {

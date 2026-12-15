@@ -1,3 +1,4 @@
+import { pushAdmin } from './host-auth/private-hosts.js'
 import { startPushBackground } from './push-background.js'
 import { loadPushConfig } from './config.js'
 import { openPushDatabase } from './database/push-database.js'
@@ -22,6 +23,9 @@ const {
   requestDrain
 } = createPushServer(config, database)
 
+const management = config.privateDeployment
+  ? pushAdmin('/run/private', database).listen(8443)
+  : null
 const stopBackground = startPushBackground(config, { challenges, sessions, deliveryStore, worker })
 observability.start()
 
@@ -33,6 +37,7 @@ let stopping = false
 const shutdown = (): void => {
   if (stopping) return
   stopping = true
+  management?.close()
   // Cloud Run sends SIGKILL after ten seconds; leave time for explicit cleanup.
   const deadline = setTimeout(() => process.exit(1), 9_000)
   deadline.unref()

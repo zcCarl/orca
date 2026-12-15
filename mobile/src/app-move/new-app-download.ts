@@ -1,11 +1,16 @@
+import { privateOrigins } from '../../../src/shared/private-cloud/instance'
 import { Linking } from 'react-native'
 import {
   ANDROID_RELEASE_TAG_PREFIX,
   findNewestInstallableRelease
 } from '../app-update/github-release-update-source'
 
-export const NEW_APP_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.orca.app'
-const RELEASES_PAGE_URL = 'https://github.com/stablyai/orca/releases'
+export const NEW_APP_PLAY_URL = privateOrigins
+  ? `${privateOrigins.distribution}/download/android`
+  : 'https://play.google.com/store/apps/details?id=dev.orca.app'
+const RELEASES_PAGE_URL = privateOrigins
+  ? `${privateOrigins.distribution}/download/android`
+  : 'https://github.com/stablyai/orca/releases'
 const LOOKUP_TIMEOUT_MS = 10_000
 
 async function newAppDownloadUrl(): Promise<string> {

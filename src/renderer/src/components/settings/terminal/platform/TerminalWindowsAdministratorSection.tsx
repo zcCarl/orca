@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../../shared/private-cloud/instance'
 import { useEffect, useState } from 'react'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
@@ -204,9 +205,12 @@ export function TerminalWindowsAdministratorSection(): React.JSX.Element {
                   variant="link-muted"
                   size="inline"
                   onClick={(event) =>
-                    openAppHttpLink('https://orca.dev/docs/terminal#windows-administrator-mode', {
-                      event
-                    })
+                    openAppHttpLink(
+                      `${privateOrigins?.distribution ?? 'https://orca.dev'}/docs/terminal#windows-administrator-mode`,
+                      {
+                        event
+                      }
+                    )
                   }
                 >
                   {t('settings.terminal.windows.administratorDocumentation', 'Read the guide')}

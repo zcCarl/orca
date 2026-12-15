@@ -4,6 +4,8 @@ import {
 } from '../../../shared/app-lifecycle/identity/app-version'
 import { readFetchResponseBytesWithinLimit } from '../../../shared/network/fetch-response-body'
 import { MAIN_RELEASE_REPO, normalizeTagToVersion } from '../../../shared/updater/release-channel'
+import { privateCloud } from '../../../shared/private-cloud/instance'
+import { resolvePrivateOrcad } from './private-orcad-release'
 
 export const ORCAD_UPDATE_RELEASE_BASE_URL_TEST_ENV = 'ORCA_TEST_ORCAD_UPDATE_RELEASE_BASE_URL'
 
@@ -71,6 +73,9 @@ function hasIsolatedProfile(): boolean {
 }
 
 function assertVerifiedReleaseUrl(url: URL, fixtureOrigin?: string): void {
+  if (privateCloud) {
+    throw new Error('signed_server_release_required')
+  }
   const allowed = fixtureOrigin
     ? hasIsolatedProfile() &&
       (url.protocol === 'http:' || url.protocol === 'https:') &&
@@ -88,6 +93,9 @@ export function resolveOrcadReleaseBaseUrl(override?: string): {
   baseUrl: string
   fixtureOrigin?: string
 } {
+  if (privateCloud) {
+    return { baseUrl: `${privateCloud.origins.distribution}/releases` }
+  }
   const trimmed = hasIsolatedProfile()
     ? (override ?? process.env[ORCAD_UPDATE_RELEASE_BASE_URL_TEST_ENV])?.trim()
     : undefined
@@ -241,6 +249,9 @@ export async function resolveOrcadReleaseTarget(options: {
   fetcher?: typeof fetch
 }): Promise<OrcadReleaseResolution> {
   options.signal?.throwIfAborted()
+  if (privateCloud) {
+    return resolvePrivateOrcad(orcadLinuxServerAssetName(options.arch), options)
+  }
   const { baseUrl, fixtureOrigin } = resolveOrcadReleaseBaseUrl(options.baseUrlOverride)
   let tag: string
   let version: string

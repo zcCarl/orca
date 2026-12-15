@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -19,7 +20,7 @@ import { MobileRelayBetaNotice } from '../../mobile/pairing/MobileRelayBetaNotic
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 const ORCA_IOS_APP_STORE_URL = 'https://apps.apple.com/app/orca-ide/id6766130217'
-const ORCA_ANDROID_APK_URL = 'https://orca.dev/download/android'
+const ORCA_ANDROID_APK_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/download/android`
 
 export function MobileSettingsPane({
   hostScope = LOCAL_SETTINGS_HOST_SCOPE

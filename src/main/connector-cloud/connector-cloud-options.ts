@@ -13,6 +13,7 @@ export type ConnectorCloudOptions = {
   account: () => string | null
   /** Quitting or relaunching into another profile: nothing new starts, as for the relay. */
   isFenced: () => boolean
+  onFence?: () => void
   /** Mints connector tokens for one account and no other. */
   mintFor: (account: string) => ConnectorTokenMint
   /** `status()` may have changed. */

@@ -1,4 +1,5 @@
-export const ORCA_CLOUD_OIDC_ISSUER = 'https://oidc.orca.dev'
+import { privateOrigins } from '../../private-cloud/instance'
+export const ORCA_CLOUD_OIDC_ISSUER = privateOrigins?.projectOidc ?? 'https://oidc.orca.dev'
 export const ORCA_CLOUD_OIDC_AUDIENCE = 'sts.amazonaws.com'
 export const ORCA_CLOUD_OIDC_TTL_SECONDS = 300
 
@@ -59,6 +60,13 @@ export function buildAwsOidcTrustPolicyJson(args: {
   audience?: string
 }): string {
   const issuer = args.issuer ?? ORCA_CLOUD_OIDC_ISSUER
+  if (
+    privateOrigins &&
+    (issuer !== privateOrigins.projectOidc ||
+      ![args.projectId, args.orgId].every((v) => v && /^[a-zA-Z0-9_-]{1,128}$/.test(v)))
+  ) {
+    throw new Error('invalid_private_project_scope')
+  }
   const issuerHost = issuer.replace(/^https?:\/\//, '').replace(/\/+$/, '')
   const audience = args.audience ?? ORCA_CLOUD_OIDC_AUDIENCE
   const accountId = args.awsAccountId?.trim() || '<YOUR_AWS_ACCOUNT_ID>'

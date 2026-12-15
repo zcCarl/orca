@@ -2,6 +2,8 @@
 
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { privateOrigins } from '../../shared/private-cloud/instance'
+import { resourceText } from '../updater/releases/private-feed'
 import { getMainHttpClient } from '../network/http-client'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import type {
@@ -37,6 +39,17 @@ let fetched: { list: AgentCliModelRequirementList | null; at: number } | null = 
 let lookup: Promise<void> | null = null
 
 async function fetchList(): Promise<AgentCliModelRequirementList> {
+  if (privateOrigins) {
+    return listSchema.parse(
+      JSON.parse(
+        await resourceText(
+          'agent-cli-model-requirements.json',
+          1024 * 1024,
+          AbortSignal.timeout(LIST_TIMEOUT_MS)
+        )
+      )
+    )
+  }
   const response = await getMainHttpClient().fetch(LIST_URL, {
     signal: AbortSignal.timeout(LIST_TIMEOUT_MS)
   })

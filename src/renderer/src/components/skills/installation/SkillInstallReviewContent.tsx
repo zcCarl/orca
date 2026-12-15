@@ -1,3 +1,4 @@
+import { privateShareExample } from '../../../../../shared/private-cloud/instance'
 // @protected-copy: skill install trust review.
 import type { ReactNode } from 'react'
 import { AlertTriangle, Check } from 'lucide-react'
@@ -42,10 +43,13 @@ export function SkillShareLinkInputForm({
         id="skill-share-link"
         value={link}
         onChange={(event) => onLinkChange(event.target.value)}
-        placeholder={t(
-          'auto.components.skills.SkillInstallReviewContent.66cff7a804',
-          'https://app.orca.dev/skills/share/…'
-        )}
+        placeholder={
+          privateShareExample('skills') ??
+          t(
+            'auto.components.skills.SkillInstallReviewContent.66cff7a804',
+            'https://app.orca.dev/skills/share/…'
+          )
+        }
         className="font-mono text-xs"
         autoFocus
       />

@@ -1,4 +1,12 @@
-import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall-app-update'
+import {
+  privateInstanceExpired,
+  privateOrigins
+} from '../../../../src/shared/private-cloud/instance'
+import {
+  isGooglePlayInstall,
+  useWallAppUpdate,
+  openAppUpdate
+} from '../../app-update/use-wall-app-update'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
 import { useRouteHandoff } from '../../navigation/route-handoff'
@@ -12,9 +20,15 @@ import type { MobileWebBundleCompatVerdict } from '../../transport/web-bundle/mo
 import type { PageRouteRefusalVerdict } from '../../mobile-web-shell/routing/page-route-policy'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
-const RELEASES_URL = 'https://github.com/stablyai/orca/releases'
-const IOS_APP_STORE_URL = 'itms-apps://apps.apple.com/app/orca-ide/id6766130217'
-const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.orca.app'
+const RELEASES_URL = privateOrigins
+  ? `${privateOrigins.distribution}/download/android`
+  : 'https://github.com/stablyai/orca/releases'
+const IOS_APP_STORE_URL = privateOrigins
+  ? `${privateOrigins.distribution}/download/ios`
+  : 'itms-apps://apps.apple.com/app/orca-ide/id6766130217'
+const GOOGLE_PLAY_URL = privateOrigins
+  ? `${privateOrigins.distribution}/download/android`
+  : 'https://play.google.com/store/apps/details?id=dev.orca.app'
 
 // Protocol/bundle/page-route walls are terminal: no native workspace fallback; update the relevant app or bundle.
 export type BlockedVerdict =
@@ -134,17 +148,26 @@ function blockBody(
 }
 
 /** Where this phone gets a newer Orca Mobile: the known update, else its store. */
-export function useMobileUpdateLink(): { label: string; url: string } {
+export function useMobileUpdateLink(): { label: string; onPress: () => void } {
   const t = useMobileTranslation()
   const mobileUpdate = useWallAppUpdate()
-  return mobileUpdate
-    ? {
-        label: t('components.protocolBlockScreen.getVersion', 'Get Orca {{version}}', {
-          version: mobileUpdate.version
-        }),
-        url: mobileUpdate.url
+  if (mobileUpdate) {
+    return {
+      label: t('components.protocolBlockScreen.getVersion', 'Get Orca {{version}}', {
+        version: mobileUpdate.version
+      }),
+      onPress: () => openAppUpdate(mobileUpdate.url)
+    }
+  }
+  const target = mobileUpdateChannelTarget(t)
+  return {
+    label: target.label,
+    onPress: () => {
+      if (!privateInstanceExpired()) {
+        void openExternalLink(target.url)
       }
-    : mobileUpdateChannelTarget(t)
+    }
+  }
 }
 
 export function ProtocolBlockScreen({ verdict }: Props) {
@@ -217,10 +240,7 @@ function PhoneSideWall({
         {primaryAction ? (
           <Pressable
             style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-            onPress={() => {
-              // Use external-link seam: page’s RN openURL calls window.open, which both shells refuse despite resolving.
-              openExternalLink(primaryAction.url)
-            }}
+            onPress={primaryAction.onPress}
           >
             <Text style={styles.primaryButtonText}>{primaryAction.label}</Text>
           </Pressable>

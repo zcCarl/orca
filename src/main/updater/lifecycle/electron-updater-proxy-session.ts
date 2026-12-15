@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { allowedInstallerRequest } from '../releases/private-update-provider'
 import { session, type AuthInfo, type Session } from 'electron'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import { getElectronProxyCredentialsForChallenge } from '../../network/electron-proxy-credentials'
@@ -9,11 +11,14 @@ const ELECTRON_UPDATER_PARTITION = 'electron-updater'
 
 let guardedSession: Session | null = null
 
-function getElectronUpdaterSession(): Session {
+export function getElectronUpdaterSession(): Session {
   const updaterSession = session.fromPartition(ELECTRON_UPDATER_PARTITION, { cache: false })
   if (guardedSession !== updaterSession) {
     // Hold update requests until the newest proxy policy settles, like the default session.
-    installElectronProxyRequestGuard(updaterSession)
+    installElectronProxyRequestGuard(
+      updaterSession,
+      privateOrigins ? allowedInstallerRequest : undefined
+    )
     guardedSession = updaterSession
   }
   return updaterSession

@@ -1,3 +1,4 @@
+import { privateInstanceExpired, privateOrigins } from '../../shared/private-cloud/instance'
 // One wake socket: it only says "poll now". Keepalives go out every interval; the cloud answers them.
 import WebSocket, { type RawData } from 'ws'
 import { createEnvProxiedWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
@@ -70,6 +71,14 @@ function retryAfterMs(header: unknown): number | null {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null
 }
 
+export function allowedConnectorWakeUrl(url: string): boolean {
+  return (
+    !privateOrigins ||
+    (!privateInstanceExpired() &&
+      url === `${privateOrigins.connector.replace(/^https:/, 'wss:')}/v1/connector/wake`)
+  )
+}
+
 /** Opens one socket; `close()` ends it without calling `ended`. */
 export function openConnectorWakeSocket(
   url: string,
@@ -78,6 +87,9 @@ export function openConnectorWakeSocket(
   handlers: ConnectorWakeSocketHandlers,
   factory: ConnectorWakeSocketFactory = createConnectorWakeSocket
 ): { close(): void } {
+  if (!allowedConnectorWakeUrl(url)) {
+    throw new Error('wake_instance_mismatch')
+  }
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
   if (gapMs !== null) {
     headers[CONNECTOR_WAKE_GAP_HEADER] = String(Math.max(0, Math.round(gapMs)))
@@ -107,7 +119,17 @@ export function openConnectorWakeSocket(
       handlers.ended(end)
     }
   }
+  const active = (): boolean => {
+    if (!done && !allowedConnectorWakeUrl(url)) {
+      finish({ opened, action: 'until-hello', retryAfterMs: null, code: null })
+      socket.terminate()
+    }
+    return !done
+  }
   const tick = (): void => {
+    if (!active()) {
+      return
+    }
     const now = Date.now()
     // The App Nap guard (#40010): a tick this late means this process didn't run, so an ack may be
     // waiting unread. It doesn't count as a miss; this tick's keepalive is judged on the next one.
@@ -130,7 +152,7 @@ export function openConnectorWakeSocket(
   }
 
   socket.on('open', () => {
-    if (done) {
+    if (!active()) {
       return
     }
     opened = true
@@ -140,11 +162,14 @@ export function openConnectorWakeSocket(
     handlers.opened()
   })
   socket.on('message', (data) => {
+    if (!active()) {
+      return
+    }
     lastHeardAt = Date.now()
     const frame = data.toString()
-    if (frame === CONNECTOR_WAKE_FRAME && !done) {
+    if (frame === CONNECTOR_WAKE_FRAME) {
       handlers.wake()
-    } else if (frame === CONNECTOR_SHARES_CHANGED_FRAME && !done) {
+    } else if (frame === CONNECTOR_SHARES_CHANGED_FRAME) {
       handlers.sharesChanged()
     }
     // Anything else (the keepalive ack, a newer cloud's frame) only proves the link.

@@ -22,6 +22,12 @@
     "bash": "Bash doğrudan başlatılarak hızlandırıldı",
     "pool": "Bash işlem havuzuyla hızlandırıldı"
   },
+  "privateCloud": {
+    "support": "Destek",
+    "share": {
+      "access": "Yeni bağlantılar gizlidir. Erişimi ve sürümleri özel konsoldan yönetin."
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Bu çalışma alanının SSH ana bilgisayarına bağlanıp tekrar deneyin.",
     "sshUnavailable": "Bu SSH ana bilgisayarında aracıyı terminalde başlatma seçeneği kullanılamıyor. Çalışma alanında bir terminal açıp aracıyı orada başlatın.",

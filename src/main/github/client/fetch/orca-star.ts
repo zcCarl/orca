@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../shared/private-cloud/instance'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import { acquire, release } from '../../execution/github-operation-slots'
 import { runAsDefaultWslCliUserAct } from '../../../git/command-runner/hosted-cli/default-wsl-cli-fallback'
@@ -15,6 +16,9 @@ let starCheckGeneration = 0
 
 /** null means the star state could not be determined. */
 export function checkOrcaStarred(): Promise<boolean | null> {
+  if (privateOrigins) {
+    return Promise.resolve(null)
+  }
   if (cachedStarCheck && cachedStarCheck.expiresAt > Date.now()) {
     return Promise.resolve(cachedStarCheck.value)
   }
@@ -68,6 +72,9 @@ async function runOrcaStarredCheck(): Promise<boolean | null> {
 }
 
 export async function starOrca(): Promise<boolean> {
+  if (privateOrigins) {
+    return false
+  }
   await acquire()
   try {
     // Starring is always a click, so it may start the stopped distro its gh lives in (E9).

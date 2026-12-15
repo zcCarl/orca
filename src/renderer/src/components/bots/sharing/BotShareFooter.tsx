@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import { Loader2, RefreshCw, Share2 } from 'lucide-react'
 import { OrcaSignInWaitNotice } from '@/components/orca-profiles/OrcaSignInProgress'
 import { Button } from '@/components/ui/button'
@@ -176,7 +177,12 @@ export function Footer({
     <span className="min-w-0 grow basis-[max-content] text-xs leading-4 text-muted-foreground">
       {link || read.kind === 'loading'
         ? null
-        : t('bots.share.description', 'Anyone with the link can make a copy.')}
+        : privateOrigins
+          ? t(
+              'privateCloud.share.access',
+              'New links are private. Manage access and versions in the private console.'
+            )
+          : t('bots.share.description', 'Anyone with the link can make a copy.')}
     </span>
   )
   const off = !candidate || candidate.blocked || !state.committed || busy

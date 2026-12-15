@@ -1,3 +1,4 @@
+import { privateCloud } from '../../../shared/private-cloud/instance'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -65,11 +66,14 @@ function rememberMemorySession(key: string, session: CachedOrcaCloudSession): vo
 }
 
 export function orcaCloudSessionKey(profileId: string, userDataPath: string): string {
-  return `${userDataPath}\0${profileId}`
+  return `${privateCloud ? `${privateCloud.namespace}\0` : ''}${userDataPath}\0${profileId}`
 }
 
 export function getOrcaCloudSessionPath(profileId: string, userDataPath: string): string {
-  return join(getOrcaProfileDirectory(profileId, userDataPath), 'account-session.json.enc')
+  return join(
+    getOrcaProfileDirectory(profileId, userDataPath),
+    privateCloud ? `account-session.${privateCloud.namespace}.json.enc` : 'account-session.json.enc'
+  )
 }
 
 // Disk may hold spent tokens: retry unsaved rotations on reads/quit until saved or superseded.
@@ -217,6 +221,35 @@ export function readOrcaCloudSession(
       persistence: 'none',
       error: 'Could not decrypt saved Orca account session.'
     }
+  }
+}
+
+export function cachedOrcaCloudSession(
+  profileId: string,
+  userDataPath: string
+): OrcaCloudSession | undefined {
+  const key = orcaCloudSessionKey(profileId, userDataPath)
+  return unsavedRotations.get(key)?.session ?? memorySessions.get(key)?.session
+}
+
+export async function warmOrcaCloudSession(
+  profileId: string,
+  userDataPath: string,
+  current: () => boolean
+): Promise<void> {
+  if (cachedOrcaCloudSession(profileId, userDataPath)) {
+    return
+  }
+  const raw = await readFile(getOrcaCloudSessionPath(profileId, userDataPath), 'utf8')
+  if (!current() || cachedOrcaCloudSession(profileId, userDataPath)) {
+    return
+  }
+  const stored = decodeStoredOrcaCloudSession(raw)
+  if (stored.status === 'found' && stored.persistence !== 'none') {
+    rememberMemorySession(orcaCloudSessionKey(profileId, userDataPath), {
+      session: stored.session,
+      persistence: stored.persistence
+    })
   }
 }
 

@@ -22,6 +22,12 @@
     "bash": "Acelerado pela inicialização direta do Bash",
     "pool": "Acelerado com o pool de processos do Bash"
   },
+  "privateCloud": {
+    "support": "Suporte",
+    "share": {
+      "access": "Novos links são privados. Gerencie o acesso e as versões no console privado."
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Conecte-se ao host SSH deste espaço de trabalho e tente novamente.",
     "sshUnavailable": "A inicialização no terminal não está disponível neste host SSH. Abra um terminal no espaço de trabalho e inicie o agente nele.",

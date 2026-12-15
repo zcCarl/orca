@@ -12,7 +12,7 @@ import {
 import type * as FsPromises from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import {
   getCanonicalClonePathLockKey,
@@ -122,7 +122,7 @@ it('stops the owning device’s stalled Git clone before releasing its destinati
     const source = join(parent, 'source.git')
     await gitExecFileAsync(['init', '--bare', source], { cwd: parent, hostGit: true })
     const repo = await controller.cloneForDevice('phone-a', 'retry-a', source, parent, 'incoming')
-    expect(repo.path).toBe(target)
+    expect(normalize(repo.path)).toBe(target)
     expect(repos.map((registered) => registered.id)).toEqual([repo.id])
     await expect(controller.cancelForDevice('phone-a', 'retry-a')).resolves.toBe(false)
   } finally {
@@ -400,7 +400,7 @@ it('preserves independent files placed at destination during active clone cancel
     const source = join(parent, 'source.git')
     await realGitExecFileAsync(['init', '--bare', source], { cwd: parent, hostGit: true })
     const retried = await controller.cloneForDevice('phone', 'op-retry', source, parent, 'incoming')
-    expect(retried.path).toBe(target)
+    expect(normalize(retried.path)).toBe(target)
     expect(repos.map((r) => r.id)).toEqual([retried.id])
     // Once a clone has finished, cancel reports 'finished' so a phone in `lost` can exit cleanly.
     await expect(controller.cancelForDeviceWithOutcome('phone', 'op-retry')).resolves.toBe(

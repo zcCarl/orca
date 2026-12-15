@@ -272,61 +272,73 @@ async function createPairedApprovalRig() {
   ): Promise<{ approvalId: string; answered: Promise<PromptDecision> }> => {
     currentScreen = DIALOG_SCREEN
     const decided = Promise.withResolvers<PromptDecision>()
-    const admitted = remoteRuntime.terminalWorkerApprovals.admit({
-      event: {
-        paneKey: WORKER_PANE,
-        connectionId: null,
-        toolUseId,
-        hookEventName: 'PermissionRequest',
-        providerSession: {
-          key: 'session_id',
-          id: 'stub_session_1',
-          transcriptPath: join(remoteDir, 'stub-transcript.jsonl')
+    // The remote fixture runs a POSIX hook that waits for an answer, even on Windows CI.
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+    const admit = () =>
+      remoteRuntime.terminalWorkerApprovals.admit({
+        event: {
+          paneKey: WORKER_PANE,
+          connectionId: null,
+          toolUseId,
+          hookEventName: 'PermissionRequest',
+          providerSession: {
+            key: 'session_id',
+            id: 'stub_session_1',
+            transcriptPath: join(remoteDir, 'stub-transcript.jsonl')
+          },
+          payload: { state: 'blocked', prompt: '', toolName: 'Bash', toolInput: command }
         },
-        payload: { state: 'blocked', prompt: '', toolName: 'Bash', toolInput: command }
-      },
-      promptId: `prompt_${toolUseId}`,
-      openChannel: () => ({
-        answer: async (decision) => {
-          if (decision) {
-            // Stub worker continues on Allow (dialog leaves) or records hook deny in transcript on Deny.
-            currentScreen =
-              decision.behavior === 'allow' ? [`Running: ${command}`] : [`Denied: ${command}`]
-            if (decision.behavior === 'deny') {
-              appendFileSync(
-                join(remoteDir, 'stub-transcript.jsonl'),
-                `${[
-                  JSON.stringify({
-                    type: 'attachment',
-                    attachment: {
-                      type: 'hook_permission_decision',
-                      decision: 'deny',
-                      toolUseID: toolUseId
-                    }
-                  }),
-                  JSON.stringify({
-                    message: {
-                      content: [
-                        {
-                          type: 'tool_result',
-                          tool_use_id: toolUseId,
-                          is_error: true,
-                          content: decision.message ?? ''
-                        }
-                      ]
-                    }
-                  })
-                ].join('\n')}\n`
-              )
+        promptId: `prompt_${toolUseId}`,
+        openChannel: () => ({
+          answer: async (decision) => {
+            if (decision) {
+              // Stub worker continues on Allow (dialog leaves) or records hook deny in transcript on Deny.
+              currentScreen =
+                decision.behavior === 'allow' ? [`Running: ${command}`] : [`Denied: ${command}`]
+              if (decision.behavior === 'deny') {
+                appendFileSync(
+                  join(remoteDir, 'stub-transcript.jsonl'),
+                  `${[
+                    JSON.stringify({
+                      type: 'attachment',
+                      attachment: {
+                        type: 'hook_permission_decision',
+                        decision: 'deny',
+                        toolUseID: toolUseId
+                      }
+                    }),
+                    JSON.stringify({
+                      message: {
+                        content: [
+                          {
+                            type: 'tool_result',
+                            tool_use_id: toolUseId,
+                            is_error: true,
+                            content: decision.message ?? ''
+                          }
+                        ]
+                      }
+                    })
+                  ].join('\n')}\n`
+                )
+              }
+              decided.resolve(decision)
             }
-            decided.resolve(decision)
-          }
-          return true
-        },
-        onEnd: () => {}
+            return true
+          },
+          onEnd: () => {}
+        })
       })
-    })
-    expect(admitted).toBe(true)
+    try {
+      if (process.platform === 'win32') {
+        Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
+      }
+      expect(admit()).toBe(true)
+    } finally {
+      if (platform) {
+        Object.defineProperty(process, 'platform', platform)
+      }
+    }
     const approval = await remoteRuntime.terminalWorkerApprovals.takeOpenApproval(
       WORKER_PANE,
       remoteDispatch.id

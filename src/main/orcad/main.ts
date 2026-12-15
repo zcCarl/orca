@@ -1,6 +1,7 @@
 import '../memory/host-malloc-tunables-claim'
 import '../ipc/pty/host-env/inherited-orca-identity-claim'
 import '../layout-owner/server-layout-owner-claim'
+import './host-runtime/private-windows-home-claim'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import process from 'node:process'

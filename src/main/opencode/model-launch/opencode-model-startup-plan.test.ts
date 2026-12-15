@@ -55,6 +55,17 @@ const createOptions = (settings = {}, platform: NodeJS.Platform = process.platfo
 })
 const options = createOptions()
 
+// The launch command uses inputs.platform, but the PATH refresh runs on process.platform.
+async function resolveOnPlatform(platform: NodeJS.Platform) {
+  const original = process.platform
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+  try {
+    return await resolveOpenCodeModelLaunchRoute(createOptions({}, platform))
+  } finally {
+    Object.defineProperty(process, 'platform', { value: original, configurable: true })
+  }
+}
+
 describe('resolveOpenCodeModelLaunchRoute', () => {
   const originalPath = process.env.PATH
 
@@ -65,7 +76,7 @@ describe('resolveOpenCodeModelLaunchRoute', () => {
 
   afterEach(() => {
     process.env.PATH = originalPath
-    vi.clearAllMocks()
+    vi.resetAllMocks()
   })
 
   it('launches OpenCode found on the current PATH without waiting for the login-shell probe', async () => {
@@ -82,7 +93,7 @@ describe('resolveOpenCodeModelLaunchRoute', () => {
   it('finds OpenCode on the login-shell PATH that the terminal launch uses', async () => {
     hydrateShellPath.mockImplementation(addLoginShellPath)
 
-    await expect(resolveOpenCodeModelLaunchRoute(options)).resolves.toMatchObject({
+    await expect(resolveOnPlatform('linux')).resolves.toMatchObject({
       command: 'opencode',
       legacy: false
     })
@@ -104,7 +115,7 @@ describe('resolveOpenCodeModelLaunchRoute', () => {
   it('reports a missing OpenCode instead of asking for an update', async () => {
     hydrateShellPath.mockImplementation(loginShellMissingOpenCode)
 
-    await expect(resolveOpenCodeModelLaunchRoute(options)).rejects.toMatchObject({
+    await expect(resolveOnPlatform('linux')).rejects.toMatchObject({
       code: 'capability_unsupported',
       message: OPENCODE_MODEL_NOT_FOUND_REFUSAL
     })
@@ -113,18 +124,10 @@ describe('resolveOpenCodeModelLaunchRoute', () => {
   })
 
   it('reads the registry PATH on Windows instead of probing the PowerShell profile', async () => {
-    const platform = process.platform
-    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true })
     mergePersistedWindowsPathAsync.mockImplementation(async (env: NodeJS.ProcessEnv) => {
       env.PATH = `${env.PATH}${delimiter}${LOGIN_SHELL_BIN}`
     })
-    try {
-      await expect(
-        resolveOpenCodeModelLaunchRoute(createOptions({}, 'win32'))
-      ).resolves.toMatchObject({ legacy: false })
-    } finally {
-      Object.defineProperty(process, 'platform', { value: platform, configurable: true })
-    }
+    await expect(resolveOnPlatform('win32')).resolves.toMatchObject({ legacy: false })
     expect(hydrateShellPath).not.toHaveBeenCalled()
     expect(mergePersistedWindowsPathAsync.mock.calls).toEqual([
       [process.env, { forceRefresh: false }]
@@ -145,7 +148,7 @@ describe('resolveOpenCodeModelLaunchRoute', () => {
   })
 
   it('still refuses an unsupported OpenCode version', async () => {
-    hydrateShellPath.mockImplementation(addLoginShellPath)
+    process.env.PATH = LOGIN_SHELL_BIN
     probeOpenCodeCliVersion.mockResolvedValue(getOpenCodeCliCapabilities('opencode v2.0.1'))
 
     await expect(resolveOpenCodeModelLaunchRoute(options)).rejects.toMatchObject({

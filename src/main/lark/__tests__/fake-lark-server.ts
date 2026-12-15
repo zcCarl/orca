@@ -90,6 +90,10 @@ export class FakeLarkServer {
     await new Promise<void>((resolve) => this.server.close(() => resolve()))
   }
 
+  hasClient(appId: string): boolean {
+    return this.socketsByApp.has(appId)
+  }
+
   waitForClient(appId: string, timeoutMs = 5_000): Promise<void> {
     const existing = this.socketsByApp.get(appId)
     if (existing && existing.readyState === existing.OPEN) {

@@ -1,3 +1,8 @@
+import { botShareCloudRefusal } from './bot-share-cloud-refusal'
+import { SkillCloudRequestError } from '../../skills/cloud/skill-cloud-request-error'
+import { BOT_SHARE_ERRORS } from '../../../shared/bots/bot-share-errors'
+export { botShareCloudRefusal } from './bot-share-cloud-refusal'
+import { readSharedPackage } from '../../skills/cloud/shared-package-access'
 // The bot half of Orca Cloud's package routes (/v1/bot-packages, /v1/bot-shares), over the skill
 // request, auth and direct-upload modules. Bot responses are parsed as bot types, never skill ones.
 import { createHash } from 'node:crypto'
@@ -10,11 +15,6 @@ import { resolveArtifactCloudApiUrl } from '../../artifacts/artifact-cloud-confi
 import { runSkillCloudOperation } from '../../skills/cloud/skill-cloud-auth'
 import { uploadSkillPackageToSignedPolicy } from '../../skills/cloud/skill-cloud-direct-upload'
 import { skillCloudRequest } from '../../skills/cloud/skill-cloud-request'
-import {
-  SKILL_CLOUD_UNCODED_ERROR,
-  SkillCloudRequestError
-} from '../../skills/cloud/skill-cloud-request-error'
-import { BOT_SHARE_ERRORS } from '../../../shared/bots/bot-share-errors'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
@@ -76,31 +76,6 @@ function id(value: string): string {
 
 const isStatus = (error: unknown, status: number): boolean =>
   error instanceof SkillCloudRequestError && error.statusCode === status
-
-const SIZE_REFUSALS = new Set([
-  'skill_package_compressed_size_limit',
-  'skill_package_expanded_size_limit',
-  'skill_package_total_size_limit',
-  'skill_package_storage_quota_exceeded'
-])
-
-/** The refusals the owner can act on, as share codes; anything else stays as the cloud sent it. */
-export function botShareCloudRefusal(error: unknown): unknown {
-  if (!(error instanceof SkillCloudRequestError)) {
-    return error
-  }
-  // Every bot route names its 404s, so an unnamed one is a cloud without bot routes registered.
-  if (
-    error.code === 'skill_package_bot_sharing_disabled' ||
-    (error.statusCode === 404 && error.code === SKILL_CLOUD_UNCODED_ERROR)
-  ) {
-    return new Error(BOT_SHARE_ERRORS.unavailable)
-  }
-  if (error.code === 'skill_package_bot_avatar_invalid') {
-    return new Error(BOT_SHARE_ERRORS.avatarRefused)
-  }
-  return SIZE_REFUSALS.has(error.code) ? new Error(BOT_SHARE_ERRORS.tooLarge) : error
-}
 
 export class BotShareClient {
   constructor(
@@ -291,15 +266,31 @@ export class BotShareClient {
     })
   }
 
-  /** What a link serves, signed out; moved when it no longer serves `versionId`, null when stopped. */
+  private async readShare<T>(input: Parameters<typeof skillCloudRequest>[0]): Promise<T> {
+    const apiUrl = resolveArtifactCloudApiUrl(this.options.apiUrl)
+    const result = await readSharedPackage(
+      apiUrl,
+      (url, authToken) => this.request<T>({ ...input, apiUrl: url, authToken }),
+      this.options.auth
+    )
+    if (result.status !== 'ok') {
+      throw new Error(
+        result.status === 'reconnect-required'
+          ? BOT_SHARE_ERRORS.reconnect
+          : BOT_SHARE_ERRORS.signIn
+      )
+    }
+    return result.value
+  }
+
+  /** What a link serves, anonymously when public; moved when it no longer serves `versionId`, null when stopped. */
   async resolveShare(
     shareId: string,
     versionId?: string
   ): Promise<BotSharedVersion | BotShareMoved | null> {
     const query = versionId ? `?versionId=${id(versionId)}` : ''
     try {
-      const result = await this.request<{ share: { version: unknown } }>({
-        apiUrl: resolveArtifactCloudApiUrl(this.options.apiUrl),
+      const result = await this.readShare<{ share: { version: unknown } }>({
         path: `/v1/bot-shares/${id(shareId)}${query}`
       })
       return BotSharedVersionSchema.parse(result.share.version)
@@ -320,8 +311,7 @@ export class BotShareClient {
     versionId: string
   ): Promise<{ grant: unknown; version: BotSharedVersion } | BotShareMoved | null> {
     try {
-      const result = await this.request<{ grant: unknown; version: unknown }>({
-        apiUrl: resolveArtifactCloudApiUrl(this.options.apiUrl),
+      const result = await this.readShare<{ grant: unknown; version: unknown }>({
         path: `/v1/bot-shares/${id(shareId)}/download-grants`,
         method: 'POST',
         body: { versionId }

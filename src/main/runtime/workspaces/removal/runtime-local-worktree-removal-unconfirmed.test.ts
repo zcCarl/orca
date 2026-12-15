@@ -36,6 +36,12 @@ import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-remo
 const execFileAsync = promisify(execFile)
 installRealWorkerThreadChildProcesses()
 
+// This exercises orphan recovery after Git refuses removal. Native Windows deletion skips that path.
+vi.mock(import('../../../git/worktrees/removal/windows-worktree-removal'), async (original) => ({
+  ...(await original()),
+  usesNativeWindowsRemoval: () => false
+}))
+
 /** The certified post-trash listing (`worktree list -z`) only; every other Git call is real. */
 let certifiedListing: (() => Promise<{ stdout: Buffer }>) | undefined
 vi.mock('../../../git/command-runner/git-exec-file', async (importOriginal) => {

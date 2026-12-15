@@ -1,5 +1,9 @@
 import { createAdaptorServer } from '@hono/node-server'
-import { hasAdmissionCapacity, RELAY_ADMISSION_BUDGETS, cellPlacementCeiling } from '@orca-cloud/relay-contract/admission-budgets'
+import {
+  hasAdmissionCapacity,
+  RELAY_ADMISSION_BUDGETS,
+  cellPlacementCeiling
+} from '@orca-cloud/relay-contract/admission-budgets'
 import {
   HostDataAuthSchema,
   MAX_EARLY_E2EE_HEADER_BYTES,
@@ -54,21 +58,31 @@ import { HostSessionRegistry } from './connections/host-session-registry.js'
 import { observeRelayDatabase } from './database/observed-relay-database.js'
 import { RelayObservability } from './observability/relay-observability.js'
 import { combineRegionalRehomeSafety } from './assignment/regional-rehome/regional-rehome-safety.js'
-import { RelayConnectionLedger, type RelayConnectionUpgrade } from './connections/relay-connection-ledger.js'
+import {
+  RelayConnectionLedger,
+  type RelayConnectionUpgrade
+} from './connections/relay-connection-ledger.js'
 import { PlacementLoadBand } from './assignment/reserve-placement/placement-load-band.js'
 import type { AppliedControlFlags } from './cell/control-flags/relay-control-flag-channel.js'
 import { createRelayLocalReadiness } from './process-lifecycle/relay-local-readiness.js'
 import { createRelayReadiness } from './process-lifecycle/relay-readiness.js'
+import { vpsSource } from './authentication/vps-grants.js'
 import { createRelayTokenVerifier, readBearer } from './authentication/relay-token-verifier.js'
 import { createStaleIfErrorJWKSet } from './authentication/stale-if-error-jwks.js'
 import { closeRelayWebSocket } from './connections/relay-websocket-close.js'
 import { ShadowDirectoryCompare } from './cell/seats/shadow-directory-compare.js'
 import { type ShadowSeatPoller, startShadowSeatPoller } from './cell/seats/shadow-seat-directory.js'
 import { CellReserveClient } from './cell/reservations/cell-reserve-client.js'
-import { googleMetadataIdentityToken, reusedIdentityToken } from './authentication/google-metadata-identity-token.js'
+import {
+  googleMetadataIdentityToken,
+  reusedIdentityToken
+} from './authentication/google-metadata-identity-token.js'
 import { ReserveAssignment } from './assignment/reserve-placement/reserve-assignment.js'
 import { ReservePlacer } from './assignment/reserve-placement/reserve-placement.js'
-import { ReserveRehome, ReserveRehomeSwitch } from './assignment/reserve-placement/reserve-rehome.js'
+import {
+  ReserveRehome,
+  ReserveRehomeSwitch
+} from './assignment/reserve-placement/reserve-rehome.js'
 import {
   reconcileReserveLedger,
   RESERVE_LEDGER_RECONCILE_MS,
@@ -178,7 +192,8 @@ export function createRelayServer(
   const pollEvidence: { deadCellVerdict?: ShadowSeatPoller['deadCellVerdict'] } = {}
   const assignments = new RelayAssignmentStore(observedDatabase, options.now, {
     requireLiveCells: config.role === 'director',
-    placementLoadBand: config.role === 'director' ? new PlacementLoadBand(options.random) : undefined,
+    placementLoadBand:
+      config.role === 'director' ? new PlacementLoadBand(options.random) : undefined,
     regionalRehomeCohortPercent: config.regionCorrectionCohortPercent ?? 0,
     // The director runs in the database's region; only its rehome readers use this.
     regionalRehomeDirectorRegion:
@@ -198,7 +213,9 @@ export function createRelayServer(
         })
       : undefined
   const edgeConfig =
-    config.edge && options.edgeControl ? { ...config.edge, control: options.edgeControl.flags } : config.edge
+    config.edge && options.edgeControl
+      ? { ...config.edge, control: options.edgeControl.flags }
+      : config.edge
   const edgeAssignments =
     config.role === 'director' && edgeConfig
       ? new EdgeAssignments(observedDatabase, edgeConfig, options.now, edgeAdmin)
@@ -206,7 +223,14 @@ export function createRelayServer(
   // Hosts that left the cohort are drained off the edge, rather than waiting out their lease.
   const edgeEvacuation =
     config.role === 'director' && edgeConfig && edgeAdmin
-      ? new EdgeEvacuation(observedDatabase, edgeConfig, edgeAdmin, EDGE_CELL_ID, options.now, options.random)
+      ? new EdgeEvacuation(
+          observedDatabase,
+          edgeConfig,
+          edgeAdmin,
+          EDGE_CELL_ID,
+          options.now,
+          options.random
+        )
       : undefined
   edgeEvacuation?.start()
   // A rollback (mode off/down, a smaller share) starts draining within seconds.
@@ -249,7 +273,11 @@ export function createRelayServer(
       : undefined
   const rehomePercent = config.reserveRehomePercent ?? 0
   const rehomeSwitch =
-    config.role === 'director' && shadowSeatPoller && rehomeAudience && config.reservePlacement === 'on' && rehomePercent > 0
+    config.role === 'director' &&
+    shadowSeatPoller &&
+    rehomeAudience &&
+    config.reservePlacement === 'on' &&
+    rehomePercent > 0
       ? new ReserveRehomeSwitch(async () => await assignments.regionRehomeSwitch(), options.now)
       : undefined
   rehomeSwitch?.start()
@@ -291,7 +319,9 @@ export function createRelayServer(
     config.role === 'director' && shadowSeatPoller && !placing.on
       ? setInterval(() => {
           const { directory } = shadowSeatPoller
-          const cells = directory.cellIds().filter((cellId) => directory.admitModeOf(cellId) === 'reserve')
+          const cells = directory
+            .cellIds()
+            .filter((cellId) => directory.admitModeOf(cellId) === 'reserve')
           if (cells.length === 0) return
           console.error(
             JSON.stringify({
@@ -392,8 +422,7 @@ export function createRelayServer(
             tryReserve: () => connectionLedger.tryReserveBooking(placementCeiling),
             canReserve: () => connectionLedger.canReserveBooking(placementCeiling)
           },
-          () =>
-            options.cellFlags?.().flags.intakePerSec ?? defaultIntakePerSec(config.region),
+          () => options.cellFlags?.().flags.intakePerSec ?? defaultIntakePerSec(config.region),
           options.now
         )
       : null
@@ -455,9 +484,17 @@ export function createRelayServer(
     config.role === 'cell' && reserveBook
       ? new CellAdmitEffectiveWriter({
           write: async (mode) =>
-            await assignments.recordCellAdmitEffective({ cellId: config.cellId, cellIncarnation, mode }),
+            await assignments.recordCellAdmitEffective({
+              cellId: config.cellId,
+              cellIncarnation,
+              mode
+            }),
           claimTrip: async (slots) =>
-            await assignments.claimDeadManTripSlot({ cellId: config.cellId, cellIncarnation, slots }),
+            await assignments.claimDeadManTripSlot({
+              cellId: config.cellId,
+              cellIncarnation,
+              slots
+            }),
           databaseBusy: () => readRelayDatabasePoolPressure(database).databasePoolWaiting > 0,
           now: options.now ?? Date.now
         })
@@ -481,6 +518,7 @@ export function createRelayServer(
       }, RESERVE_MODE_WATCH_MS)
     : null
   reserveSweepTimer?.unref()
+  const stopVpsGrants = config.vps?.watch(sessions)
   const app = createRelayApp(config, {
     store,
     assignments,
@@ -491,11 +529,17 @@ export function createRelayServer(
       if (input.directorSafety.observedAt > now || now - input.directorSafety.observedAt > 60_000) {
         return Promise.resolve({ outcome: 'deferred', reason: 'director-safety-stale' })
       }
-      return sessions.idleRehome(input,
-        () => assignments.commitIdleRegionalRehome(input, combineRegionalRehomeSafety(
-          input.directorSafety,
-          { ...observability.regionalRehomeRuntimeSafety(), ...readRelayDatabasePoolPressure(database) }
-        ), input.cohortPercent),
+      return sessions.idleRehome(
+        input,
+        () =>
+          assignments.commitIdleRegionalRehome(
+            input,
+            combineRegionalRehomeSafety(input.directorSafety, {
+              ...observability.regionalRehomeRuntimeSafety(),
+              ...readRelayDatabasePoolPressure(database)
+            }),
+            input.cohortPercent
+          ),
         () => assignments.reconcileIdleRegionalRehome(input)
       )
     },
@@ -553,11 +597,20 @@ export function createRelayServer(
       : undefined,
     recordRegionSelection: (input) => observability.recordRegionSelection?.(input)
   })
+  const vpsAssignments = { requests: 0, failures: 0, startedAt: Date.now() }
   const observedFetch: typeof app.fetch = async (...args) => {
     const startedAt = performance.now()
+    const assignment = config.vps && args[0].method === 'POST' && new URL(args[0].url).pathname === '/v1/assign'
+    let success = false
     try {
-      return await app.fetch(...args)
+      const response = await app.fetch(...args)
+      success = response.ok
+      return response
     } finally {
+      if (assignment) {
+        vpsAssignments.requests++
+        if (!success) vpsAssignments.failures++
+      }
       observability.recordHttp(performance.now() - startedAt)
     }
   }
@@ -596,8 +649,7 @@ export function createRelayServer(
     const sourceCount = preAuthBySource.get(source) ?? 0
     if (
       !hasAdmissionCapacity({
-        totalRequests:
-          connectionLedger?.counts().physicalConnections ?? totalConnections,
+        totalRequests: connectionLedger?.counts().physicalConnections ?? totalConnections,
         preAuthConnections,
         sourcePreAuthConnections: sourceCount,
         totalRequestCeiling:
@@ -627,10 +679,7 @@ export function createRelayServer(
     else preAuthBySource.set(source, next)
   }
 
-  const trackConnection = (
-    socket: WebSocket,
-    upgrade: RelayConnectionUpgrade | null
-  ): void => {
+  const trackConnection = (socket: WebSocket, upgrade: RelayConnectionUpgrade | null): void => {
     if (upgrade) {
       upgrade.promote(socket)
       return
@@ -691,7 +740,7 @@ export function createRelayServer(
 
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', config.publicUrl)
-    const source = admissionSource(request)
+    const source = config.vps ? vpsSource(request) : admissionSource(request)
     if (url.search) {
       rejectUpgrade(socket, 400, 'Bad Request')
       return
@@ -726,7 +775,9 @@ export function createRelayServer(
         auth: ReturnType<typeof RelayAuthSchema.safeParse>,
         early?: {
           e2eeHello?: string
-          consumeLeadingClientFrame?: () => ((data: RawData, binary: boolean) => boolean) | undefined
+          consumeLeadingClientFrame?: () =>
+            | ((data: RawData, binary: boolean) => boolean)
+            | undefined
         }
       ): Promise<void> => {
         if (!auth.success) {
@@ -766,11 +817,7 @@ export function createRelayServer(
                 code: RELAY_CLOSE_CODE.BAD_OUTER_CREDENTIAL
               })
             )
-            closeRelayWebSocket(
-              webSocket,
-              RELAY_CLOSE_CODE.BAD_OUTER_CREDENTIAL,
-              'invalid invite'
-            )
+            closeRelayWebSocket(webSocket, RELAY_CLOSE_CODE.BAD_OUTER_CREDENTIAL, 'invalid invite')
             return
           }
           phoneAdmission?.hostData.release()
@@ -848,7 +895,10 @@ export function createRelayServer(
             return
           }
           awaitFirstFrame(webSocket, source, async (raw) => {
-            await handlePhoneAuth(webSocket, RelayAuthSchema.safeParse(firstPayload(raw, 'relay-auth')))
+            await handlePhoneAuth(
+              webSocket,
+              RelayAuthSchema.safeParse(firstPayload(raw, 'relay-auth'))
+            )
           })
         })
       } catch {
@@ -1000,79 +1050,83 @@ export function createRelayServer(
       rejectUpgrade(socket, 401, 'Unauthorized')
       return
     }
-    void verifyRelayToken(bearer).then((identity) => {
-      if (socket.destroyed) return
-      if (!identity) {
-        observability.recordAuth(false)
-        rejectUpgrade(socket, 401, 'Unauthorized')
-        return
-      }
-      const isRebind = sessions.hasActiveControl({
-        userId: identity.sub,
-        relayHostId: identity.relayHostId
-      })
-      const reserveAdmission = sessions.reserveAdmissionFor({
-        userId: identity.sub,
-        relayHostId: identity.relayHostId
-      })
-      // Shed before several 2s pool waits; shipped desktops use ordinary connect-error backoff and ignore Retry-After.
-      // Preserve live-control rebinds: they rotate leases rather than reconnect.
-      if (!isRebind && reserveAdmission === null && databaseShedding()) {
-        observability.recordHostHelloShed()
-        rejectUpgrade(socket, 503, 'Service Unavailable', HOST_HELLO_SHED_RETRY_AFTER_SECONDS)
-        return
-      }
-      // Booked upgrades can reach hard cap; return booking unit only after upgrade reserves its own, counting host once.
-      const controlUpgrade =
-        connectionLedger?.tryReserveControl(isRebind || reserveAdmission === 'booked') ?? null
-      if (controlUpgrade && reserveAdmission === 'booked') {
-        reserveBook?.handOff(identity.sub, identity.relayHostId)
-      }
-      if (
-        (connectionLedger && !controlUpgrade) ||
-        (!connectionLedger && totalConnections >= RELAY_ADMISSION_BUDGETS.cloudRunConcurrency)
-      ) {
-        rejectUpgrade(
-          socket,
-          connectionLedger ? 503 : 429,
-          connectionLedger ? 'Service Unavailable' : 'Too Many Requests',
-          connectionLedger && sessions.inReserveMode() ? CELL_FULL_RETRY_AFTER_SECONDS : undefined
-        )
-        return
-      }
-      // Register release before other work can throw; outer-catch socket destruction must return the connection unit.
-      const releaseControlUpgrade = (): void => controlUpgrade?.release()
-      socket.once('close', releaseControlUpgrade)
-      observability.recordAuth(true)
-      try {
-        controls.handleUpgrade(request, socket, head, (webSocket) => {
-          socket.off('close', releaseControlUpgrade)
-          trackConnection(webSocket, controlUpgrade)
-          guardSocketErrors(webSocket, 'control')
-          noDelay(webSocket)
-          sessions.acceptControl(
-            webSocket,
-            identity,
-            controlUpgrade?.inclusionWatermark,
-            parseRelayHostCapabilities(request.headers[RELAY_HOST_CAPABILITIES_HEADER]),
-            firstHeader(request.headers[RELAY_ASSIGNMENT_LEASE_HEADER])
-          )
+    void verifyRelayToken(bearer)
+      .then((identity) => {
+        if (socket.destroyed) return
+        if (!identity) {
+          observability.recordAuth(false)
+          rejectUpgrade(socket, 401, 'Unauthorized')
+          return
+        }
+        const isRebind = sessions.hasActiveControl({
+          userId: identity.sub,
+          relayHostId: identity.relayHostId
         })
-      } catch {
-        socket.off('close', releaseControlUpgrade)
-        releaseControlUpgrade()
+        const reserveAdmission = sessions.reserveAdmissionFor({
+          userId: identity.sub,
+          relayHostId: identity.relayHostId
+        })
+        // Shed before several 2s pool waits; shipped desktops use ordinary connect-error backoff and ignore Retry-After.
+        // Preserve live-control rebinds: they rotate leases rather than reconnect.
+        if (!isRebind && reserveAdmission === null && databaseShedding()) {
+          observability.recordHostHelloShed()
+          rejectUpgrade(socket, 503, 'Service Unavailable', HOST_HELLO_SHED_RETRY_AFTER_SECONDS)
+          return
+        }
+        // Booked upgrades can reach hard cap; return booking unit only after upgrade reserves its own, counting host once.
+        const controlUpgrade =
+          connectionLedger?.tryReserveControl(isRebind || reserveAdmission === 'booked') ?? null
+        if (controlUpgrade && reserveAdmission === 'booked') {
+          reserveBook?.handOff(identity.sub, identity.relayHostId)
+        }
+        if (
+          (connectionLedger && !controlUpgrade) ||
+          (!connectionLedger && totalConnections >= RELAY_ADMISSION_BUDGETS.cloudRunConcurrency)
+        ) {
+          rejectUpgrade(
+            socket,
+            connectionLedger ? 503 : 429,
+            connectionLedger ? 'Service Unavailable' : 'Too Many Requests',
+            connectionLedger && sessions.inReserveMode() ? CELL_FULL_RETRY_AFTER_SECONDS : undefined
+          )
+          return
+        }
+        // Register release before other work can throw; outer-catch socket destruction must return the connection unit.
+        const releaseControlUpgrade = (): void => controlUpgrade?.release()
+        socket.once('close', releaseControlUpgrade)
+        observability.recordAuth(true)
+        try {
+          controls.handleUpgrade(request, socket, head, (webSocket) => {
+            socket.off('close', releaseControlUpgrade)
+            trackConnection(webSocket, controlUpgrade)
+            guardSocketErrors(webSocket, 'control')
+            noDelay(webSocket)
+            config.vps?.track(identity)
+            sessions.acceptControl(
+              webSocket,
+              identity,
+              controlUpgrade?.inclusionWatermark,
+              parseRelayHostCapabilities(request.headers[RELAY_HOST_CAPABILITIES_HEADER]),
+              firstHeader(request.headers[RELAY_ASSIGNMENT_LEASE_HEADER])
+            )
+          })
+        } catch {
+          socket.off('close', releaseControlUpgrade)
+          releaseControlUpgrade()
+          socket.destroy()
+        }
+      })
+      .catch((error: unknown) => {
+        // A throw in the upgrade handling above must cost this socket, not the process.
+        console.warn(
+          `[orca-relay] control upgrade failed: ${error instanceof Error ? error.message : 'unknown'}`
+        )
         socket.destroy()
-      }
-    }).catch((error: unknown) => {
-      // A throw in the upgrade handling above must cost this socket, not the process.
-      console.warn(
-        `[orca-relay] control upgrade failed: ${error instanceof Error ? error.message : 'unknown'}`
-      )
-      socket.destroy()
-    })
+      })
   })
 
   server.on('close', () => {
+    stopVpsGrants?.()
     controls.close()
     clients.close()
     dataSockets.close()
@@ -1090,6 +1144,7 @@ export function createRelayServer(
       totalConnections: ledgerCounts?.physicalConnections ?? totalConnections,
       preAuthConnections,
       ...sessions.runtimeCounts(),
+      ...(config.vps ? { assignments: { ...vpsAssignments }, recentReconnects: observability.regionalRehomeRuntimeSafety().reconnects } : {}),
       queuedBytes: queuedBytes.current(),
       ...(config.role === 'cell' ? { resumeAuditDropped: resumeAuditDropped() } : {}),
       ...(ledgerCounts

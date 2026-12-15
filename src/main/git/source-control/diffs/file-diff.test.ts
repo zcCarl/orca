@@ -6,12 +6,24 @@ import { removeTree } from '../../../../shared/file-write/windows-transient-lock
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import { getDiff } from './file-diff'
 import type * as BlobRead from './git-blob-read'
-import { readGitBlobAtIndexPath, readWorkingTreeFile } from './git-blob-read'
+import { blobConversion, readGitBlobAtIndexPath, readWorkingTreeFile } from './git-blob-read'
+import { listSubmodulePaths } from '../submodules/submodule-paths'
+import { readWorktreePathsDiffStamp } from '../input-stamps/worktree-diff-stamp'
+
+vi.mock(import('../submodules/submodule-paths'), async (original) => {
+  const actual = await original()
+  return { ...actual, listSubmodulePaths: vi.fn(actual.listSubmodulePaths) }
+})
+vi.mock(import('../input-stamps/worktree-diff-stamp'), async (original) => {
+  const actual = await original()
+  return { ...actual, readWorktreePathsDiffStamp: vi.fn(actual.readWorktreePathsDiffStamp) }
+})
 
 vi.mock('./git-blob-read', async (importOriginal) => {
   const actual = await importOriginal<typeof BlobRead>()
   return {
     ...actual,
+    blobConversion: vi.fn(actual.blobConversion),
     readGitBlobAtIndexPath: vi.fn(actual.readGitBlobAtIndexPath),
     readWorkingTreeFile: vi.fn(actual.readWorkingTreeFile)
   }
@@ -90,6 +102,13 @@ it.each([
   Object.defineProperty(process, 'platform', { value: 'win32' })
   const worktree = String.raw`\\wsl.localhost\Ubuntu\home\u\repo`
   const onShare = `${worktree}\\${shareTail}`
+  // The synthetic UNC share must not start or wait for a real distro.
+  vi.mocked(listSubmodulePaths).mockResolvedValueOnce([])
+  vi.mocked(readWorktreePathsDiffStamp).mockResolvedValueOnce(null)
+  vi.mocked(blobConversion).mockReturnValueOnce({
+    mode: 'checkout',
+    hasDriver: Promise.resolve(false)
+  })
   vi.mocked(readGitBlobAtIndexPath).mockResolvedValueOnce({
     content: 'old\n',
     isBinary: false,

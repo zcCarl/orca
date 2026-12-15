@@ -1,3 +1,4 @@
+import { privateWindowsHost } from '../../../shared/private-cloud/windows-home'
 import type { CliInstallState, CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import { listWslDistrosAsync } from '../../wsl/discovery/distro-catalog'
 import {
@@ -79,7 +80,7 @@ export async function reconcileManagedWslCliRegistrations(
   options: WslCliRegistrationReconciliationOptions
 ): Promise<WslCliRegistrationReconciliationResult[]> {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32' || !options.isPackaged) {
+  if (platform !== 'win32' || !options.isPackaged || privateWindowsHost) {
     return []
   }
 

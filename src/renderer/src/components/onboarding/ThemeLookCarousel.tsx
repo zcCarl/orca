@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../shared/private-cloud/instance'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Puzzle } from 'lucide-react'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import type { ThemeLook } from './onboarding-theme-looks'
 import { ThemeLookCardPreview } from './ThemeLookPreview'
 
-export const THEME_PLUGINS_URL = 'https://orca.dev/plugins?kind=themes'
+export const THEME_PLUGINS_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/plugins?kind=themes`
 
 export function openThemePluginDirectory(): void {
   // Why the system browser: onboarding has no workspace browser to host the directory.

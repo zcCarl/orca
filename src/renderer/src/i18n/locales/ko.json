@@ -22,6 +22,12 @@
     "bash": "Bash를 직접 시작하여 가속함",
     "pool": "Bash 작업자 풀로 가속함"
   },
+  "privateCloud": {
+    "support": "지원",
+    "share": {
+      "access": "새 링크는 비공개입니다. 비공개 콘솔에서 접근 권한과 버전을 관리하세요."
+    }
+  },
   "agentLaunch": {
     "connectSsh": "이 워크스페이스의 SSH 호스트에 연결한 후 다시 시도하세요.",
     "sshUnavailable": "이 SSH 호스트에서는 터미널 실행을 사용할 수 없습니다. 워크스페이스에서 터미널을 열고 에이전트를 시작하세요.",

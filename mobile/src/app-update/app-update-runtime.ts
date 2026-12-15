@@ -1,3 +1,4 @@
+import { canOpenAppUpdate } from './verified-update'
 import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
@@ -64,16 +65,23 @@ export const appUpdateChecker = createAppUpdateChecker({
     })
     return () => subscription.remove()
   },
-  loadPreferences: loadAppUpdatePreferences,
+  loadPreferences: () => loadAppUpdatePreferences(Platform.OS, installedAppVersion),
   saveCheck: saveAppUpdateCheck,
   saveDismissedVersion: saveDismissedAppUpdateVersion
 })
 
 export function useAppUpdateState(): AppUpdateState {
-  return useSyncExternalStore(appUpdateChecker.subscribe, appUpdateChecker.getSnapshot)
+  const state = useSyncExternalStore(appUpdateChecker.subscribe, appUpdateChecker.getSnapshot)
+  return state.available && !canOpenAppUpdate(state.available.url)
+    ? { ...state, available: null }
+    : state
 }
 
 /** Opens the update the check found: the GitHub release (Android) or App Store (iOS). */
 export function openAppUpdate(url: string): void {
-  void Linking.openURL(url).catch(() => {})
+  if (canOpenAppUpdate(url)) {
+    void Linking.openURL(url).catch(() => {})
+  } else {
+    void appUpdateChecker.checkNow()
+  }
 }

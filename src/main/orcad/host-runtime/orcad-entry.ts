@@ -1,3 +1,5 @@
+import { claimPrivateWindowsHome } from '../../../shared/private-cloud/windows-home'
+import { startPrivateInstance } from '../../startup/private-instance'
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
 import { resolveUserDataPath } from './orcad-app-paths'
@@ -19,7 +21,9 @@ export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandl
   stampRuntimeSourceEnv(process.env, null)
   const userDataPath = resolveUserDataPath()
   // Override inherited data roots so CLI-shared Codex homes resolve on this host.
+  claimPrivateWindowsHome(userDataPath)
   process.env.ORCA_USER_DATA_PATH = userDataPath
+  await startPrivateInstance(userDataPath)
   return startBackendCore({
     userDataPath,
     supervised: process.env[ORCA_SERVE_SUPERVISED_ENV] === '1',

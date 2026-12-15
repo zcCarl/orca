@@ -37,10 +37,12 @@ const PollSchema = lazyZodSchema(() =>
 export type TelegramPairingClientResult<T> = { ok: true; value: T } | { ok: false; error: string }
 export type TelegramPairingClient = {
   startPairing: (
-    botName: string
+    botName: string,
+    signal?: AbortSignal
   ) => Promise<TelegramPairingClientResult<TelegramPairingStartResponse>>
   pollPairing: (
-    pairingId: string
+    pairingId: string,
+    signal?: AbortSignal
   ) => Promise<TelegramPairingClientResult<TelegramPairingPollResponse>>
 }
 
@@ -49,13 +51,14 @@ async function callCloud<TSchema extends z.ZodType>(
   path: string,
   method: 'GET' | 'POST',
   body: unknown,
-  schema: TSchema
+  schema: TSchema,
+  signal?: AbortSignal
 ): Promise<{ status: number | null; value?: z.infer<TSchema>; error?: string }> {
   const c = cloud()
   if (!c) {
     return { status: null, error: 'signed_out' }
   }
-  const res = await c.call(path, body, schema, { method, timeoutMs: TIMEOUT_MS })
+  const res = await c.call(path, body, schema, { method, timeoutMs: TIMEOUT_MS, signal })
   return res.ok
     ? { status: 200, value: res.value }
     : { status: res.status, error: res.error ?? 'failed' }
@@ -65,13 +68,20 @@ export function createTelegramPairingClient(options: {
   cloud: () => Pick<ConnectorCloud, 'call'> | null
 }): TelegramPairingClient {
   return {
-    startPairing: async (botName) => {
-      const r = await callCloud(options.cloud, PAIRINGS_PATH, 'POST', { botName }, StartSchema)
+    startPairing: async (botName, signal) => {
+      const r = await callCloud(
+        options.cloud,
+        PAIRINGS_PATH,
+        'POST',
+        { botName },
+        StartSchema,
+        signal
+      )
       return r.value ? { ok: true, value: r.value } : { ok: false, error: r.error ?? 'failed' }
     },
-    pollPairing: async (pairingId) => {
+    pollPairing: async (pairingId, signal) => {
       const path = `${PAIRINGS_PATH}/${encodeURIComponent(pairingId)}`
-      const r = await callCloud(options.cloud, path, 'GET', undefined, PollSchema)
+      const r = await callCloud(options.cloud, path, 'GET', undefined, PollSchema, signal)
       if (r.status === 404 || r.status === 410) {
         return { ok: true, value: { status: 'expired' } }
       }

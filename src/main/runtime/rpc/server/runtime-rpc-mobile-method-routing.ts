@@ -257,6 +257,8 @@ export const EXECUTION_HOST_METHODS = [
   'settings.getAgentLaunch',
   // The host that owns the workspace scans its skills.
   'skills.discover',
+  'skills.share.review',
+  'skills.share.install',
   // SSH targets belong to the host that holds them; untargeted calls stay the Mac's own, as on the desktop.
   'ssh.connect',
   'ssh.getState',

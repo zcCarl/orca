@@ -1,3 +1,4 @@
+import { privateInstanceExpired, privateOrigins } from '../../shared/private-cloud/instance'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 
 const PRODUCTION_ARTIFACTS_API_URL = 'https://share.onorca.dev'
@@ -15,6 +16,15 @@ export function resolveArtifactCloudApiUrl(
   env: NodeJS.ProcessEnv = process.env,
   packaged = isPackaged()
 ): string {
+  if (privateOrigins) {
+    if (privateInstanceExpired()) {
+      throw new Error('private_instance_expired')
+    }
+    if (override && override !== privateOrigins.share) {
+      throw new Error('share_instance_mismatch')
+    }
+    return privateOrigins.share
+  }
   const candidate = override?.trim() || env.ORCA_ARTIFACTS_API_URL?.trim()
   const url = new URL(candidate || PRODUCTION_ARTIFACTS_API_URL)
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
@@ -37,5 +47,5 @@ export function allowsArtifactCloudAuthOverride(
   env: NodeJS.ProcessEnv = process.env,
   packaged = isPackaged()
 ): boolean {
-  return env.NODE_ENV !== 'production' && !packaged
+  return !privateOrigins && env.NODE_ENV !== 'production' && !packaged
 }

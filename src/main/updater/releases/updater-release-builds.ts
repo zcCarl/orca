@@ -1,3 +1,6 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { releaseIndex } from './private-feed'
+import { privateReleaseUrl } from '../../../shared/private-cloud/releases'
 import { net } from 'electron'
 import {
   findInstallerAssetName,
@@ -108,6 +111,9 @@ function releaseListError(
 }
 
 export function getReleaseDownloadUrlForRepo(repo: string, tag: string): string {
+  if (privateOrigins) {
+    return privateReleaseUrl(tag)
+  }
   return `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}`
 }
 
@@ -182,6 +188,33 @@ async function fetchReleaseBuildsPage(
   requiredAsset?: string
 ): Promise<{ builds: ReleaseBuild[]; isLastPage: boolean }> {
   const repo = getReleaseRepoForChannel(channel)
+  if (privateOrigins) {
+    const items = (await releaseIndex(budget ?? AbortSignal.timeout(FETCH_TIMEOUT_MS))).filter(
+      (item) =>
+        channel === 'stable' || channel === 'rc'
+          ? item.channel === 'stable' || item.channel === 'rc'
+          : item.channel === channel
+    )
+    const start = (page.page - 1) * page.perPage
+    const builds = items
+      .slice(start, start + page.perPage)
+      .map((item) =>
+        parseReleaseEntry(
+          {
+            tag_name: item.tag,
+            published_at: new Date(item.publishedAt).toISOString(),
+            html_url: privateReleaseUrl(item.tag),
+            assets: item.files
+          },
+          repo,
+          platform,
+          arch,
+          requiredAsset
+        )
+      )
+      .filter((b): b is ReleaseBuild => !!b)
+    return { builds, isLastPage: start + page.perPage >= items.length }
+  }
   // Skip a known-exhausted token bucket and try the separate per-IP quota.
   const credential = await resolveReleaseApiToken()
   const tokenBucketBlocked =

@@ -2,6 +2,7 @@
 export const DEFAULT_GIT_MAX_BUFFER = 10 * 1024 * 1024
 
 import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
+import type { ProcessSpec } from '@orca/process-host/process-spec'
 
 export type GitExecOptions = {
   cwd: string
@@ -29,6 +30,7 @@ export type GitExecOptions = {
   preferWslDirectGit?: boolean
   useConfiguredSshCommandForNetwork?: boolean
   terminationBarrier?: boolean | 'wait-for-posix-group'
+  windowsBarrierLauncher?: ProcessSpec['launch']
   observeChildTermination?: (terminated: Promise<void>, writes: boolean) => void
   /** Resolves only when the full process tree is proven exited (never on Windows root-only fallback). */
   observeTreeTermination?: (verified: Promise<void>) => void

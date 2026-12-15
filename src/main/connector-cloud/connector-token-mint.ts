@@ -134,12 +134,13 @@ function wakeTokenOf(session: OrcaCloudSession): OrcaCloudWakeToken | null {
  *  time, and the sign-in's own share-list reads and invite wake. */
 export function desktopConnectorCredentials(
   authConfig: OrcaCloudAuthConfig,
-  userDataPath: string
+  userDataPath: string,
+  fetchImpl?: typeof globalThis.fetch
 ): Pick<ConnectorCloudOptions, 'mintFor' | 'signIn'> {
   // The sign-in's access token (refreshed once on a 401), this install's id, and its wake token.
   const cloudCall = connectorAccountCloudCall(authConfig, userDataPath)
   return {
-    mintFor: (account) => desktopConnectorTokenMint(authConfig, userDataPath, account),
+    mintFor: (account) => desktopConnectorTokenMint(authConfig, userDataPath, account, fetchImpl),
     signIn: {
       call: (operation) => cloudCall((accessToken) => operation(accessToken)),
       machineId: () => loadOrCreateHostInstallationId(userDataPath),

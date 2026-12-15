@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { ExternalLink, Loader2, Star } from 'lucide-react'
@@ -22,9 +23,12 @@ export function GeneralSupportStarAction(): React.JSX.Element | null {
   const t = useTranslate()
   const mountedRef = useMountedRef()
   // Keep gh-derived state local; nothing renders until the starred check returns.
-  const [starState, setStarState] = useState<SupportState>('loading')
+  const [starState, setStarState] = useState<SupportState>(privateOrigins ? 'hidden' : 'loading')
 
   useEffect(() => {
+    if (privateOrigins) {
+      return
+    }
     let cancelled = false
     void window.api.gh.checkOrcaStarred().then((result) => {
       if (cancelled) {

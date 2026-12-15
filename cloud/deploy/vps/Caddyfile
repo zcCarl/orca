@@ -1,0 +1,124 @@
+{
+	admin off
+	log {
+		level ERROR
+		format filter {
+			fields {
+				request>uri delete
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+(direct_source) {
+	header_up X-Private-Source {remote_host}
+}
+(socket_source) {
+	header_up X-Private-Source {http.request.header.X-Real-IP}
+	header_up X-Forwarded-For {http.request.header.X-Real-IP}
+}
+(safety) {
+	{$PRIVATE_EDGE_BIND}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+(backend) {
+	reverse_proxy {args[0]} {
+		import {$PRIVATE_EDGE_SOURCE:direct_source}
+		header_up -Forwarded
+		header_up -X-Real-IP
+	}
+}
+{$PRIVATE_SITE_SCHEME}cloud.{$PRIVATE_DOMAIN} {
+	import safety
+	@api path /v1/web/* /v1/desktop/* /v1/server-sign-in/* /console/ticket /.well-known/jwks.json /.well-known/orca-instance.json /v1/feedback /v1/diagnostics/* /diagnostics/delete/* /v1/telemetry
+	handle @api {
+		import backend api:8080
+	}
+	@console path / /device /console /console/ /assets/*
+	handle @console {
+		header Cache-Control no-store
+		header Content-Security-Policy "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; img-src 'self' data:"
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}relay.{$PRIVATE_DOMAIN} {
+	import safety
+	@relay path /v1/regions /v1/assign /v1/resolve /v1/host/control /v1/host/data/* /v1/connect/* /health
+	handle @relay {
+		import backend relay:8080
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}push.{$PRIVATE_DOMAIN} {
+	import safety
+	@push path /v1/host/challenge /v1/host/session /v1/devices /v1/devices/* /v1/send /health
+	handle @push {
+		import backend push:8080
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}share.{$PRIVATE_DOMAIN} {
+	import safety
+	@share path /v1/artifacts* /v1/skill-* /v1/bot-* /s/* /a/* /b/* /skills/* /bots/*
+	handle @share {
+		import backend api:8080
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}{$CONTENT_DOMAIN} {
+	import safety
+	handle /content/* {
+		reverse_proxy api:8080 {
+			header_up -Cookie
+			header_up -Authorization
+			header_down -Set-Cookie
+			header_up -Forwarded
+			header_up -X-Real-IP
+			import {$PRIVATE_EDGE_SOURCE:direct_source}
+		}
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}connect.{$PRIVATE_DOMAIN} {
+	import safety
+	@connect path /v1/connector/* /v1/shares/* /v1/webhooks/* /oauth/* /events/* /hooks/*
+	handle @connect {
+		import backend api:8080
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}dist.{$PRIVATE_DOMAIN} {
+	import safety
+	@git path /*/*.git/info/refs /*/*.git/git-upload-pack
+	handle @git {
+		reverse_proxy catalog:8080 {
+			import {$PRIVATE_EDGE_SOURCE:direct_source}
+			header_up -Forwarded
+			header_up -X-Real-IP
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
+	@dist path /releases /changelog /releases/* /plugins /plugins/* /v1/releases/* /v1/plugins/* /docs* /download* /support* /privacy* /announcements*
+	handle @dist {
+		import backend api:8080
+	}
+	respond 404
+}
+{$PRIVATE_SITE_SCHEME}oidc.{$PRIVATE_DOMAIN} {
+	import safety
+	@oidc path /.well-known/openid-configuration /jwks /v1/project/*
+	handle @oidc {
+		import backend api:8080
+	}
+	respond 404
+}

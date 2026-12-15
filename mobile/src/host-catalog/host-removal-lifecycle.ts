@@ -6,7 +6,7 @@ import {
   deleteHostPageCache,
   forgetHostUpdateFailures
 } from '../mobile-web-shell/generations/removed-host-shell-cache'
-import { unregisterPushForRemovedHost } from '../notifications/push-registration'
+import { removeWithPushPaused } from '../notifications/push-registration'
 import { forgetNativeHostQueries } from '../query/native-query-persistence'
 import { forgetHostDescriptor } from '../host-descriptors/host-descriptor-store'
 import { removeHost } from './host-store'
@@ -17,21 +17,23 @@ import { forgetHostOrcaUpdate } from '../host-screen/identity/updates/host-orca-
 import { forgetManagedServerUpdates } from '../host-screen/identity/updates/host-managed-server-update'
 import { hostOrcaUpdateKeyOwnedBy } from '../host-screen/identity/updates/host-orca-update-transport'
 
-export async function removeHostAndCloseClient(
+export function removeHostAndCloseClient(
   hostId: string,
   forgetHostClient: (hostId: string) => void,
   queryClient: QueryClient
 ): Promise<void> {
-  // Unregister before removal while the client is authenticated; desktop revocation covers undelivered requests.
-  const restorePushRegistration = await unregisterPushForRemovedHost(hostId)
-  // Close only after metadata commits so storage failure cannot strand a still-paired host.
-  try {
-    await removeHost(hostId)
-  } catch (error) {
-    restorePushRegistration()
-    throw error
-  }
-  forgetHostClient(hostId)
+  // Keep the authenticated client until push unregisters and the catalog commits.
+  return removeWithPushPaused(
+    hostId,
+    () => removeHost(hostId),
+    () => {
+      forgetHostClient(hostId)
+      forgetRemovedHostData(hostId, queryClient)
+    }
+  )
+}
+
+function forgetRemovedHostData(hostId: string, queryClient: QueryClient): void {
   forgetHostDescriptor(hostId)
   forgetHostInstallation(hostId)
   // Before the wipe, so nothing this world still holds is written back after it.

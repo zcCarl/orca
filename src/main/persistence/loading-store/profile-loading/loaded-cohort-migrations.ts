@@ -1,9 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import {
-  isTelemetryInstallId,
-  parseOnboardingAgentSurfaceCohort,
-  type OnboardingAgentSurfaceCohort
-} from '../../../../shared/telemetry/telemetry-settings-types'
+import { migrateTelemetryIdentity } from './loaded-telemetry-identity'
+import type { OnboardingAgentSurfaceCohort } from '../../../../shared/telemetry/telemetry-settings-types'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 import {
   NEW_PROFILE_CHAT_UI_LAUNCH_TIP_AUDIENCE,
@@ -247,7 +243,12 @@ export class LoadedCohortMigrationOperations {
     assignOnboardingAgentSurfaceCohort?: () => OnboardingAgentSurfaceCohort
   ): PersistedState {
     return this.seedMilestoneInstallCohort(
-      this.migrateTelemetryIdentity(state, fileExistedOnLoad, assignOnboardingAgentSurfaceCohort),
+      migrateTelemetryIdentity(
+        this.runtime,
+        state,
+        fileExistedOnLoad,
+        assignOnboardingAgentSurfaceCohort
+      ),
       fileExistedOnLoad
     )
   }
@@ -272,54 +273,6 @@ export class LoadedCohortMigrationOperations {
             ...telemetry.protectedMilestones,
             installCohort: fileExistedOnLoad ? 'existing' : 'fresh'
           }
-        }
-      }
-    }
-  }
-
-  private migrateTelemetryIdentity(
-    state: PersistedState,
-    fileExistedOnLoad: boolean,
-    assignOnboardingAgentSurfaceCohort?: () => OnboardingAgentSurfaceCohort
-  ): PersistedState {
-    const existing = state.settings?.telemetry
-    const installId = existing?.installId
-    const validId = isTelemetryInstallId(installId)
-    const inherited = parseOnboardingAgentSurfaceCohort(existing?.onboardingAgentSurfaceCohort)
-    // Partial telemetry blocks still require migration unless all invariants hold.
-    if (
-      typeof existing?.existedBeforeTelemetryRelease === 'boolean' &&
-      validId &&
-      existing.onboardingAgentSurfaceCohort === inherited &&
-      (existing.optedIn === true || existing.optedIn === false || existing.optedIn === null)
-    ) {
-      return state
-    }
-    const resolvedExistedBefore =
-      typeof existing?.existedBeforeTelemetryRelease === 'boolean'
-        ? existing.existedBeforeTelemetryRelease
-        : fileExistedOnLoad
-    this.runtime.loadNeedsSave = true
-    return {
-      ...state,
-      settings: {
-        ...state.settings,
-        telemetry: {
-          ...existing,
-          existedBeforeTelemetryRelease: resolvedExistedBefore,
-          // Preserve explicit true, false and null; only absence uses the cohort default.
-          optedIn:
-            existing?.optedIn === true || existing?.optedIn === false || existing?.optedIn === null
-              ? existing.optedIn
-              : resolvedExistedBefore
-                ? null
-                : true,
-          installId: validId ? installId : randomUUID(),
-          onboardingAgentSurfaceCohort: validId
-            ? inherited
-            : fileExistedOnLoad
-              ? undefined
-              : assignOnboardingAgentSurfaceCohort?.()
         }
       }
     }

@@ -1,5 +1,6 @@
 // Centralize runtime consent precedence. Environment/CI overrides never mutate persisted preference, so removing them restores user intent.
 
+import { pinnedInstance } from '../../shared/private-cloud/instance'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { TelemetryConsentState } from '../../shared/telemetry/telemetry-consent-types'
 import type { Store } from '../persistence/loading-store/store'
@@ -86,6 +87,9 @@ export function resolveConsent(settings: Pick<GlobalSettings, 'telemetry'>): Con
     return { effective: 'pending_banner' }
   }
 
+  if (pinnedInstance && t.privateConsentNamespace !== pinnedInstance.namespace) {
+    return { effective: 'disabled', reason: 'user_opt_out' }
+  }
   if (t.optedIn === true) {
     return { effective: 'enabled' }
   }
@@ -107,6 +111,7 @@ export function telemetryWithOptIn(
     // Only broken migration can omit telemetry; updateSettings deep-merges fallback state.
     ...(settings.telemetry ?? { installId: '', existedBeforeTelemetryRelease: true }),
     optedIn,
+    ...(pinnedInstance ? { privateConsentNamespace: pinnedInstance.namespace } : {}),
     // An env override keeps sharing off, so the day it is lifted still needs stamping.
     ...(turnsOn
       ? { sharingResumedDay: formatLocalDay(now), sharingWasOff: isConsentEnvOverridden() }

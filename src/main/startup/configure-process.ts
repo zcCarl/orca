@@ -1,3 +1,6 @@
+import { privateFolder } from '../../shared/private-cloud/instance'
+import { claimPrivateWindowsHome } from '../../shared/private-cloud/windows-home'
+import { instanceHome, privateUserDataOverride } from '../../shared/private-cloud/instance-home'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
@@ -205,6 +208,7 @@ export function patchPackagedProcessPath(): void {
 
 export function configureDevUserDataPath(isDev: boolean): void {
   const e2eConfig = getMainE2EConfig()
+  let directory: string | undefined
   if (e2eConfig.userDataDir) {
     // Isolate each E2E launch from persisted profiles while leaving the real packaged profile untouched.
     const e2eHomeDir = process.env.ORCA_E2E_HOME_DIR ?? join(e2eConfig.userDataDir, 'home')
@@ -212,25 +216,32 @@ export function configureDevUserDataPath(isDev: boolean): void {
     if (!areSameE2EHomePath(homedir(), e2eHomeDir)) {
       throw new Error('Refusing to start E2E outside its disposable home boundary')
     }
-    // macOS Electron reads home from the native user database, so set it before building Codex paths.
-    mkdirSync(e2eHomeDir, { recursive: true, mode: 0o700 })
-    app.setPath('home', e2eHomeDir)
-    app.setPath('userData', e2eConfig.userDataDir)
-    guardExternalOpensInE2E()
-    return
+    directory = e2eHomeDir
+  } else if (privateFolder) {
+    directory = privateUserDataOverride(process.env, isDev) ?? instanceHome(app.getPath('appData'))
   }
-
-  if (!isDev) {
-    return
+  if (directory) {
+    if (privateFolder && process.platform === 'win32' && !e2eConfig.userDataDir) {
+      claimPrivateWindowsHome(directory)
+      app.setPath('home', homedir())
+      app.setPath('sessionData', directory)
+    } else {
+      mkdirSync(directory, { recursive: true, mode: 0o700 })
+    }
+    if (e2eConfig.userDataDir) {
+      app.setPath('home', directory)
+      app.setPath('userData', e2eConfig.userDataDir)
+      guardExternalOpensInE2E()
+    } else {
+      app.setPath('userData', directory)
+    }
+  } else if (isDev) {
+    // Direct dev launches must not replace the packaged CLI runtime pointer.
+    app.setPath(
+      'userData',
+      process.env.ORCA_DEV_USER_DATA_PATH || join(app.getPath('appData'), 'orca-dev')
+    )
   }
-  const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
-  if (overrideUserDataPath) {
-    // Why: run-electron-vite-dev.mjs resolves a per-worktree (or shared orca-dev) profile here; repros also pass isolated ones.
-    app.setPath('userData', overrideUserDataPath)
-    return
-  }
-  // Why: launches that bypass the dev runner still need a dev-only path, or they overwrite the packaged app's runtime pointer under userData and break the orca CLI.
-  app.setPath('userData', join(app.getPath('appData'), 'orca-dev'))
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {

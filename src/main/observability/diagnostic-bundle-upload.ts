@@ -1,3 +1,4 @@
+import { privateOrigins, privateInstanceExpired } from '../../shared/private-cloud/instance'
 import { URL } from 'node:url'
 import { MAX_BUNDLE_BYTES } from './diagnostic-bundle-limits'
 import { postBodyForJson, postJsonForJson } from './diagnostic-upload-http'
@@ -31,7 +32,16 @@ type UploadResponse = {
   readonly ticket_id: string
 }
 
+function requireSupportEndpoint(url: string) {
+  if (
+    privateOrigins &&
+    (privateInstanceExpired() || url !== `${privateOrigins.support}/v1/diagnostics/token`)
+  ) {
+    throw new Error('invalid_diagnostics_destination')
+  }
+}
 export async function uploadBundle(opts: UploadBundleOptions): Promise<UploadBundleResult> {
+  requireSupportEndpoint(opts.tokenEndpoint)
   const bytes = Buffer.byteLength(opts.payload)
   if (bytes > MAX_BUNDLE_BYTES) {
     throw new Error(`bundle exceeds 4 MiB cap (${bytes} bytes)`)
@@ -79,11 +89,16 @@ export async function uploadBundle(opts: UploadBundleOptions): Promise<UploadBun
 }
 
 export async function deleteBundle(opts: DeleteBundleOptions): Promise<void> {
+  requireSupportEndpoint(opts.tokenEndpoint)
   const endpoint = resolveDeleteEndpoint(opts.tokenEndpoint, opts.ticketId)
   await postJsonForJson(endpoint, {}, TOKEN_REQUEST_TIMEOUT_MS)
 }
 
 export function validateUploadUrl(uploadUrl: string, tokenEndpoint: string): void {
+  requireSupportEndpoint(tokenEndpoint)
+  if (privateOrigins && uploadUrl !== `${privateOrigins.support}/v1/diagnostics/upload`) {
+    throw new Error('invalid_diagnostics_destination')
+  }
   let parsedUpload: URL
   try {
     parsedUpload = new URL(uploadUrl)

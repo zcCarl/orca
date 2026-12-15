@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../private-cloud/instance'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isQualifiedPluginKey } from '../manifest/plugin-manifest'
@@ -64,6 +65,13 @@ export type PluginInstallSource = z.infer<typeof pluginInstallSourceSchema>
 /** Allow HTTPS/SSH only: Git remote helpers (ext:: or custom transports) can execute arbitrary commands during URL handling. */
 export function isAllowedPluginGitUrl(value: string): boolean {
   const url = value.trim()
+  if (privateOrigins) {
+    const base = privateOrigins.distribution
+    return (
+      url.startsWith(base) &&
+      /^\/[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9][a-z0-9._-]{0,95}\.git$/.test(url.slice(base.length))
+    )
+  }
   const scp = /^([^\s@/:]+)@([A-Za-z0-9.-]+):[^\s]+$/.exec(url)
   if (scp) {
     return isSafeGitAuthority(scp[1]!, scp[2]!)

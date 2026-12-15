@@ -4,10 +4,13 @@ import type {
   OrcaProfileCloudSummary,
   OrcaProfileListState
 } from '../../../shared/orca-profiles/orca-profiles'
+import { invalidateActiveCloudSessionScope } from '../cloud-auth/active-team-capabilities'
 import { linkOrcaProfileToCloud } from '../cloud-auth/profile-cloud-index'
 import { getOrcaProfileListState, loadOrCreateProfileIndex } from '../profile-index-store'
 import type { OrcaCloudSessionExchangeResponse } from './profile-cloud-session-exchange'
 import {
+  cachedOrcaCloudSession,
+  warmOrcaCloudSession,
   clearOrcaCloudSession,
   flushUnsavedOrcaCloudSessions,
   orcaCloudSessionKey,
@@ -83,6 +86,28 @@ export function readCloudSession(
   return readOrcaCloudSession(profileId, userDataPath)
 }
 
+export async function prepareCloudSessionGuard(profileId: string, userDataPath: string) {
+  const owner = ownerOf(profileId, userDataPath)
+  const { generation, linkVersion } = owner
+  const current = () =>
+    !owner.signedOut && owner.generation === generation && owner.linkVersion === linkVersion
+  if (!current()) {
+    throw new Error('project_session_changed')
+  }
+  await warmOrcaCloudSession(profileId, userDataPath, current)
+  return (accessToken?: string) => {
+    const stored = cachedOrcaCloudSession(profileId, userDataPath)
+    if (
+      !current() ||
+      !stored ||
+      (accessToken !== undefined &&
+        (stored.accessToken !== accessToken || stored.expiresAt <= Date.now()))
+    ) {
+      throw new Error('project_session_changed')
+    }
+  }
+}
+
 /** Take before requests whose replies mutate the session. */
 export function takeCloudSessionTicket(
   profileId: string,
@@ -137,6 +162,7 @@ export function restoreCloudSession(
 
 export function invalidateCloudSessionChanges(profileId: string, userDataPath: string): void {
   const owner = ownerOf(profileId, userDataPath)
+  invalidateActiveCloudSessionScope(userDataPath, profileId)
   owner.generation++
   owner.linkVersion++
 }

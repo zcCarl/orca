@@ -1,9 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as z from 'zod'
+import { pinnedInstance } from '../../../src/shared/private-cloud/instance'
+import { readPrivateReleaseIndex } from '../../../src/shared/private-cloud/releases'
+import { selectPrivateAndroidUpdate } from '../app-update/github-release-update-source'
+import { selectPrivateIosUpdate } from '../app-update/app-store-update-source'
+import { verifiedUpdateIndex } from '../app-update/verified-update'
 
-const LAST_CHECKED_AT_KEY = 'orca:appUpdate:lastCheckedAt'
-const LATEST_KEY = 'orca:appUpdate:latest'
-const DISMISSED_VERSION_KEY = 'orca:appUpdate:dismissedVersion'
+const prefix = pinnedInstance
+  ? `orca:appUpdate:${pinnedInstance.namespace}:${pinnedInstance.mobileId}`
+  : 'orca:appUpdate'
+const LAST_CHECKED_AT_KEY = `${prefix}:lastCheckedAt`
+const LATEST_KEY = `${prefix}:latest`
+const DISMISSED_VERSION_KEY = `${prefix}:dismissedVersion`
 
 export type KnownAppUpdate = { readonly version: string; readonly url: string }
 
@@ -31,7 +39,10 @@ function parseLatest(raw: string | null): KnownAppUpdate | null {
   }
 }
 
-export async function loadAppUpdatePreferences(): Promise<AppUpdatePreferences> {
+export async function loadAppUpdatePreferences(
+  platform: string,
+  installedVersion: string | null
+): Promise<AppUpdatePreferences> {
   try {
     const [[, checkedAt], [, latest], [, dismissed]] = await AsyncStorage.multiGet([
       LAST_CHECKED_AT_KEY,
@@ -39,10 +50,29 @@ export async function loadAppUpdatePreferences(): Promise<AppUpdatePreferences> 
       DISMISSED_VERSION_KEY
     ])
     const lastCheckedAt = checkedAt === null ? null : Number(checkedAt)
+    let update: KnownAppUpdate | null
+    if (pinnedInstance) {
+      if (!latest || !installedVersion || (platform !== 'android' && platform !== 'ios')) {
+        return { ...EMPTY_APP_UPDATE_PREFERENCES, dismissedVersion: dismissed }
+      }
+      try {
+        const floor = await AsyncStorage.getItem(
+          `private-instance.${pinnedInstance.namespace}.release`
+        )
+        const entries = await readPrivateReleaseIndex(latest, floor)
+        const select = platform === 'ios' ? selectPrivateIosUpdate : selectPrivateAndroidUpdate
+        const result = select(entries, installedVersion)
+        update = result.kind === 'available' ? { version: result.version, url: result.url } : null
+      } catch {
+        return { ...EMPTY_APP_UPDATE_PREFERENCES, dismissedVersion: dismissed }
+      }
+    } else {
+      update = parseLatest(latest)
+    }
     return {
       lastCheckedAt:
         lastCheckedAt !== null && Number.isFinite(lastCheckedAt) ? lastCheckedAt : null,
-      latest: parseLatest(latest),
+      latest: update,
       dismissedVersion: dismissed
     }
   } catch {
@@ -53,7 +83,14 @@ export async function loadAppUpdatePreferences(): Promise<AppUpdatePreferences> 
 export async function saveAppUpdateCheck(checkedAt: number, latest: KnownAppUpdate | null) {
   await AsyncStorage.multiSet([
     [LAST_CHECKED_AT_KEY, String(checkedAt)],
-    [LATEST_KEY, latest ? JSON.stringify(latest) : '']
+    [
+      LATEST_KEY,
+      pinnedInstance
+        ? verifiedUpdateIndex(latest?.url ?? null)
+        : latest
+          ? JSON.stringify(latest)
+          : ''
+    ]
   ])
 }
 
@@ -61,7 +98,7 @@ export async function saveDismissedAppUpdateVersion(version: string): Promise<vo
   await AsyncStorage.setItem(DISMISSED_VERSION_KEY, version)
 }
 
-const KEPT_RETIRED_APP_AT_KEY = 'orca:appUpdate:keptRetiredAppAt'
+const KEPT_RETIRED_APP_AT_KEY = `${prefix}:keptRetiredAppAt`
 
 /** When the person last chose to keep the retired GitHub app, or null. */
 export async function loadKeptRetiredAppAt(): Promise<number | null> {

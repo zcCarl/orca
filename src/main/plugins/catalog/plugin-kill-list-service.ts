@@ -1,3 +1,5 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
+import { resourceText } from '../../updater/releases/private-feed'
 import {
   findKilledPlugin,
   isPluginKillListTooFarInFuture,
@@ -8,7 +10,7 @@ import {
 import { PluginKillListStore } from './plugin-kill-list-store'
 import { fetchBoundedJson } from './plugin-bounded-json-fetch'
 
-export const PLUGIN_KILL_LIST_URL = 'https://orca.dev/plugins/kill-list.json'
+export const PLUGIN_KILL_LIST_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/plugins/kill-list.json`
 const PLUGIN_KILL_LIST_DOWNLOAD_LIMIT = 4 * 1024 * 1024
 // Why: revocations must reach sessions that stay open for days, not only fresh launches.
 export const PLUGIN_KILL_LIST_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -156,11 +158,19 @@ export async function fetchPluginKillList(
   fetcher: typeof fetch = fetch,
   url = PLUGIN_KILL_LIST_URL
 ): Promise<PluginKillList> {
-  const json = await fetchBoundedJson(fetcher, url, {
-    label: 'plugin kill-list',
-    maxBytes: PLUGIN_KILL_LIST_DOWNLOAD_LIMIT,
-    timeoutMs: PLUGIN_KILL_LIST_FETCH_TIMEOUT_MS
-  })
+  const json = privateOrigins
+    ? JSON.parse(
+        await resourceText(
+          'kill-list.json',
+          PLUGIN_KILL_LIST_DOWNLOAD_LIMIT,
+          AbortSignal.timeout(PLUGIN_KILL_LIST_FETCH_TIMEOUT_MS)
+        )
+      )
+    : await fetchBoundedJson(fetcher, url, {
+        label: 'plugin kill-list',
+        maxBytes: PLUGIN_KILL_LIST_DOWNLOAD_LIMIT,
+        timeoutMs: PLUGIN_KILL_LIST_FETCH_TIMEOUT_MS
+      })
   try {
     const parsed = pluginKillListSchema.parse(json)
     if (isPluginKillListTooFarInFuture(parsed)) {

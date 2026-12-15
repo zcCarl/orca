@@ -1,1 +1,1 @@
-export const RELAY_REMOTE_DIR = '.orca-remote'
+export { managedHostInstallName as RELAY_REMOTE_DIR } from '../../../shared/private-cloud/managed-host-paths'

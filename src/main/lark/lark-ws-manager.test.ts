@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDefaultLocalOrcaProfile } from '../../shared/orca-profiles/orca-profiles'
+import {
+  initializeActiveTeamProfile,
+  observeActiveTeamSession
+} from '../orca-profiles/cloud-auth/active-team-capabilities'
 import { FakeLarkServer } from './__tests__/fake-lark-server'
 import { LarkStateStore } from './lark-state-store'
 import type { LarkCardActionEvent, LarkInboundMessageEvent } from './lark-ws-events'
@@ -24,7 +29,7 @@ describe('LarkWsManager with FakeLarkServer', () => {
     }
   })
 
-  async function setupHarness(enabled = true) {
+  async function setupHarness(enabled: boolean | null = true) {
     const server = new FakeLarkServer()
     server.registerApp({
       appId: APP_SCOUT,
@@ -50,7 +55,7 @@ describe('LarkWsManager with FakeLarkServer', () => {
 
     const manager = new LarkWsManager({
       stateStore: store,
-      isEnabled: () => enabled,
+      isEnabled: enabled === null ? undefined : () => enabled,
       handlers: {
         onMessage: async (evt) => {
           if (gate) {
@@ -84,6 +89,45 @@ describe('LarkWsManager with FakeLarkServer', () => {
       }
     }
   }
+
+  it('closes live SDK sockets on account change or permission loss, even when both users are allowed', async () => {
+    const { server, manager } = await setupHarness(null)
+    const profile = createDefaultLocalOrcaProfile(1)
+    const signIn = (userId: string, allow: boolean) => {
+      const identity = {
+        userId,
+        cloudProfileId: `cloud_${userId}`,
+        email: `${userId}@example.test`,
+        linkedAt: 1
+      }
+      initializeActiveTeamProfile('/orca', { ...profile, cloud: identity })({
+        identity,
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        expiresAt: 2,
+        capabilities: { flags: { 'bots.larkConnector': allow }, refreshedAt: 1 }
+      })
+    }
+    const config: Parameters<LarkWsManager['connectApp']>[0] = {
+      appId: APP_SCOUT,
+      appSecret: 'sec_scout_1',
+      region: 'lark',
+      domainOverride: server.baseUrl
+    }
+    try {
+      signIn('first', true)
+      for (const permitted of [true, false]) {
+        expect(await manager.connectApp(config)).toBe(true)
+        await server.waitForClient(APP_SCOUT)
+        signIn('second', permitted)
+        await vi.waitFor(() => expect(server.hasClient(APP_SCOUT)).toBe(false))
+        expect(manager.connectedAppIds()).toEqual([])
+      }
+      expect(await manager.connectApp(config)).toBe(false)
+    } finally {
+      observeActiveTeamSession('/orca', profile.id, undefined)
+    }
+  })
 
   it('never starts a WebSocket while lark-switch is OFF', async () => {
     const { server, manager } = await setupHarness(false)

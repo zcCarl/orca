@@ -1,3 +1,7 @@
+import { pluginGitEnvironment } from './plugin-git-environment'
+import { launchGitInJob } from '../../git/command-runner/process-capture/windows-git-job'
+export { pluginGitAllowedProtocols } from './plugin-git-environment'
+
 import { lstat, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,18 +41,6 @@ const mainProcessGitBytes: PluginGitBytesRunner = async (args, options) =>
     })
   ).stdout
 
-/** Overrides any user `protocol.<helper>.allow`, so an insteadOf rewrite cannot reach a custom
- *  git-remote-* helper; a stricter inherited allowlist still narrows it. */
-export function pluginGitAllowedProtocols(inherited = process.env.GIT_ALLOW_PROTOCOL): string {
-  const allowed = ['https', 'ssh']
-  if (inherited === undefined) {
-    return allowed.join(':')
-  }
-  const narrowed = new Set(inherited.split(':'))
-  // An empty list allows no transport, matching Git's reading of an empty variable.
-  return allowed.filter((name) => narrowed.has(name)).join(':')
-}
-
 const pluginGitShutdown = new AbortController()
 
 /** Stops every running and later plugin Git call so no clone outlives the app. */
@@ -63,13 +55,15 @@ export async function runPluginGit(
   cwd: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const { stdout } = await gitExecFileAsync(args, {
+  const command = pluginGitEnvironment(args)
+  const { stdout } = await gitExecFileAsync(command.args, {
     cwd,
-    env: { ...process.env, GIT_ALLOW_PROTOCOL: pluginGitAllowedProtocols() },
+    env: command.env,
     timeout: PLUGIN_GIT_TIMEOUT_MS,
     signal: signal ? AbortSignal.any([signal, pluginGitShutdown.signal]) : pluginGitShutdown.signal,
     // Why: abort must stop remote-https and index-pack too, and settle only once they exit.
-    terminationBarrier: true
+    terminationBarrier: true,
+    windowsBarrierLauncher: launchGitInJob
   })
   return stdout.trim()
 }

@@ -1,3 +1,7 @@
+import {
+  SkillsShareReviewParams,
+  SkillsShareInstallParams
+} from '../../../../../shared/rpc-contract/skills/skills-share-params'
 import { defineMethod } from '../../core'
 import { resolveDiscoveryTarget } from './skills-discovery-target'
 import { SKILLS_SHARE_METHOD } from './skills-share-method'
@@ -83,6 +87,22 @@ function skillDeleteDependencies(
 }
 
 export const SKILL_METHODS = [
+  defineMethod({
+    name: 'skills.share.review',
+    permission: 'skills-admin',
+    share: 'not-shared',
+    params: SkillsShareReviewParams,
+    handler: async (params, ctx) =>
+      (await import('./phone-skill-receive')).reviewPhoneSkill(params, ctx)
+  }),
+  defineMethod({
+    name: 'skills.share.install',
+    permission: 'skills-admin',
+    share: 'not-shared',
+    params: SkillsShareInstallParams,
+    handler: async (params, ctx) =>
+      (await import('./phone-skill-receive')).installPhoneSkill(params, ctx)
+  }),
   defineMethod({
     name: 'skills.discover',
     permission: 'workspace',

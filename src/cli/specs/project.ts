@@ -3,6 +3,16 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 
 export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['project', 'report'],
+    summary: 'Read a private project report from an approved service on the selected host',
+    usage:
+      'orca project report --project <id> --service <id> --principal-kind <user-workspace|bot|snapshot-build> --principal-id <id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'project', 'service', 'principal-kind', 'principal-id'],
+    examples: [
+      'orca project report --project local-demo --service build-reports --principal-kind user-workspace --principal-id example-host'
+    ]
+  },
+  {
     path: ['project', 'list'],
     summary: 'List durable projects known to Orca',
     usage: 'orca project list [--json]',

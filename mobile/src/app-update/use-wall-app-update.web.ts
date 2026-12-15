@@ -1,5 +1,7 @@
 import type { KnownAppUpdate } from '../storage/app-update-preferences'
 
+export { openExternalLink as openAppUpdate } from '../platform/external-links/external-link'
+
 // The page bundle cannot see the native app's install source.
 export const isGooglePlayInstall = false
 

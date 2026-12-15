@@ -1,3 +1,4 @@
+import { privateOrigins } from '../private-cloud/instance'
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
 
 export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
@@ -160,6 +161,10 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
 
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
+  if (privateOrigins) {
+    const tag = version && getVersionChannel(version) ? `/v${normalizeTagToVersion(version)}` : ''
+    return `${privateOrigins.distribution}/releases${tag}`
+  }
   const channel = version ? getVersionChannel(version) : null
   const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
   return version

@@ -1,4 +1,6 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { starPromptTarget, broadcastHide } from './prompt-windows'
+import { privateOrigins } from '../../shared/private-cloud/instance'
+import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
 import { STAR_NAG_INITIAL_THRESHOLD } from '../../shared/feature-education/star-nag/star-nag-threshold'
 import { checkOrcaStarred } from '../github/client/fetch/orca-star'
@@ -55,6 +57,9 @@ export class StarNagService {
   }
 
   start(): void {
+    if (privateOrigins) {
+      return
+    }
     ensureStarNagBaseline(this.store, this.stats)
     this.disposeStatsListener = this.stats.onAgentStarted((total) => {
       this.handleAgentSpawned(total)
@@ -160,7 +165,7 @@ export class StarNagService {
     mode: StarNagPromptMode,
     surface: StarNagSurface = 'card'
   ): boolean {
-    const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+    const win = starPromptTarget()
     if (!win) {
       this.promptVisible = false
       this.promptSession = null
@@ -173,14 +178,6 @@ export class StarNagService {
     this.trackOutcome('shown')
     logStarNagConsoleEvent(this.store, this.stats, 'star_nag_shown', source)
     return true
-  }
-
-  private broadcastHide(): void {
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('star-nag:hide')
-      }
-    }
   }
 
   private trackOutcome(
@@ -202,7 +199,7 @@ export class StarNagService {
   }
 
   private async prepareAgentValueMoment(): Promise<AgentValueMomentPreparation> {
-    return this.agentValueMoment.prepare()
+    return privateOrigins ? { status: 'skipped' } : this.agentValueMoment.prepare()
   }
 
   private showPreparedAgentValueMoment(): void {
@@ -211,6 +208,9 @@ export class StarNagService {
   }
 
   private async onboardingCompleted(): Promise<void> {
+    if (privateOrigins) {
+      return
+    }
     await handleStarNagOnboardingCompleted({
       store: this.store,
       isCooldownActive: (deferredUntil) => this.isCooldownActive(deferredUntil),
@@ -229,7 +229,7 @@ export class StarNagService {
     this.promptVisible = false
     this.promptSession = null
     this.agentValueMoment.clear()
-    this.broadcastHide()
+    broadcastHide()
   }
 
   /** Keep legacy threshold fields coherent for old builds/dashboards while applying cross-version dismissal cooldown. */

@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 // The one Share dialog every Share opens: the bot as the link shows it, then by the bot's state either
 // its contents and Publish link, or its live link, what Update link would send, and Stop sharing.
 import { useMemo, useState } from 'react'
@@ -299,7 +300,12 @@ function ShareBody({
                     <span aria-hidden className="opacity-60">
                       ·
                     </span>
-                    {t('bots.share.description', 'Anyone with the link can make a copy.')}
+                    {privateOrigins
+                      ? t(
+                          'privateCloud.share.access',
+                          'New links are private. Manage access and versions in the private console.'
+                        )
+                      : t('bots.share.description', 'Anyone with the link can make a copy.')}
                   </>
                 )
               ) : (

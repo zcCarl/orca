@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../shared/private-cloud/instance'
 import { app } from 'electron'
 import { loadElectronAutoUpdater, type ElectronAutoUpdater } from '../electron-updater-loader'
 import { statusesEqual } from '../releases/updater-fallback'
@@ -114,7 +115,8 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
     this.isPinnedBuildActive = false
     if (this.autoUpdater) {
       this.autoUpdater.allowDowngrade = false
-      this.autoUpdater.disableDifferentialDownload = false
+      this.autoUpdater.disableDifferentialDownload =
+        !!privateOrigins && process.platform === 'linux'
       // Pinned jumps enable prereleases; restore the routine channel or future checks silently opt into RC.
       this.autoUpdater.allowPrerelease = this.includePrereleaseActive
     }

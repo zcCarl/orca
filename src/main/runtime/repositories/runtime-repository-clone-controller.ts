@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { launchGitInJob } from '../../git/command-runner/process-capture/windows-git-job'
 import { refuseWslHostWindowsDrivePath } from '../terminal/launch/wsl-host-windows-drive-guard'
 import { DEFAULT_REPO_BADGE_COLOR } from '../../../shared/repository/appearance/repo-badge-color'
 import {
@@ -222,7 +223,8 @@ export class RuntimeRepositoryCloneController {
             }
           })
         },
-        terminationBarrier: 'wait-for-posix-group'
+        terminationBarrier: 'wait-for-posix-group',
+        windowsBarrierLauncher: launchGitInJob
       })
       cancellation?.signal.throwIfAborted()
     } catch (error) {

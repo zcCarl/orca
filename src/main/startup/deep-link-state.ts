@@ -1,3 +1,4 @@
+import { applicationScheme } from '../../shared/private-cloud/instance'
 import {
   formatBotAccessRequestDeepLink,
   formatBotDeepLink,
@@ -133,11 +134,11 @@ export class DeepLinkState {
     const accessRequest = this.consumeAccessRequest()
     const botShareId = this.consumeBotShare()
     return [
-      ...(shareId ? [`orca://skills/share/${shareId}`] : []),
+      ...(shareId ? [`${applicationScheme}://skills/share/${shareId}`] : []),
       ...(bot ? [formatBotDeepLink(bot)] : []),
       ...connectorLinks.map(formatConnectorLinkDeepLink),
       ...(accessRequest ? [formatBotAccessRequestDeepLink(accessRequest)] : []),
-      ...(botShareId ? [`orca://bots/share/${botShareId}`] : [])
+      ...(botShareId ? [`${applicationScheme}://bots/share/${botShareId}`] : [])
     ]
   }
 }

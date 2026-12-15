@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../shared/private-cloud/instance'
 import { hostname } from 'node:os'
 import type {
   OrcaAccountMachinePlatform,
@@ -77,7 +78,9 @@ export async function runServerSignIn(
     throw new Error(`Orca can't save your sign-in on this server: ${storage.reason}`)
   }
   assertMayStart(deps, intentOf(provider))
-  const clientId = deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
+  const clientId = privateOrigins
+    ? DEFAULT_SERVER_CLIENT_ID
+    : deps.env?.ORCA_CLOUD_SERVER_CLIENT_ID?.trim() || DEFAULT_SERVER_CLIENT_ID
   const probe = deps.probe ?? probeOrcaServerSignIn
   if (!(await probe(config, clientId))) {
     throw new Error("Orca Cloud doesn't support server sign-in yet.")

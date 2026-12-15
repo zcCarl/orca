@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import React from 'react'
 import {
   BookOpen,
@@ -25,8 +26,8 @@ import {
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 
-const DOCS_URL = 'https://orca.dev/docs'
-const CHANGELOG_URL = 'https://orca.dev/changelog'
+const DOCS_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/docs`
+const CHANGELOG_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/changelog`
 const GITHUB_URL = 'https://github.com/stablyai/orca'
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
 const X_URL = 'https://x.com/orca_build'
@@ -186,21 +187,31 @@ export function HelpMenuItems({
         icon={<ScrollText className="size-3.5" />}
       />
       {innerSeparator}
-      <ExternalMenuItem
-        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
-        url={GITHUB_URL}
-        icon={<Github className="size-3.5" />}
-      />
-      <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
-        <DiscordIcon className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
-        <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => openHelpLink(X_URL)}>
-        <XIcon />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.c4f8e1b72a', 'X')}
-        <ExternalLink className="ml-auto size-3 text-muted-foreground" />
-      </DropdownMenuItem>
+      {privateOrigins ? (
+        <ExternalMenuItem
+          label={t('privateCloud.support', 'Support')}
+          url={`${privateOrigins.distribution}/support`}
+          icon={<MessageSquareText className="size-3.5" />}
+        />
+      ) : (
+        <>
+          <ExternalMenuItem
+            label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5687ab246a', 'GitHub')}
+            url={GITHUB_URL}
+            icon={<Github className="size-3.5" />}
+          />
+          <DropdownMenuItem onSelect={() => openHelpLink(DISCORD_URL)}>
+            <DiscordIcon className="size-3.5" />
+            {t('auto.components.sidebar.SidebarSettingsHelpMenu.eb9884e55b', 'Discord')}
+            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => openHelpLink(X_URL)}>
+            <XIcon />
+            {t('auto.components.sidebar.SidebarSettingsHelpMenu.c4f8e1b72a', 'X')}
+            <ExternalLink className="ml-auto size-3 text-muted-foreground" />
+          </DropdownMenuItem>
+        </>
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}

@@ -1,3 +1,4 @@
+import { privateOrigins } from '../../../../../shared/private-cloud/instance'
 import { Download, ExternalLink } from 'lucide-react'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import type { PluginLanguagePackRegistration } from '../../../../../shared/plugins/artifacts/plugin-language-pack-artifact'
@@ -14,7 +15,7 @@ import type {
   SettingsSearchableSelectOption
 } from '../form-controls/SettingsSearchableSelect'
 
-const COMMUNITY_TRANSLATIONS_URL = 'https://orca.dev/plugins?kind=translations'
+const COMMUNITY_TRANSLATIONS_URL = `${privateOrigins?.distribution ?? 'https://orca.dev'}/plugins?kind=translations`
 
 /** Prefix for a catalog pack's dropdown value: choosing it installs, not switches. */
 export const INSTALL_LANGUAGE_VALUE_PREFIX = 'install-language:'

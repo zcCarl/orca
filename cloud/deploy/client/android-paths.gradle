@@ -1,0 +1,16 @@
+if (System.getProperty('os.name').startsWith('Windows')) {
+    gradle.beforeProject { project ->
+        ['com.android.application', 'com.android.library'].each { plugin ->
+            project.pluginManager.withPlugin(plugin) {
+                project.androidComponents.finalizeDsl { android ->
+                    if (project.path == ':app' || android.externalNativeBuild.cmake.path != null) {
+                        def folder = project.path == ':app' ? 'app' : Integer.toUnsignedString(project.path.hashCode(), 36)
+                        android.externalNativeBuild.cmake.buildStagingDirectory =
+                            new File(project.rootDir.parentFile.parentFile, ".n/" + folder)
+                        android.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_OBJECT_PATH_MAX=245')
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, BackHandler, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -10,10 +10,11 @@ import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { getHostListActionSheetActions } from '../host-list-action-sheet-actions'
 import { triggerError, triggerMediumImpact } from '../platform/haptics/haptics'
-import { useSoftKeyboard } from '../platform/keyboard/keyboard-occlusion'
+import { HomeTabPane, HomeTabBarUnderKeyboard } from './tabs/HomeTabPane'
+import { useHomeSkillShare } from '../skills/use-home-skill-share'
+import { SkillShareSheet } from '../skills/SkillShareSheet'
 import { useMobileDictationClearance } from '../dictation/mobile-dictation-host-context'
 import { useAgentListRowActions } from '../agents/use-agent-list-row-actions'
-import { AgentSpinnerActiveContext } from '../agents/presentation/agent-spinner-visibility'
 import { useOpenMobileTasks } from '../tasks/use-open-mobile-tasks'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { spacing } from '../theme/mobile-theme'
@@ -38,6 +39,7 @@ import { HOME_TABS, type HomeTabId } from './tabs/home-tabs'
 import { MobileHomeAgentsTab } from './tabs/MobileHomeAgentsTab'
 import { MobileHomeAutomationsTab } from './tabs/MobileHomeAutomationsTab'
 import { MobileHomeBotsTab } from './tabs/MobileHomeBotsTab'
+import { useHomeNewBot } from './bots/use-home-new-bot'
 import { HomeNewBotSheet } from './bots/HomeNewBotSheet'
 import { homeNewBotComputers, type HomeBotRow } from './bots/home-bot-rows'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
@@ -70,7 +72,6 @@ export function MobileHomeScreen() {
   // A tab mounts on first visit and then stays mounted, keeping its scroll and data.
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<HomeTabId>>(() => new Set(['feed']))
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
-  const [newBotOpen, setNewBotOpen] = useState(false)
   const openBotHome = useOpenBotHome({ standalone: true })
   const [tabBarHeight, setTabBarHeight] = useState(0)
   const [agentsBarHeight, setAgentsBarHeight] = useState(0)
@@ -204,7 +205,14 @@ export function MobileHomeScreen() {
     () => homeNewBotComputers(bots, t).some((computer) => computer.refusal === undefined),
     [bots, t]
   )
-  const openNewBot = useCallback(() => setNewBotOpen(true), [])
+  const skillShare = useHomeSkillShare(
+    data.connectedHosts.length > 0 && !actionTarget && !confirmRemove
+  )
+  const { newBot, openNewBot, closeNewBot } = useHomeNewBot(
+    canCreateBot,
+    seeAllBots,
+    !!skillShare.draft
+  )
   const clientOf = useCallback(
     (pairedHostId: string) =>
       allClients.find((entry) => entry.hostId === pairedHostId)?.client ?? null,
@@ -320,11 +328,21 @@ export function MobileHomeScreen() {
           </HomeTabBarUnderKeyboard>
         </View>
         {agentActions.sheet}
+        {!newBot && skillShare.draft && (
+          <SkillShareSheet
+            initial={skillShare.draft}
+            hosts={data.connectedHosts}
+            info={data.worktreeInfo}
+            clientOf={clientOf}
+            onClose={skillShare.close}
+          />
+        )}
         <HomeNewBotSheet
-          visible={newBotOpen}
+          visible={newBot !== null}
+          initialShareLink={newBot?.link}
           bots={bots}
           clientOf={clientOf}
-          onClose={() => setNewBotOpen(false)}
+          onClose={closeNewBot}
         />
         <ActionSheetModal
           visible={actionTarget != null}
@@ -369,6 +387,7 @@ export function MobileHomeScreen() {
             onDisconnect: disconnectHostClient,
             onDiagnostics: (hostId) =>
               data.router.push({ pathname: '/connection-log', params: { hostId } }),
+            onReceiveSkill: skillShare.open,
             onEdit: openMobileHostEdit,
             onRemove: (host) => setConfirmRemove(host),
             t
@@ -395,28 +414,8 @@ export function MobileHomeScreen() {
   )
 }
 
-function HomeTabPane(props: { visible: boolean; spinnerActive: boolean; children: ReactNode }) {
-  const styles = useThemedStyles(stylesSheet)
-  return (
-    <View style={props.visible ? styles.fill : styles.hidden}>
-      <AgentSpinnerActiveContext value={props.spinnerActive}>
-        {props.children}
-      </AgentSpinnerActiveContext>
-    </View>
-  )
-}
-
-// The keyboard covers the tab bar, so it steps out and a tab's bottom search bar sits right on the keyboard.
-function HomeTabBarUnderKeyboard(props: { focused: boolean; children: ReactNode }) {
-  const styles = useThemedStyles(stylesSheet)
-  const keyboardUp = useSoftKeyboard().visible
-  // Hidden, not unmounted, so its badges don't replay their entrance; a keyboard above Home leaves it be.
-  return <View style={props.focused && keyboardUp && styles.hidden}>{props.children}</View>
-}
-
 const stylesSheet = themedStyleSheet((colors) => ({
   // Settings' grouped grey, so Home's white groups read in light.
   container: { flex: 1, backgroundColor: colors.groupedPage },
-  fill: { flex: 1 },
-  hidden: { display: 'none' }
+  fill: { flex: 1 }
 }))

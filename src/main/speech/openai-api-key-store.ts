@@ -10,7 +10,7 @@ import {
   type SecretAtRestProtection
 } from '../../shared/secure-storage/secret-at-rest-protection'
 import { mkdir, readFile, rm } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { integrationHome } from '../credentials/integration-home'
 import { join } from 'node:path'
 
 type StoredOpenAiKey = {
@@ -21,7 +21,7 @@ const OPENAI_SPEECH_TOKEN_FILE = 'openai-speech-token.enc'
 let cachedOpenAiSpeechApiKey: string | null = null
 
 function getOrcaDir(): string {
-  return join(homedir(), '.orca')
+  return integrationHome()
 }
 
 async function ensureOrcaDir(): Promise<void> {
