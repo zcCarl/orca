@@ -1,3 +1,4 @@
+import { privateWindowsHost } from '../../../shared/private-cloud/windows-home'
 import { createHash } from 'node:crypto'
 import { delimiter, win32 as pathWin32 } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
@@ -220,7 +221,7 @@ export function captureLoginShellEnvironment(
   const fellBack: LoginShellEnvironmentCapture = { status: 'fallback', env }
   // process.env PATH already holds the profile's entries (hydrateShellPath); rerunning rc files on it doubles them.
   const fromLaunchPath = options.env === undefined && process.platform !== 'win32'
-  if (!shell) {
+  if (!shell || privateWindowsHost) {
     return Promise.resolve(fellBack)
   }
   const envKey =

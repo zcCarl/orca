@@ -49,6 +49,7 @@ import {
 } from './MobileNewBotPickers'
 
 type NewBotSheetProps = {
+  initialShareLink?: string | undefined
   visible: boolean
   /** The computer it starts on, by `NewBotComputer.id`; Runs on changes it. */
   computerId: string | null
@@ -118,7 +119,7 @@ function NewBotForm(props: NewBotSheetProps) {
   // Import from another app stays under the computer and agent pickers it opens.
   const [importing, setImporting] = useState(false)
   // From a link stays under the computer and agent pickers it opens.
-  const [receiving, setReceiving] = useState(false)
+  const [receiving, setReceiving] = useState(Boolean(props.initialShareLink))
   const listed = props.computers.find((entry) => entry.id === computerId)
   // A chosen computer that drops out keeps its name, unreachable, so Runs on can move the draft.
   const [lastChosen, setLastChosen] = useState(listed)
@@ -209,17 +210,16 @@ function NewBotForm(props: NewBotSheetProps) {
       onShuffle={() => setAvatar(randomMascotAvatar(avatar))}
     />
   )
+  const runsOn = (
+    <NewBotRunsOnRow
+      key="runs-on"
+      computer={computer}
+      locked={!choosesComputer || seed !== undefined || Boolean(proposal?.value.worktrees?.length)}
+      onPick={() => pick('computer')}
+    />
+  )
   const pickerRows = [
-    ...(choosesComputer
-      ? [
-          <NewBotRunsOnRow
-            key="runs-on"
-            computer={computer}
-            locked={seed !== undefined || Boolean(proposal?.value.worktrees?.length)}
-            onPick={() => pick('computer')}
-          />
-        ]
-      : []),
+    ...(choosesComputer ? [runsOn] : []),
     <NewBotAgentRow
       key="agent"
       agent={choices?.length === 0 ? null : agent}
@@ -300,6 +300,8 @@ function NewBotForm(props: NewBotSheetProps) {
       {props.onOpenBot ? (
         <MobileBotShareReceiveSheet
           visible={props.visible && receiving && picking === null}
+          initialLink={props.initialShareLink}
+          shareComputer={props.initialShareLink ? runsOn : null}
           client={client}
           bots={computer ? props.botsOn(computer.id) : []}
           agent={agent}

@@ -1,3 +1,4 @@
+import { isBlankFileContent } from '../../../shared/file-content/blank-file-content'
 // Orca's entries in an agent's own MCP file, edited as text so every other byte stays as written.
 // Grok's TOML holds them in one marker block per Orca; the other agents' JSON can't carry a marker,
 // so an entry there is Orca's only while it still holds exactly what Orca wrote (the ledger's copy).
@@ -30,6 +31,25 @@ const SERVERS_KEY: Record<McpFileAgent, string> = {
   cursor: 'mcpServers',
   droid: 'mcpServers',
   antigravity: 'mcpServers'
+}
+
+/** The text the edit starts from; only the real bytes are compared when publishing. */
+export function mcpAgentFileEditBase(
+  edit: McpAgentFileEdit,
+  current: string | null,
+  lastWritten: string | null
+): string | null {
+  if (current === null || !isBlankFileContent(current)) {
+    return current
+  }
+  // A crash can leave a file holding only NULs (#18766): Orca's last write keeps the user's text
+  // in its `before`; without one it is as if there were no file (empty text for TOML).
+  if (current.includes('\0')) {
+    return lastWritten ?? (edit.format === 'toml' ? '' : null)
+  }
+  // Whitespace still parses as TOML. An empty JSON file counts as none, so servers the user
+  // removed by emptying it are never written back.
+  return edit.format === 'toml' ? current : null
 }
 
 export type McpAgentFileEdit = {

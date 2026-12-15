@@ -7,7 +7,6 @@ import { useHostDisplay } from '../../host-descriptors/use-host-display'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { hostStackHostRoute } from '../../navigation/host-stack-navigation'
 import { useRouteHandoff } from '../../navigation/route-handoff'
-import { openExternalLink } from '../../platform/external-links/external-link'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 // Catch-all routes have no renderer on either side; show an escape screen instead of Expo’s unusable sitemap.
@@ -78,7 +77,7 @@ export function PageRouteUnavailableScreen({
                   'This screen needs a newer Orca.'
                 )
           }
-          action={{ label: update.label, onPress: () => openExternalLink(update.url) }}
+          action={update}
           secondaryAction={back}
         />
       )}

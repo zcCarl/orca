@@ -1,3 +1,4 @@
+import { allowsManagedAgentPath } from '../../../shared/private-cloud/windows-home'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -94,7 +95,7 @@ export class ClaudeAgentViewService {
         customConfig,
         ...(await this.deps.listProfiles(this.userDataPath))
       ]) {
-        if (dir) {
+        if (dir && allowsManagedAgentPath(dir)) {
           this.configs.add(resolve(dir))
         }
       }
@@ -110,7 +111,7 @@ export class ClaudeAgentViewService {
 
   prepareProfile(configDir: string): Promise<void> {
     const dir = resolve(configDir)
-    if (this.configs.has(dir)) {
+    if (!allowsManagedAgentPath(dir) || this.configs.has(dir)) {
       return this.tail
     }
     this.configs.add(dir)

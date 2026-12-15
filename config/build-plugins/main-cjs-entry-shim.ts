@@ -1,3 +1,4 @@
+import { privateFolder } from '../../src/shared/private-cloud/instance-folder'
 import type { Plugin } from 'vite'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
 
@@ -85,7 +86,11 @@ export function createMainCjsEntryShimPlugin(): Plugin {
         })
         delete bundle['index.js.map']
       }
-      entry.code = `${createInheritedOrcaIdentityDropBanner()}${createMainCompileCacheEnableBanner()}module.exports = require('./${MAIN_RUNTIME_FILE_NAME}')\n`
+      // Shared chunks evaluate before the first import in main-runtime, including hook singletons.
+      const privateHome = privateFolder
+        ? `if (process.platform === 'win32') require('../shared/private-cloud/windows-home.js').claimPrivateDesktopHome(${JSON.stringify(privateFolder)}, !require('electron').app.isPackaged);\n`
+        : ''
+      entry.code = `${createInheritedOrcaIdentityDropBanner()}${privateHome}${createMainCompileCacheEnableBanner()}module.exports = require('./${MAIN_RUNTIME_FILE_NAME}')\n`
     }
   }
 }

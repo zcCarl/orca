@@ -16,13 +16,22 @@ type Floor = { revision: number; signature: string }
 let latest: Floor | undefined
 let persist: ((next: Floor) => Promise<void>) | undefined
 let pending = Promise.resolve()
-const expiration = new WeakMap<PrivateRelease[], { until: number; signature: string }>()
-export function signedReleaseExpiration(entries: PrivateRelease[]) {
+const expiration = new WeakMap<
+  PrivateRelease[],
+  { until: number; signature: string; raw: string }
+>()
+function signedSnapshot(entries: PrivateRelease[]) {
   const bound = expiration.get(entries)
   if (!bound || bound.signature !== latest?.signature || bound.until <= Date.now()) {
     throw new Error('release_snapshot_superseded')
   }
-  return bound.until
+  return bound
+}
+export function signedReleaseExpiration(entries: PrivateRelease[]) {
+  return signedSnapshot(entries).until
+}
+export function signedReleaseIndex(entries: PrivateRelease[]): string {
+  return signedSnapshot(entries).raw
 }
 export function registerReleaseFloor(save: (next: Floor) => Promise<void>) {
   persist = save
@@ -78,7 +87,16 @@ export async function privateReleases(
     await response.body?.cancel()
     throw new Error('release_index_unavailable')
   }
-  const raw = await response.text()
+  return readPrivateReleaseIndex(await response.text())
+}
+export async function readPrivateReleaseIndex(
+  raw: string,
+  cachedFloor?: string | null
+): Promise<PrivateRelease[]> {
+  const root = privateCloud
+  if (!root || privateInstanceExpired()) {
+    throw new Error('private_distribution_unavailable')
+  }
   if (raw.length > limit) {
     throw new Error('release_index_oversized')
   }
@@ -124,8 +142,12 @@ export async function privateReleases(
       throw new Error('invalid_release_entry')
     }
   }
-  await remember({ revision: doc.revision, signature: envelope.signature })
-  expiration.set(entries, { until: doc.expiresAt, signature: envelope.signature })
+  const floor = { revision: doc.revision, signature: envelope.signature }
+  if (cachedFloor !== undefined && advanceReleaseFloor(cachedFloor, floor)) {
+    throw new Error('unconfirmed_cached_release')
+  }
+  await remember(floor)
+  expiration.set(entries, { until: doc.expiresAt, signature: envelope.signature, raw })
   return entries.sort((a, b) => b.publishedAt - a.publishedAt)
 }
 export function privateReleaseUrl(tag: string, asset?: string) {

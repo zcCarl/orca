@@ -1,5 +1,12 @@
-import { privateOrigins } from '../../../../src/shared/private-cloud/instance'
-import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall-app-update'
+import {
+  privateInstanceExpired,
+  privateOrigins
+} from '../../../../src/shared/private-cloud/instance'
+import {
+  isGooglePlayInstall,
+  useWallAppUpdate,
+  openAppUpdate
+} from '../../app-update/use-wall-app-update'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
 import { useRouteHandoff } from '../../navigation/route-handoff'
@@ -141,17 +148,26 @@ function blockBody(
 }
 
 /** Where this phone gets a newer Orca Mobile: the known update, else its store. */
-export function useMobileUpdateLink(): { label: string; url: string } {
+export function useMobileUpdateLink(): { label: string; onPress: () => void } {
   const t = useMobileTranslation()
   const mobileUpdate = useWallAppUpdate()
-  return mobileUpdate
-    ? {
-        label: t('components.protocolBlockScreen.getVersion', 'Get Orca {{version}}', {
-          version: mobileUpdate.version
-        }),
-        url: mobileUpdate.url
+  if (mobileUpdate) {
+    return {
+      label: t('components.protocolBlockScreen.getVersion', 'Get Orca {{version}}', {
+        version: mobileUpdate.version
+      }),
+      onPress: () => openAppUpdate(mobileUpdate.url)
+    }
+  }
+  const target = mobileUpdateChannelTarget(t)
+  return {
+    label: target.label,
+    onPress: () => {
+      if (!privateInstanceExpired()) {
+        void openExternalLink(target.url)
       }
-    : mobileUpdateChannelTarget(t)
+    }
+  }
 }
 
 export function ProtocolBlockScreen({ verdict }: Props) {
@@ -224,10 +240,7 @@ function PhoneSideWall({
         {primaryAction ? (
           <Pressable
             style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-            onPress={() => {
-              // Use external-link seam: page’s RN openURL calls window.open, which both shells refuse despite resolving.
-              openExternalLink(primaryAction.url)
-            }}
+            onPress={primaryAction.onPress}
           >
             <Text style={styles.primaryButtonText}>{primaryAction.label}</Text>
           </Pressable>

@@ -938,6 +938,7 @@ import {
   SkillsDiscoverParams,
   SkillsGetInstallProgressParams
 } from './skills/skills-params'
+import { SkillsShareInstallParams, SkillsShareReviewParams } from './skills/skills-share-params'
 import { BitbucketConnectParams } from './source-control/bitbucket-params'
 import {
   GitAbortOperation,
@@ -2410,6 +2411,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'skills.previewInstall': SkillInstallPreviewRequestSchema,
   'skills.removeInstall': SkillRemoveRequestSchema,
   'skills.share': AgentSkillShareRequestSchema,
+  'skills.share.install': SkillsShareInstallParams,
+  'skills.share.review': SkillsShareReviewParams,
   'skills.uploadChunk': SkillUploadChunkRequestSchema,
   'speech.dictation.cancel': DictationHandle,
   'speech.dictation.chunk': DictationChunk,

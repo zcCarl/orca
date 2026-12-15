@@ -1,4 +1,4 @@
-import { privateOrigins } from './private-cloud/instance'
+import { privateInstanceExpired, privateOrigins } from './private-cloud/instance'
 import type { HostAccountSignInPhase } from './agent-accounts/host-account-sign-in-types'
 import type { OrcaCloudOrgSummary } from './orca-profiles/orca-profiles'
 
@@ -70,7 +70,10 @@ const ORCA_CLOUD_SIGN_IN_PAGE_PREFIXES: readonly string[] = privateOrigins
 
 /** Whether `url` is an https page of Orca Cloud's own sign-in site. */
 export function isOrcaCloudSignInPage(url: string): boolean {
-  return ORCA_CLOUD_SIGN_IN_PAGE_PREFIXES.some((prefix) => url.startsWith(prefix))
+  return (
+    !privateInstanceExpired() &&
+    ORCA_CLOUD_SIGN_IN_PAGE_PREFIXES.some((prefix) => url.startsWith(prefix))
+  )
 }
 
 export type OrcaAccountSignInPrompt = OrcaAccountAuthorizeRequest | OrcaAccountApprovalPrompt
@@ -101,6 +104,7 @@ export function isSameOrcaCloudOrigin(
   try {
     const client = new URL(clientAuthorizeEndpoint).origin
     return (
+      !privateInstanceExpired() &&
       (!privateOrigins || client === privateOrigins.auth) &&
       request.authorizeOrigin === client &&
       new URL(request.authorizeEndpoint).origin === client

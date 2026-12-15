@@ -24,6 +24,7 @@ export function pairingJournalMountAdapters(
       )
       let journal: MobileRelayPairingJournal | null = pairingJournal(credentialHash(modules))
       let outcome: unknown = 'unrecovered'
+      let confirmationSequence = 0
       return {
         action(_name, args) {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the adapter supplies each injected dependency recovery calls.
@@ -55,6 +56,7 @@ export function pairingJournalMountAdapters(
             },
             connectRelay: () => candidateClient(client, effect, 'relay'),
             resolveInviteDirector: async () => pairingRelay(),
+            newConfirmId: () => `confirm-fixture-${++confirmationSequence}`,
             now: () => Date.now() + Number(args.clockSkewMs ?? 0),
             platform: 'ios'
           } as Parameters<typeof recovery.recoverMobileRelayPairing>[0])

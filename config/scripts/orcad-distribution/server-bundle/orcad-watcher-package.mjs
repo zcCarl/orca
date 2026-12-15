@@ -57,7 +57,13 @@ export async function materializeWatcherPackage(target) {
   try {
     bytes = await readFile(archivePath)
     verifyWatcherArchive(bytes, integrity)
-  } catch {
+  } catch (cause) {
+    if (
+      process.env.ORCA_ORCAD_OFFLINE === '1' ||
+      /^(1|true)$/i.test(process.env.npm_config_offline ?? '')
+    ) {
+      throw new Error(`Missing or invalid offline watcher archive: ${archivePath}`, { cause })
+    }
     const response = await fetch(url, { signal: AbortSignal.timeout(60_000) })
     if (!response.ok || !response.body) {
       await response.body?.cancel()

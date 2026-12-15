@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import { temporaryStore } from './verify-relay-account.mts'
@@ -19,7 +21,7 @@ export async function desktopReports({ root, base, peer, orgId }) {
     runtime: { getRuntimeId: () => 'synthetic-project-host' },
     methods: client.PROJECT_RUNTIME_METHODS
   })
-  const dispatch = ({ orgId: ignored, ...params }, transport) =>
+  const dispatch = ({ orgId: _ignored, ...params }, transport) =>
     dispatcher.dispatch(
       { id: 'report', method: 'project.report', authToken: 'synthetic', params },
       transport
@@ -31,8 +33,12 @@ export async function desktopReports({ root, base, peer, orgId }) {
     {},
     dir
   ).profile.id
-  client.signInCloudSession(profile, dir, peer)
   client.setActiveOrcaProfile(profile, dir)
+  // Populate only the sealed file: the report reader must start without an in-memory session.
+  const load = createRequire(import.meta.url)
+  const bundle = load.resolve(join(root, 'project-client.cjs'))
+  delete load.cache[bundle]
+  load(bundle).signInCloudSession(profile, dir, peer, { requireSealed: true })
   let endpoint,
     mode = 'normal',
     mints = 0,
@@ -47,17 +53,19 @@ export async function desktopReports({ root, base, peer, orgId }) {
       assert.equal(init.redirect, 'error')
       assert.equal(init.credentials, 'omit')
       assert.equal(init.cache, 'no-store')
-      const login = url === client.origins.auth + mint
+      const login = url === `${client.origins.auth}${mint}`
       const header = new Headers(init.headers).get('authorization')
-      assert.equal(header === 'Bearer ' + peer.accessToken, login)
+      assert.equal(header === `Bearer ${peer.accessToken}`, login)
       let response
       if (login) {
         mints++
         assert.equal(init.method, 'POST')
         assert.equal(JSON.parse(init.body).orgId, orgId)
-        response = await loginFetch(base + mint, init)
+        response = await loginFetch(`${base}${mint}`, init)
         lastStatus = response.status
-        if (mode === 'switch') client.setActiveOrcaProfile(local, dir)
+        if (mode === 'switch') {
+          client.setActiveOrcaProfile(local, dir)
+        }
       } else {
         assert.equal(url, 'https://reports.p0.test/report')
         assert.equal(init.method, 'GET')
@@ -69,16 +77,43 @@ export async function desktopReports({ root, base, peer, orgId }) {
           aborted = true
           return Response.json({ projectId: 'local-demo', status: 'complete' })
         }
-        response = await fetch(endpoint + '/report', init)
+        response = await fetch(`${endpoint}/report`, init)
       }
       return new Response(response.body, { status: response.status, headers: response.headers })
     }
   })
-  const read = ({ orgId: ignored, ...scope }) => client.readPrivateProjectReport(dir, scope)
+  const read = ({ orgId: _ignored, ...scope }) => client.readPrivateProjectReport(dir, scope)
+  async function verifyInvalidSelection(service) {
+    const path = join(dir, 'orca-profile-index.json')
+    const original = await readFile(path, 'utf8')
+    const selected = JSON.parse(original).profiles.find((p) => p.id === profile)
+    assert.ok(selected)
+    const backupPath = `${path}.bak`
+    const backup = await readFile(backupPath, 'utf8')
+    try {
+      await writeFile(backupPath, original)
+      for (const value of [
+        '{',
+        JSON.stringify({ activeProfileId: 'removed', profiles: [selected] }),
+        JSON.stringify({ activeProfileId: profile, profiles: [selected, selected] })
+      ]) {
+        await writeFile(path, value)
+        await assert.rejects(read(service), { message: 'project_context_changed' })
+        assert.ok((await readFile(path, 'utf8')) === value)
+        assert.ok((await readFile(backupPath, 'utf8')) === original)
+      }
+    } finally {
+      await writeFile(path, original)
+      await writeFile(backupPath, backup)
+    }
+  }
   return {
     async approved(service, target) {
       endpoint = target
       const before = [mints, reports]
+      if (service.principalKind === 'user-workspace') {
+        await verifyInvalidSelection(service)
+      }
       for (const transport of [
         {
           caller: { kind: 'paired-device', deviceId: 'paired' },
@@ -110,14 +145,20 @@ export async function desktopReports({ root, base, peer, orgId }) {
       client.setActiveOrcaProfile(profile, dir)
       mode = 'normal'
       const kind = service.principalKind === 'bot' ? 'desktop' : 'local-cli'
-      const reply = service.principalKind === 'user-workspace'
-        ? await (await import('./verify-report-cli.mts')).verifyReportCli(client,dir,service)
-        : await dispatch(service, { caller: { kind }, callerScope: { kind: 'owner' } })
+      const reply =
+        service.principalKind === 'user-workspace'
+          ? await (await import('./verify-report-cli.mts')).verifyReportCli(client, dir, service)
+          : await dispatch(service, { caller: { kind }, callerScope: { kind: 'owner' } })
       assert.equal(reply.ok, true, reply.error?.code)
       assert.deepEqual(reply.result, { projectId: 'local-demo', status: 'complete' })
       assert.ok(!JSON.stringify(reply).includes(delivered))
       assert.deepEqual([mints, reports], [before[0] + 2, before[1] + 1])
       assert.equal(lastStatus, 200)
+      if (service.principalKind === 'user-workspace') {
+        console.log(
+          'OK: project client cold sealed read / invalid, removed and duplicate active profile denied without fallback, repair or request'
+        )
+      }
       return delivered
     },
     async revoked(service) {

@@ -45,23 +45,34 @@ const wsl = linux && process.argv.includes('--wsl')
 if (wsl) {
   assert.ok(process.env.WSL_DISTRO_NAME)
 }
-const archive = join(
-  dist,
-  linux
-    ? 'linux-test-07/orca-server-linux-x64.tar.gz'
+const offline25 = process.argv.includes('--offline25')
+if (offline25)
+  assert.ok(latest && currentTarget() === 'win32-x64', 'Use --relay --offline25 on Windows x64')
+const [file, expected] = linux
+  ? [
+      'linux-test-07/orca-server-linux-x64.tar.gz',
+      '63c32a1ef964d0e465e2606bc8cedc7c8ec0b0837c7a1bffcaa9ed12c6975e6f'
+    ]
+  : offline25
+    ? [
+        'orcad-win32-x64-test-25.tgz',
+        'cf30ab38b72e565ec0576657427e15514687df2faa97e34e62478a501c5a1505'
+      ]
     : latest
-      ? 'orcad-win32-x64-test-07.tgz'
+      ? [
+          'orcad-win32-x64-test-07.tgz',
+          '06ca716a8c2dd1e929d23eaeb22ddfd0f15239cb3ce620cf447697e143547082'
+        ]
       : withRelay
-        ? 'orcad-win32-x64-test-06.tgz'
-        : 'orcad-win32-x64-test-05.tgz'
-)
-const expected = linux
-  ? '63c32a1ef964d0e465e2606bc8cedc7c8ec0b0837c7a1bffcaa9ed12c6975e6f'
-  : latest
-    ? '06ca716a8c2dd1e929d23eaeb22ddfd0f15239cb3ce620cf447697e143547082'
-    : withRelay
-      ? 'b335246c4a3e5ae28cd9630491f92b82f06654b04d6d24e928067696d4348f2a'
-      : 'e94979ece986d49f9c5d646f23025a1e0bfa17e09b14b15e690da8bca16ed427'
+        ? [
+            'orcad-win32-x64-test-06.tgz',
+            'b335246c4a3e5ae28cd9630491f92b82f06654b04d6d24e928067696d4348f2a'
+          ]
+        : [
+            'orcad-win32-x64-test-05.tgz',
+            'e94979ece986d49f9c5d646f23025a1e0bfa17e09b14b15e690da8bca16ed427'
+          ]
+const archive = join(dist, file)
 const pin = '78fb653623a0fe66abda070fd20ef39c5a319352afa44547a4841030c3fc4bab'
 const instance = compileInstance(pub, pin, 'test.build.privateorca')
 const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')

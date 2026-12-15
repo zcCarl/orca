@@ -5,25 +5,24 @@ import {
   extractTelegramBotIdFromToken,
   isValidTelegramBotToken,
   normalizeTelegramUsername,
-  type ConnectorTelegramCheckPrivacyResult,
   type ConnectorTelegramFinishConnectInput,
   type ConnectorTelegramFinishConnectResult,
   type ConnectorTelegramPairingPollResult,
-  type ConnectorTelegramPairingStartResult,
-  type ConnectorTelegramPeopleResult,
-  type ConnectorTelegramPerson
+  type ConnectorTelegramPairingStartResult
 } from '../../shared/connector-bot-telegram-contract'
 import { TelegramApiError } from './telegram-api-types'
 import { TelegramBotApiClient } from './telegram-bot-api'
 import type { TelegramHostService } from './telegram-host-service'
-import {
-  commitTelegramLink,
-  telegramPairingRefusal,
-  telegramUnlinkEdit
-} from './telegram-link-record'
+import { commitTelegramLink, telegramPairingRefusal } from './telegram-link-record'
 import type { TelegramPairingClient } from './telegram-pairing-client'
+import {
+  beginTelegramPairing,
+  stopTelegramPairings,
+  type PairingLifetime
+} from './telegram-pairing-lifetime'
 
 type ActivePairing = {
+  lifetime: PairingLifetime
   botId: string
   replaceTelegramBotId?: string
   expiresAt: number
@@ -35,12 +34,10 @@ type ActivePairing = {
 export type UpdateBotFn = (botId: string, updater: (saved: Bot) => Partial<Bot>) => Promise<unknown>
 const activePairings = new Map<string, ActivePairing>()
 
-export function clearActiveTelegramPairings(): void {
-  activePairings.clear()
-}
+export { stopTelegramPairings as clearActiveTelegramPairings }
 
 export function cancelTelegramPairing(pairingId: string): void {
-  activePairings.delete(pairingId)
+  activePairings.get(pairingId)?.lifetime.stop()
 }
 
 export async function startTelegramPairing(
@@ -57,19 +54,42 @@ export async function startTelegramPairing(
   }
   for (const [id, entry] of activePairings.entries()) {
     if (entry.expiresAt + 60_000 < now && !entry.pendingHandoff) {
-      activePairings.delete(id)
+      cancelTelegramPairing(id)
     }
   }
-  const res = await client.startPairing(bot.name)
-  if (!res.ok) {
-    return res
+  const lifetime = beginTelegramPairing()
+  if (!lifetime) {
+    return { ok: false, error: 'signed_out' }
   }
-  activePairings.set(res.value.pairingId, {
-    botId: bot.id,
-    expiresAt: res.value.expiresAt,
-    ...(replaceTelegramBotId ? { replaceTelegramBotId } : {})
-  })
-  return { ok: true, value: res.value }
+  let retained = false
+  try {
+    const res = await client.startPairing(bot.name, lifetime.signal)
+    if (!lifetime.current()) {
+      return { ok: false, error: 'pairing_expired' }
+    }
+    if (!res.ok) {
+      return res
+    }
+    const { pairingId, expiresAt } = res.value
+    if (activePairings.has(pairingId)) {
+      return { ok: false, error: 'pairing_conflict' }
+    }
+    activePairings.set(pairingId, {
+      lifetime,
+      botId: bot.id,
+      expiresAt,
+      ...(replaceTelegramBotId ? { replaceTelegramBotId } : {})
+    })
+    lifetime.signal.addEventListener('abort', () => activePairings.delete(pairingId), {
+      once: true
+    })
+    retained = true
+    return res
+  } finally {
+    if (!retained) {
+      lifetime.stop()
+    }
+  }
 }
 
 type PollPairingParams = {
@@ -86,8 +106,11 @@ export function pollTelegramPairing(
   p: PollPairingParams
 ): Promise<ConnectorTelegramPairingPollResult> {
   const session = activePairings.get(p.pairingId)
-  if (!session || ((p.now ?? Date.now()) >= session.expiresAt && !session.pendingHandoff)) {
-    activePairings.delete(p.pairingId)
+  if (
+    !session?.lifetime.current() ||
+    ((p.now ?? Date.now()) >= session.expiresAt && !session.pendingHandoff)
+  ) {
+    session?.lifetime.stop()
     return Promise.resolve({ status: 'expired' })
   }
   if (session.inFlightPoll) {
@@ -106,7 +129,10 @@ async function runPairingPoll(
 ): Promise<ConnectorTelegramPairingPollResult> {
   let input = session.pendingHandoff
   if (!input) {
-    const polled = await p.pairingClient.pollPairing(p.pairingId)
+    const polled = await p.pairingClient.pollPairing(p.pairingId, session.lifetime.signal)
+    if (!session.lifetime.current()) {
+      return { status: 'expired' }
+    }
     if (!polled.ok) {
       return { status: 'error', error: polled.error }
     }
@@ -115,7 +141,7 @@ async function runPairingPoll(
       return { status: 'pending', expiresAt: session.expiresAt }
     }
     if (polled.value.status === 'expired') {
-      activePairings.delete(p.pairingId)
+      session.lifetime.stop()
       return { status: 'expired' }
     }
     input = {
@@ -132,9 +158,12 @@ async function runPairingPoll(
     // Cache burned token in memory before local getMe/save so transient errors never orphan the bot.
     session.pendingHandoff = input
   }
-  const finished = await finishTelegramConnect({ ...p, input })
+  const finished = await finishTelegramConnect({ ...p, input, lifetime: session.lifetime })
+  if (!session.lifetime.current()) {
+    return { status: 'expired' }
+  }
   if (finished.status === 'connected') {
-    activePairings.delete(p.pairingId)
+    session.lifetime.stop()
     return finished
   }
   if (finished.status === 'webhook_conflict') {
@@ -142,7 +171,7 @@ async function runPairingPoll(
     return finished
   }
   if (finished.error === 'unauthorized' || finished.error === 'invalid_token') {
-    activePairings.delete(p.pairingId)
+    session.lifetime.stop()
   }
   return { status: 'error', error: finished.error }
 }
@@ -151,9 +180,12 @@ export async function finishTelegramConnect(p: {
   host: TelegramHostService
   updateBot: UpdateBotFn
   input: ConnectorTelegramFinishConnectInput
+  lifetime?: PairingLifetime
   apiBaseUrl?: string
   fetchFn?: typeof fetch
 }): Promise<ConnectorTelegramFinishConnectResult> {
+  const expired = () => p.lifetime && !p.lifetime.current()
+  const stopped = { status: 'auth_error', error: 'pairing_expired' } as const
   const token = p.input.token.trim()
   if (!isValidTelegramBotToken(token) || !extractTelegramBotIdFromToken(token)) {
     return { status: 'auth_error', error: 'invalid_token' }
@@ -161,13 +193,22 @@ export async function finishTelegramConnect(p: {
   const api = new TelegramBotApiClient({ token, apiBaseUrl: p.apiBaseUrl, fetchFn: p.fetchFn })
   let me
   try {
-    me = await api.getMe()
-    const webhook = await api.getWebhookInfo()
+    me = await api.getMe(p.lifetime?.signal)
+    if (expired()) {
+      return stopped
+    }
+    const webhook = await api.getWebhookInfo(p.lifetime?.signal)
+    if (expired()) {
+      return stopped
+    }
     if (webhook.url) {
       if (!p.input.clearExistingWebhook) {
         return { status: 'webhook_conflict', webhookUrl: webhook.url }
       }
-      await api.deleteWebhook(false)
+      await api.deleteWebhook(false, p.lifetime?.signal)
+      if (expired()) {
+        return stopped
+      }
     }
   } catch (error) {
     return {
@@ -201,7 +242,7 @@ export async function finishTelegramConnect(p: {
   }
   const replace =
     p.input.replaceTelegramBotId !== telegramBotId ? p.input.replaceTelegramBotId : undefined
-  const status = await commitTelegramLink(p.host, p.updateBot, cred, replace)
+  const status = await commitTelegramLink(p.host, p.updateBot, cred, replace, p.lifetime?.current)
   return status
     ? { status: 'connected', bot: status }
     : { status: 'auth_error', error: BOT_TELEGRAM_LINK_LIMIT }
@@ -217,93 +258,27 @@ export async function clearWebhookAndFinishPairing(p: {
   apiBaseUrl?: string
   fetchFn?: typeof fetch
 }): Promise<ConnectorTelegramFinishConnectResult> {
-  const pending = activePairings.get(p.pairingId)?.pendingWebhook
-  if (!pending) {
+  const session = activePairings.get(p.pairingId)
+  const pending = session?.pendingWebhook
+  if (!pending || !session.lifetime.current()) {
     return { status: 'auth_error', error: 'pairing_expired' }
   }
   const res = await finishTelegramConnect({
     ...p,
+    lifetime: session.lifetime,
     input: { ...pending, clearExistingWebhook: true }
   })
+  if (!session.lifetime.current()) {
+    return { status: 'auth_error', error: 'pairing_expired' }
+  }
   if (res.status === 'connected' || (res.status === 'auth_error' && isFatalTokenError(res.error))) {
-    activePairings.delete(p.pairingId)
+    session.lifetime.stop()
   }
   return res
 }
 
-export async function checkTelegramPrivacy(
-  host: TelegramHostService,
-  telegramBotId: string
-): Promise<ConnectorTelegramCheckPrivacyResult> {
-  const client = host.getClient(telegramBotId)
-  if (!client) {
-    return { status: 'auth_error', error: 'not_connected' }
-  }
-  try {
-    const me = await client.getMe()
-    const next = {
-      canReadAllGroupMessages: Boolean(me.can_read_all_group_messages),
-      canJoinGroups: me.can_join_groups !== false,
-      hasTopicsEnabled: Boolean(me.has_topics_enabled)
-    }
-    await host.updateBotMetadata(telegramBotId, next)
-    return { status: 'ok', ...next }
-  } catch (error) {
-    return {
-      status: 'auth_error',
-      error: error instanceof TelegramApiError ? error.kind : 'check_failed'
-    }
-  }
-}
-
-export async function listTelegramCandidatePeople(
-  host: TelegramHostService,
-  telegramBotId: string,
-  query: string
-): Promise<ConnectorTelegramPeopleResult> {
-  const byId = new Map<string, ConnectorTelegramPerson>(
-    host.stateStore
-      .listPeople(telegramBotId)
-      .map((p) => [p.userId, { userId: p.userId, name: p.name, username: p.username }])
-  )
-  const client = host.getClient(telegramBotId)
-  if (client) {
-    for (const chatId of host.stateStore.listGroupChats(telegramBotId)) {
-      for (const a of await client.getChatAdministrators(chatId).catch(() => [])) {
-        const uid = String(a.user.id)
-        if (!a.user.is_bot && !byId.has(uid)) {
-          const name = [a.user.first_name, a.user.last_name].filter(Boolean).join(' ').trim()
-          byId.set(uid, {
-            userId: uid,
-            name: name || (a.user.username ? `@${a.user.username}` : uid),
-            username: a.user.username
-          })
-        }
-      }
-    }
-  }
-  const ownerId = host.getCredential(telegramBotId)?.ownerUserId
-  if (ownerId) {
-    byId.delete(ownerId)
-  }
-  const q = query.trim().toLowerCase()
-  return {
-    people: [...byId.values()].filter(
-      (p) =>
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        (p.username?.toLowerCase().includes(q) ?? false) ||
-        p.userId.includes(q)
-    )
-  }
-}
-
-export async function disconnectTelegramBot(
-  host: TelegramHostService,
-  updateBot: UpdateBotFn,
-  botId: string,
-  telegramBotId: string
-): Promise<void> {
-  await host.detachBot(telegramBotId)
-  await updateBot(botId, (saved) => telegramUnlinkEdit(saved, telegramBotId))
-}
+export {
+  checkTelegramPrivacy,
+  listTelegramCandidatePeople,
+  disconnectTelegramBot
+} from './telegram-link-management'

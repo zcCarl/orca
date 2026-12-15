@@ -33,6 +33,7 @@ import { botPlaceMigrationOnHello } from '../automations/bot-automation-ref-migr
 import { turnAutomations } from './connector-turn-automations'
 import { eventRun, takingAutomation } from '../automations/automation-trigger-runs'
 import { BotPrWaker } from '../bots/bot-pr-events'
+import { stopTelegramPairings } from '../telegram/telegram-pairing-lifetime'
 import { cancelConnectorConnectsForAccountChange } from './connector-connect'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { handleThreadMute, type ThreadMuteDeps } from './connector-thread-mute'
@@ -154,7 +155,10 @@ export function createConnectorCloud({
     account: () => connectorAccount(userDataPath),
     ...desktopConnectorCredentials(auth.config, userDataPath, lifetime?.bind('auth')),
     onStatusChanged: () => runtime.notifyBotsChanged({ kinds: ['settings'] }),
-    onAccountSwitched: cancelConnectorConnectsForAccountChange,
+    onAccountSwitched: () => {
+      stopTelegramPairings()
+      cancelConnectorConnectsForAccountChange()
+    },
     replyJournal: () => getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null,
     botItemNumbers: () => runtime.botItems.numbers.known(),
     machine: {

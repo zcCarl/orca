@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { profileStateStagingPath } from '../database/profile-state-staging-path'
 import { publishProfileStateDatabase } from '../database/profile-state-database-publication'
 import { ensureProfileStateAuthorityMarker } from '../database/profile-state-authority-marker'
 import { openProfileStateDatabase } from '../database/profile-state-database'
@@ -31,7 +31,7 @@ export function migrateProfileStateToSqlite(options: ProfileStateMigrationOption
 } {
   assertMigrationSourceUnchanged(options)
   mkdirSync(dirname(options.databaseFile), { recursive: true })
-  const temporaryDatabaseFile = `${options.databaseFile}.migration.${process.pid}.${randomUUID()}.tmp`
+  const temporaryDatabaseFile = profileStateStagingPath(options.databaseFile, 'migration')
   let published = false
   try {
     const opened = openProfileStateDatabase(temporaryDatabaseFile, options.profileId)

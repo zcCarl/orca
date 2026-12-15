@@ -5,6 +5,7 @@ import {
   ORCA_CLOUD_TEAM_POLICY_FLAGS as flags
 } from '../../../shared/orca-profiles/orca-cloud-team-policy'
 import {
+  activeCloudSessionScope,
   initializeActiveTeamProfile,
   isActiveCloudFlagOn,
   isTeamFeatureBlocked,
@@ -136,4 +137,43 @@ it('reads an account flag as off when the session has no flags', () => {
     capabilities: { refreshedAt: 1 } as never
   })
   expect(isActiveCloudFlagOn('relay.oneLink')).toBe(false)
+})
+
+it('retains a session scope on refresh but never restores one after a round trip across an identity boundary', () => {
+  const cloud = {
+    userId: 'a',
+    cloudProfileId: 'cloud_a',
+    email: 'a@example.test',
+    linkedAt: 1,
+    activeOrgId: 'one'
+  }
+  const profile = { ...createDefaultLocalOrcaProfile(1), cloud }
+  const session = {
+    accessToken: 'test',
+    refreshToken: 'test',
+    expiresAt: 2,
+    identity: cloud,
+    capabilities: { flags: {}, refreshedAt: 1 },
+    organizations: [
+      { orgId: 'one', name: 'First' },
+      { orgId: 'two', name: 'Second' }
+    ]
+  }
+  initializeActiveTeamProfile('/orca', profile)(session)
+  const initial = activeCloudSessionScope()
+  expect(initial).toBeDefined()
+  observeActiveTeamSession('/orca', profile.id, { ...session, expiresAt: 3 })
+  observeActiveTeamProfile('/orca', { ...profile, cloud: { ...cloud, linkedAt: 2 } })
+  expect(activeCloudSessionScope()).toBe(initial)
+  observeActiveTeamProfile('/orca', { ...profile, cloud: { ...cloud, activeOrgId: 'two' } })
+  observeActiveTeamProfile('/orca', profile)
+  const returned = activeCloudSessionScope()
+  expect(returned).toBeDefined()
+  expect(returned).not.toBe(initial)
+  observeActiveTeamSession('/orca', profile.id, { ...session, organizations: [] })
+  expect(activeCloudSessionScope()).toBeUndefined()
+  observeActiveTeamSession('/orca', profile.id, session)
+  expect(activeCloudSessionScope()).not.toBe(returned)
+  observeActiveTeamSession('/orca', profile.id, undefined)
+  expect(activeCloudSessionScope()).toBeUndefined()
 })

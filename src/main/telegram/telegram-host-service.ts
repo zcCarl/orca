@@ -10,6 +10,7 @@ import { redactTelegramTokenFromText, type TelegramUser } from './telegram-api-t
 import { displayNameOf } from './telegram-addressing'
 import { TelegramBotApiClient } from './telegram-bot-api'
 import { TelegramBridge } from './telegram-bridge'
+import { stopTelegramPairings } from './telegram-pairing-lifetime'
 import { TelegramClaimCodes } from './telegram-claim-codes'
 import {
   defaultTelegramCredentialStorePath,
@@ -153,6 +154,7 @@ export class TelegramHostService {
   }
 
   stop(): void {
+    stopTelegramPairings()
     this.started = false
     this.bridge.stopWatching()
     this.poller.stopAll()

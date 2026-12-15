@@ -76,7 +76,8 @@ export function telegramLinkEdit(
 async function saveTelegramLink(
   updateBot: UpdateBotFn,
   cred: TelegramBotCredential,
-  replace: string | undefined
+  replace: string | undefined,
+  current: () => boolean
 ): Promise<boolean> {
   const link: BotTelegramLink = {
     telegramBotId: cred.telegramBotId,
@@ -86,9 +87,9 @@ async function saveTelegramLink(
     ...(cred.ownerName ? { ownerName: cred.ownerName } : {}),
     ...(cred.ownerUsername ? { ownerUsername: cred.ownerUsername } : {})
   }
-  let saved = true
+  let saved = false
   await updateBot(cred.botId, (bot) => {
-    const edit = telegramLinkEdit(bot, link, replace)
+    const edit = current() ? telegramLinkEdit(bot, link, replace) : null
     saved = edit !== null
     return edit ?? {}
   })
@@ -138,16 +139,22 @@ export async function commitTelegramLink(
   host: Pick<TelegramHostService, 'attachBot' | 'detachBot' | 'getCredential'>,
   updateBot: UpdateBotFn,
   cred: TelegramBotCredential,
-  replace: string | undefined
+  replace: string | undefined,
+  current: () => boolean = () => true
 ): Promise<ConnectorTelegramBotStatus | null> {
-  const added = !host.getCredential(cred.telegramBotId)
+  const previous = host.getCredential(cred.telegramBotId)
   const status = await host.attachBot(cred)
   let saved = false
   try {
-    saved = await saveTelegramLink(updateBot, cred, replace)
+    saved = current() && (await saveTelegramLink(updateBot, cred, replace, current))
   } finally {
-    if (!saved && added) {
-      await host.detachBot(cred.telegramBotId).catch(() => undefined)
+    if (!saved) {
+      const installed = host.getCredential(cred.telegramBotId)
+      if (!previous && (!installed || installed === cred)) {
+        await host.detachBot(cred.telegramBotId).catch(() => undefined)
+      } else if (previous && !current() && installed === cred) {
+        await host.attachBot(previous)
+      }
     }
   }
   if (!saved) {

@@ -18,6 +18,7 @@ type ActiveTeamProfile = {
 }
 
 let active: ActiveTeamProfile | undefined
+let scope = Symbol()
 let queued = false
 const listeners = new Set<() => void>()
 
@@ -25,6 +26,26 @@ function getActiveCloudSession(): ActiveTeamProfile['session'] {
   const cloud = active?.profile.cloud
   const session = active?.session
   return cloud && session && sessionBelongsToProfile(session, cloud) ? session : undefined
+}
+
+export function invalidateActiveCloudSessionScope(root: string, profileId: string): void {
+  if (active?.root === root && active.profile.id === profileId) {
+    scope = Symbol()
+    notify()
+  }
+}
+
+// A refresh keeps this identity, but switching away and back in one tick must invalidate old work.
+export function activeCloudSessionScope(): symbol | undefined {
+  const session = getActiveCloudSession()
+  const cloud = active?.profile.cloud
+  if (!session || !cloud || session.identity?.cloudProfileId !== cloud.cloudProfileId) {
+    return undefined
+  }
+  if (cloud.activeOrgId && !session.organizations?.some((org) => org.orgId === cloud.activeOrgId)) {
+    return undefined
+  }
+  return scope
 }
 
 /** The active profile's authenticated account, fenced by the session owner's clear. */
@@ -73,6 +94,7 @@ export function initializeActiveTeamProfile(
   profile: OrcaProfileSummary
 ): (session: OrcaCloudSession | undefined) => void {
   const candidate: ActiveTeamProfile = { root, profile, session: undefined, sessionRevision: 0 }
+  scope = Symbol()
   active = candidate
   return (session) => {
     if (active === candidate && candidate.sessionRevision === 0) {
@@ -84,6 +106,15 @@ export function initializeActiveTeamProfile(
 export function observeActiveTeamProfile(root: string, profile: OrcaProfileSummary): void {
   if (active?.root !== root) {
     return
+  }
+  const previous = active.profile.cloud
+  if (
+    active.profile.id !== profile.id ||
+    previous?.userId !== profile.cloud?.userId ||
+    previous?.cloudProfileId !== profile.cloud?.cloudProfileId ||
+    previous?.activeOrgId !== profile.cloud?.activeOrgId
+  ) {
+    scope = Symbol()
   }
   if (active.profile.id !== profile.id) {
     active = { root, profile, session: undefined, sessionRevision: 0 }
@@ -108,6 +139,9 @@ export function observeActiveTeamSession(
         organizations: session.organizations
       }
     : undefined
+  if (!activeCloudSessionScope()) {
+    scope = Symbol()
+  }
   active.sessionRevision++
   notify()
 }

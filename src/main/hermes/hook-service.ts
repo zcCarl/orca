@@ -1,3 +1,4 @@
+import { allowsManagedAgentPath } from '../../shared/private-cloud/windows-home'
 import { rmSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
@@ -82,7 +83,8 @@ function hermesHomesForSettings(
   settings: AgentLaunchProfileSettings,
   processHome: string
 ): HermesHomes {
-  const launchHome = hermesSettingsHome(settings, processHome)
+  const candidate = hermesSettingsHome(settings, processHome)
+  const launchHome = allowsManagedAgentPath(hermesProfileRoot(candidate)) ? candidate : processHome
   return {
     processHome,
     launchHome,
@@ -101,7 +103,7 @@ function updateManagedProfiles(
 ): void {
   for (const home of listManagedProfileHomes(homes.roots, wanted)) {
     // The process's own home takes the full install, not a profile refresh.
-    if (resolve(home) === resolve(homes.processHome)) {
+    if (!allowsManagedAgentPath(home) || resolve(home) === resolve(homes.processHome)) {
       continue
     }
     try {

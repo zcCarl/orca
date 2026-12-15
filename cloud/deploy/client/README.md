@@ -36,7 +36,7 @@ node cloud/deploy/client/mobile.mjs $public $pin $app $stage $output --verify
 
 ### Windows 隔离构建 Android 测试 APK
 
-在一次性 PowerShell 进程里执行。使用上文的 `$public`、`$pin`、`$app`，另选仓库外尽量短的全新目录。预置固定 Node、pnpm、JDK 17、Android SDK Platform 37.0、Build Tools 37.0.0、NDK 27.1.12297006 和 CMake 3.22.1。下例目录已有隔离 SDK 和依赖缓存。Gradle 首次运行可能访问 Maven 等构建源。不要与已有 Gradle 构建同时操作同一目录。
+在一次性 PowerShell 进程里执行。使用上文的 `$public`、`$pin`、`$app`，另选仓库外尽量短的全新目录。预置固定 Node、pnpm、JDK 17、Android SDK Platform 37.0、Build Tools 37.0.0、NDK 27.1.12297006 和 CMake 3.22.1。下例目录已有隔离 SDK 和依赖缓存。Gradle 首次运行可能访问 Maven 等构建源。已有匹配的 Wrapper 和依赖缓存时，在 `--no-daemon` 前加 `--offline`；缺缓存时停止并核对，不自动安装 SDK。不要与已有 Gradle 构建同时操作同一目录。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -77,7 +77,7 @@ try {
   Set-Location "$stage/mobile"
   $env:NODE_ENV = 'production'
   $tpl = (Resolve-Path node_modules/expo/template.tgz).Path
-  Invoke-AndroidStep node node_modules/expo/bin/cli prebuild --platform android --no-install --template $tpl --skip-dependency-update react,react-native
+  Invoke-AndroidStep node node_modules/expo/bin/cli prebuild --platform android --no-install --template $tpl --skip-dependency-update 'react,react-native'
   Set-Location android
   Invoke-AndroidStep java -jar gradle/wrapper/gradle-wrapper.jar --init-script "$client/android-paths.gradle" --no-daemon --max-workers=3 '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1300m -Dfile.encoding=UTF-8' '-Pandroid.builder.sdkDownload=false' ':app:assembleRelease'
 } finally { Pop-Location }

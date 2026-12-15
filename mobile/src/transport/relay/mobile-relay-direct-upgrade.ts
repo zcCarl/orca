@@ -8,7 +8,7 @@ import { RelayRoutingHostRemovedError, setRelayRouting } from '../../host-catalo
 import {
   MobileRelayCredentialBundleSchema,
   deleteMobileRelayCredentialBundle,
-  writeMobileRelayCredentialBundle,
+  writePairedMobileRelayCredentialBundle,
   type MobileRelayCredentialBundle
 } from '../../host-credentials/mobile-relay-credential-bundle'
 import {
@@ -35,7 +35,7 @@ type Dependencies = {
   readJournal: typeof readMobileRelayDirectUpgradeJournal
   writeJournal: typeof writeMobileRelayDirectUpgradeJournal
   clearJournal: typeof deleteMobileRelayDirectUpgradeJournal
-  writeBundle: typeof writeMobileRelayCredentialBundle
+  writeBundle: typeof writePairedMobileRelayCredentialBundle
   setRelayRouting: typeof setRelayRouting
   deleteBundle: typeof deleteMobileRelayCredentialBundle
   randomBytes: (length: number) => Uint8Array
@@ -53,7 +53,7 @@ export async function upgradeDirectMobileRelay(args: {
     readJournal: readMobileRelayDirectUpgradeJournal,
     writeJournal: writeMobileRelayDirectUpgradeJournal,
     clearJournal: deleteMobileRelayDirectUpgradeJournal,
-    writeBundle: writeMobileRelayCredentialBundle,
+    writeBundle: writePairedMobileRelayCredentialBundle,
     setRelayRouting,
     deleteBundle: deleteMobileRelayCredentialBundle,
     randomBytes: ExpoCrypto.getRandomBytes,

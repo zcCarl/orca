@@ -99,7 +99,7 @@
     "purpose": "飞书、Lark、Telegram 本地渠道",
     "source": "用户授权的平台应用、地区 API 与本地配置",
     "trigger": "注册、连接、接收事件或发送消息",
-    "replacement": "直连平台；自建实例仅下发飞书权限，不代理本地应用凭据"
+    "replacement": "飞书与 Lark 按区域直连，权限由自建实例下发；Telegram 手动模式直连，自动配对另依赖自建 Connector 的管理 Bot 交接，不回退官方，未接通不能签收"
   },
   "relay-managed": {
     "purpose": "上游托管 Relay 的区域、身份及控制标记",

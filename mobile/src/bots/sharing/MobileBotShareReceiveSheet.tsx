@@ -6,6 +6,7 @@ import type { BotAgent } from '../../../../src/shared/bot-types'
 import { reviewFlagSpots } from '../../../../src/shared/bots/bot-share-review-files'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { useBottomDrawerModalHostBackClaim } from '../../components/bottom-drawer/bottom-drawer-modal-host-scope'
+import { ListGroup } from '../../components/list/ListGroup'
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { SheetPrimaryButton } from '../../components/sheets/SheetPrimaryButton'
@@ -46,6 +47,8 @@ type Step =
   | { kind: 'create'; review: PhoneShareReview }
 
 export function MobileBotShareReceiveSheet(props: {
+  initialLink?: string | undefined
+  shareComputer: ReactElement | null
   visible: boolean
   /** The route to the chosen computer, where the review is read and the bot is made. */
   client: RpcClient | null
@@ -75,7 +78,7 @@ export function MobileBotShareReceiveSheet(props: {
   // The review the ticks were made on.
   const shownReview = useRef<PhoneShareReview | null>(null)
   const [draft, setDraft] = useState<ShareCreateDraft>(newShareCreateDraft)
-  const [link, setLink] = useState('')
+  const [link, setLink] = useState(props.initialLink ?? '')
   const [error, setError] = useState<string | null>(null)
   // Read when a link loads, so a new list of bots doesn't send the review again.
   const botsRef = useRef(props.bots)
@@ -163,17 +166,21 @@ export function MobileBotShareReceiveSheet(props: {
   switch (step.kind) {
     case 'paste':
       body = (
-        <MobileBotSharePasteLink
-          reachable={client !== null}
-          value={link}
-          setValue={setLink}
-          error={error}
-          onBack={props.onBack}
-          onLink={(shareId) => {
-            setError(null)
-            setStep({ kind: 'loading', shareId, again: false })
-          }}
-        />
+        <>
+          <MobileBotSharePasteLink
+            reachable={client !== null}
+            value={link}
+            setValue={setLink}
+            error={error}
+            onBack={props.onBack}
+            onLink={(shareId) => {
+              setError(null)
+              setStep({ kind: 'loading', shareId, again: false })
+            }}
+          />
+          {props.shareComputer ? <ListGroup>{props.shareComputer}</ListGroup> : null}
+          {props.shareComputer ? props.pickerNote : null}
+        </>
       )
       break
     case 'loading':

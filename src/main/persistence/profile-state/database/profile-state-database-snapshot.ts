@@ -3,7 +3,8 @@ import { access, mkdir, open, realpath, rm, stat } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import Database from '../../../sqlite/sync-database'
 import { hardenSqliteDatabaseFiles } from '../../../sqlite/harden-database-files'
-import { durableWriteTempPath, renameDurable } from '../../../filesystem/durable-file-write'
+import { profileStateStagingPath } from './profile-state-staging-path'
+import { renameDurable } from '../../../filesystem/durable-file-write'
 
 /** Caller owns the destination and keeps the source connection open until completion. */
 export async function writeProfileStateDatabaseSnapshotAsync(
@@ -23,7 +24,7 @@ export async function writeProfileStateDatabaseSnapshotAsync(
   await mkdir(dirname(targetPath), { recursive: true })
   await assertSnapshotTargetIsSeparate(db, targetPath)
   await assertNoSnapshotSidecars(targetPath)
-  const temporaryPath = options.temporaryPath ?? durableWriteTempPath(targetPath)
+  const temporaryPath = options.temporaryPath ?? profileStateStagingPath(targetPath, 'backup')
   let published = false
   let created = false
   try {

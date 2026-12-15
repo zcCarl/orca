@@ -41,3 +41,10 @@ export function createHostPushState(): HostPushState {
     chain: Promise.resolve()
   }
 }
+
+export function retireHostPushProbe(state: HostPushState): void {
+  state.capabilityProbeStop?.()
+  state.capabilityProbeStop = null
+  state.connection.support?.retire()
+  state.connection.support = null
+}

@@ -1,3 +1,5 @@
+import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
 import { persistReleaseFloor } from './private-release-floor'
 import { readFile, rename, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -71,12 +73,63 @@ export async function startPrivateInstance(userDataPath: string) {
       console.warn('[private-cloud] rejected cached deployment; using signed build configuration')
     }
   }
-  const check = () =>
-    void stageInstance(file).catch(() =>
-      console.warn(
-        '[private-cloud] update unavailable or untrusted; keeping current service origins'
+  startManifestChecks(file)
+}
+
+function startManifestChecks(file: string): void {
+  const hour = 3_600_000
+  let due = 0
+  let failures = 0
+  let checking = false
+  let suspended = false
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function schedule() {
+    clearTimeout(timer)
+    if (stopped || suspended || checking) {
+      return
+    }
+    const delay = due - Date.now()
+    if (delay > 0) {
+      timer = setTimeout(schedule, Math.min(delay, 24 * hour))
+      timer.unref()
+      return
+    }
+    checking = true
+    void stageInstance(file)
+      .then(
+        () => {
+          failures = 0
+        },
+        () => {
+          failures = Math.min(6, failures + 1)
+          console.warn(
+            '[private-cloud] update unavailable or untrusted; keeping current service origins'
+          )
+        }
       )
-    )
-  check()
-  setInterval(check, 6 * 3600000).unref()
+      .finally(() => {
+        checking = false
+        const retry = Math.min(24 * hour, hour * 2 ** (failures - 1))
+        due = Date.now() + (failures ? retry : 6 * hour)
+        schedule()
+      })
+  }
+  const unsubscribe = subscribeSystemPowerLifecycle({
+    onSuspend() {
+      suspended = true
+      clearTimeout(timer)
+    },
+    onResume() {
+      suspended = false
+      schedule()
+    }
+  })
+  if (hasAppEnvironment()) {
+    getAppEnvironment().onWillQuit(() => {
+      stopped = true
+      unsubscribe()
+      clearTimeout(timer)
+    })
+  }
 }

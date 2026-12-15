@@ -7,12 +7,15 @@ import { homeNewBotComputers, type HomeBots } from './home-bot-rows'
 
 /** Home's New bot: the computer's own sheet, with Runs on across every connected computer. Mounted
  *  only from opening until it has closed, so a closed sheet reads and maps nothing. */
-export function HomeNewBotSheet(props: {
+type HomeNewBotProps = {
+  initialShareLink?: string | undefined
   visible: boolean
   bots: HomeBots
   clientOf: (pairedHostId: string) => RpcClient | null
   onClose: () => void
-}) {
+}
+
+export function HomeNewBotSheet(props: HomeNewBotProps) {
   const [mounted, setMounted] = useState(props.visible)
   if (props.visible && !mounted) {
     setMounted(true)
@@ -26,13 +29,7 @@ export function HomeNewBotSheet(props: {
   return mounted ? <OpenHomeNewBotSheet {...props} onAfterClose={unmount} /> : null
 }
 
-function OpenHomeNewBotSheet(props: {
-  visible: boolean
-  bots: HomeBots
-  clientOf: (pairedHostId: string) => RpcClient | null
-  onClose: () => void
-  onAfterClose: () => void
-}) {
+function OpenHomeNewBotSheet(props: HomeNewBotProps & { onAfterClose: () => void }) {
   const openBotHome = useOpenBotHome({ standalone: true })
   const t = useMobileTranslation()
   const { bots, clientOf } = props
@@ -56,6 +53,7 @@ function OpenHomeNewBotSheet(props: {
   return (
     <MobileNewBotSheet
       visible={props.visible}
+      initialShareLink={props.initialShareLink}
       computerId={first?.id ?? null}
       computers={computers}
       botsOn={botsOn}

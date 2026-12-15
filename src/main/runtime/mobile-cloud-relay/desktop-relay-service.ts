@@ -88,7 +88,12 @@ export class DesktopRelayService {
         void this.flushRevokeOutbox(broker)
         return broker
       },
-      onStatus: options.onStatus
+      onStatus: (status, cell, offset) => {
+        if (!this.stopped) {
+          this.timers.observe(status, this.coordinator)
+        }
+        options.onStatus(status, cell, offset)
+      }
     })
   }
 
@@ -108,8 +113,8 @@ export class DesktopRelayService {
 
   fenceAndCloseNow(hostCloseReason?: RelayHostCloseReason): void {
     // Hard sign-out fences must stop ticks until the next auth mutation re-arms demand.
-    this.timers.stopLiveness()
     this.coordinator.fenceAndCloseNow(hostCloseReason)
+    this.timers.stop()
   }
 
   async createPairingRelay(
@@ -306,7 +311,6 @@ export class DesktopRelayService {
     if (this.stopped) {
       return
     }
-    this.timers.refresh(() => this.ensureLive())
     this.coordinator.reconcile()
     if (this.stopped) {
       return

@@ -1,3 +1,4 @@
+import { claimPrivateWindowsHome } from '../../shared/private-cloud/windows-home'
 import { privateFolder } from '../../shared/private-cloud/instance'
 import { instanceHome, privateUserDataOverride } from '../../shared/private-cloud/instance-home'
 import { app } from 'electron'
@@ -226,6 +227,11 @@ export function configureDevUserDataPath(isDev: boolean): void {
       app.setPath('userData', e2eConfig.userDataDir)
       guardExternalOpensInE2E()
     } else {
+      if (privateFolder && process.platform === 'win32') {
+        claimPrivateWindowsHome(directory)
+        app.setPath('home', homedir())
+        app.setPath('sessionData', directory)
+      }
       app.setPath('userData', directory)
     }
     return
@@ -233,14 +239,11 @@ export function configureDevUserDataPath(isDev: boolean): void {
   if (!isDev) {
     return
   }
-  const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
-  if (overrideUserDataPath) {
-    // Why: run-electron-vite-dev.mjs resolves a per-worktree (or shared orca-dev) profile here; repros also pass isolated ones.
-    app.setPath('userData', overrideUserDataPath)
-    return
-  }
-  // Why: launches that bypass the dev runner still need a dev-only path, or they overwrite the packaged app's runtime pointer under userData and break the orca CLI.
-  app.setPath('userData', join(app.getPath('appData'), 'orca-dev'))
+  // Direct dev launches must not replace the packaged CLI runtime pointer.
+  app.setPath(
+    'userData',
+    process.env.ORCA_DEV_USER_DATA_PATH || join(app.getPath('appData'), 'orca-dev')
+  )
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {

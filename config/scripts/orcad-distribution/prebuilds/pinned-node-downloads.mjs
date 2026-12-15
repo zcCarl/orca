@@ -47,6 +47,12 @@ export async function fetchPinnedFile({ url, destination, sha256 }) {
   if (existsSync(destination) && (await sha256File(destination)) === sha256) {
     return destination
   }
+  if (
+    process.env.ORCA_ORCAD_OFFLINE === '1' ||
+    /^(1|true)$/i.test(process.env.npm_config_offline ?? '')
+  ) {
+    throw new Error(`Missing or invalid offline Node input: ${destination}`)
+  }
   mkdirSync(join(destination, '..'), { recursive: true })
   const partial = `${destination}.partial-${process.pid}`
   await download(url, partial)

@@ -7,6 +7,8 @@ import {
   readPairingKeychainItem,
   writePairingKeychainItem
 } from './pairing-keychain'
+import { readHostDeviceToken } from './host-device-token-store'
+import { isMigratedDeviceToken } from './mobile-device-key'
 import { markHostCredentialWrite } from './host-credential-write-revision'
 
 // Serialize bundle writes/deletes/scrubs per host so post-auth token scrubbing cannot overwrite a concurrent resume rotation.
@@ -107,12 +109,38 @@ export async function readMobileRelayCredentialBundle(
   }
 }
 
-export async function writeMobileRelayCredentialBundle(
+// Pairing publishes the new bundle before saving the replacement host.
+export function writeMobileRelayCredentialBundle(
   bundle: MobileRelayCredentialBundle
+): Promise<void> {
+  return persistBundle(bundle, 'pairing')
+}
+
+export function writePairedMobileRelayCredentialBundle(
+  bundle: MobileRelayCredentialBundle
+): Promise<void> {
+  return persistBundle(bundle, 'paired')
+}
+
+async function persistBundle(
+  bundle: MobileRelayCredentialBundle,
+  source: 'pairing' | 'paired'
 ): Promise<void> {
   requireNativeSecretStore()
   const validated = MobileRelayCredentialBundleSchema.parse(bundle)
   await enqueueBundleMutation(validated.hostId, async () => {
+    if (source === 'paired') {
+      // A resume or rotation can finish with a snapshot taken before device-key migration.
+      const current = await readHostDeviceToken(validated.hostId)
+      if (
+        !current ||
+        (current !== validated.deviceToken &&
+          (!isMigratedDeviceToken(current) || isMigratedDeviceToken(validated.deviceToken)))
+      ) {
+        throw new Error('Relay pairing changed before credential update')
+      }
+      validated.deviceToken = current
+    }
     markHostCredentialWrite(validated.hostId)
     await writePairingKeychainItem(credentialKey(validated.hostId), JSON.stringify(validated))
   })

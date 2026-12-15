@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readSelectedProfileIndex } from './profile-index-snapshot'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
@@ -56,6 +57,7 @@ type OwnedProfileIndexState = {
 }
 
 let owned: OwnedProfileIndexState | null = null
+let indexRevision = 0
 
 export function ownProfileIndexInThisProcess(userDataPath: string): void {
   owned = {
@@ -109,6 +111,7 @@ export function writeProfileIndex(indexPath: string, index: OrcaProfileIndex): v
   writeFileSync(tmpPath, JSON.stringify(index, null, 2), 'utf-8')
   fsyncFileSync(tmpPath)
   renameSync(tmpPath, indexPath)
+  indexRevision++
   if (ownedState) {
     ownedState.index = index
   }
@@ -159,6 +162,25 @@ function buildActiveOrcaProfileState(
     stateDatabaseFile: getOrcaProfileStateDatabaseFile(profile.id, userDataPath),
     profileDirectory: getOrcaProfileDirectory(profile.id, userDataPath)
   }
+}
+
+// Reports must not initialize a profile, copy legacy data or recover a stale account from a backup.
+export async function readActiveProfileSnapshot(
+  userDataPath: string
+): Promise<ActiveOrcaProfileState> {
+  const path = getOrcaProfileIndexPath(userDataPath)
+  const revision = indexRevision
+  const activeOwner = getOwnedState(path)
+  const index = activeOwner?.index ?? (await readSelectedProfileIndex(path))
+  if (!index || activeOwner !== getOwnedState(path) || revision !== indexRevision) {
+    throw new Error('project_context_changed')
+  }
+  const { activeProfileId } = index
+  const matches = index.profiles.filter((item) => item.id === activeProfileId)
+  if (matches.length !== 1 || !matches[0]) {
+    throw new Error('project_context_changed')
+  }
+  return buildActiveOrcaProfileState(index, matches[0], userDataPath)
 }
 
 export function ensureActiveOrcaProfile(

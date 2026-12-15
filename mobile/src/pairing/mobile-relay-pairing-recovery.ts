@@ -1,9 +1,11 @@
+import * as ExpoCrypto from 'expo-crypto'
 import { Platform } from 'react-native'
 import type {
   DeviceCredentialInstalled,
   PairingGetEndpointsResult
 } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { encodeBase64Url } from '../transport/encryption/mobile-session-id-encoding'
 import { loadHosts, savePairedHost } from '../host-catalog/host-store'
 import {
   promotePairingJournalCredential,
@@ -44,6 +46,7 @@ type RecoveryDependencies = {
   savePairedHost: typeof savePairedHost
   connectRelay: typeof connectMobileRelayForPairing
   resolveInviteDirector: typeof resolvePairingInviteThroughDirector
+  newConfirmId: () => string
   now: () => number
   platform: string
 }
@@ -59,6 +62,7 @@ const defaultDependencies: RecoveryDependencies = {
   savePairedHost,
   connectRelay: connectMobileRelayForPairing,
   resolveInviteDirector: resolvePairingInviteThroughDirector,
+  newConfirmId: () => `confirm-${encodeBase64Url(ExpoCrypto.getRandomBytes(16))}`,
   now: Date.now,
   platform: Platform.OS
 }
@@ -138,7 +142,9 @@ async function runRecovery(
               credential: credential.token,
               expectedCredentialKind: 'resume'
             })
-      const endpoints = await getRecoveryStatus(client, journal, credential.kind)
+      // Installation is journal-scoped, but a confirmation belongs to one physical resume connection.
+      const confirmId = credential.kind === 'resume' ? dependencies.newConfirmId() : undefined
+      const endpoints = await getRecoveryStatus(client, journal, confirmId)
       if (endpoints.installStatus?.state === 'committed') {
         observedCommitted = true
         await publishCommitted(journal, endpoints, dependencies)
@@ -151,7 +157,7 @@ async function runRecovery(
           newResumeTokenHash: journal.metadata.pendingResumeTokenHash
         })
         const installed = relayCredentialProvision.interpret(installReply)
-        const reconciled = await getRecoveryStatus(client, journal, 'invite')
+        const reconciled = await getRecoveryStatus(client, journal)
         assertCommitted(reconciled, installed)
         observedCommitted = true
         await publishCommitted(journal, reconciled, dependencies)
@@ -233,11 +239,11 @@ function createInviteClient(
 async function getRecoveryStatus(
   client: PairingCandidateClient,
   journal: MobileRelayPairingJournal,
-  kind: 'resume' | 'invite'
+  resumeConfirmReqId?: string
 ) {
   const reply = await relayPairingEndpointsRead.request(client, {
     installReqId: journal.metadata.installReqId,
-    ...(kind === 'resume' ? { resumeConfirmReqId: journal.metadata.resumeConfirmReqId } : {})
+    ...(resumeConfirmReqId ? { resumeConfirmReqId } : {})
   })
   return relayPairingEndpointsRead.interpret(reply)
 }

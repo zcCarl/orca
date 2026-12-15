@@ -1,3 +1,4 @@
+import { privateWindowsHost } from '../../../shared/private-cloud/windows-home'
 import type { ChildProcess } from 'node:child_process'
 import { delimiter, win32 as pathWin32 } from 'node:path'
 import { spawnProcess } from '@orca/process-host'
@@ -212,7 +213,7 @@ export function hydrateShellPath(options: HydrateOptions = {}): Promise<Hydratio
   const configurationVersion = windowsShellConfigurationVersion
   const shell =
     options.shellOverride !== undefined ? options.shellOverride : resolveProfileLoadingShell()
-  if (!shell) {
+  if (!shell || privateWindowsHost) {
     const result = Promise.resolve<HydrationResult>({
       segments: [],
       ok: false,

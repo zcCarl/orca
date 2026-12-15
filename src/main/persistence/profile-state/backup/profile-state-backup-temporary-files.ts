@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { lstat, readdir, rm } from 'node:fs/promises'
-import { durableWriteTempPath } from '../../../filesystem/durable-file-write'
+import { profileStateStagingPath } from '../database/profile-state-staging-path'
 import { profileStateAccessBootIdentity } from '../access/profile-state-access-identity'
 import { profileStateAccessPidNamespace } from '../access/profile-state-access-owner'
 import { basename, dirname, join } from 'node:path'
@@ -14,7 +14,10 @@ const BACKUP_TEMP_PATTERN =
 
 export function profileStateBackupTemporaryPath(targetPath: string): string {
   const scope = currentProcessScope()
-  return durableWriteTempPath(scope ? `${targetPath}.owner-${scope.token}` : targetPath)
+  return profileStateStagingPath(
+    scope ? `${targetPath}.owner-${scope.token}` : targetPath,
+    'backup'
+  )
 }
 
 function currentProcessScope(): { token: string; legacyToken: string } | undefined {

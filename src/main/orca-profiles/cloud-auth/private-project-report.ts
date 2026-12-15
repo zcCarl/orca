@@ -5,8 +5,8 @@ import { privateCloud, privateInstanceExpired } from '../../../shared/private-cl
 import { buildProjectOidcSubject } from '../../../shared/project/cloud/project-cloud-oidc-contract'
 import { mainSessionFetch } from '../../network/main-session-fetch'
 import { PrivateInstanceDeadline } from '../../startup/private-instance-deadline'
-import { ensureActiveOrcaProfile } from '../profile-index-store'
-import { readCloudSession } from '../cloud-session/profile-cloud-session-owner'
+import { readActiveProfileSnapshot } from '../profile-index-store'
+import { prepareCloudSessionGuard } from '../cloud-session/profile-cloud-session-owner'
 import { runWithFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
 import { getOrcaCloudAuthConfig } from './profile-cloud-auth-config'
 import { OrcaCloudRequestError } from './profile-cloud-client'
@@ -87,7 +87,7 @@ export async function readPrivateProjectReport(
   if (!config.configured || config.config.apiBaseUrl !== instance.origins.auth) {
     throw new Error('project_auth_unavailable')
   }
-  const active = ensureActiveOrcaProfile(userDataPath)
+  const active = await readActiveProfileSnapshot(userDataPath)
   const cloud = active.profile.cloud
   if (!cloud?.activeOrgId) {
     throw new Error('project_organization_required')
@@ -96,9 +96,9 @@ export async function readPrivateProjectReport(
   const controller = new AbortController()
   const deadline = new PrivateInstanceDeadline(() => controller.abort())
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
-  const check = (accessToken: string) => {
+  const checkProfile = async () => {
+    const current = (await readActiveProfileSnapshot(userDataPath)).profile
     signal.throwIfAborted()
-    const current = ensureActiveOrcaProfile(userDataPath).profile
     if (
       privateCloud !== instance ||
       privateInstanceExpired() ||
@@ -109,22 +109,18 @@ export async function readPrivateProjectReport(
     ) {
       throw new Error('project_context_changed')
     }
-    const stored = readCloudSession(current.id, userDataPath)
-    if (
-      stored.status !== 'found' ||
-      stored.session.accessToken !== accessToken ||
-      stored.session.expiresAt <= Date.now()
-    ) {
-      throw new Error('project_session_changed')
-    }
   }
   deadline.arm()
   try {
+    const check = await prepareCloudSessionGuard(active.profile.id, userDataPath)
+    await checkProfile()
+    check()
     const result = await runWithFreshOrcaCloudSession(
       config.config,
       active,
       userDataPath,
       async (session) => {
+        await checkProfile()
         check(session.accessToken)
         const url = `${instance.origins.auth}/v1/desktop/project/identity`
         const response = await mainSessionFetch(url, {
@@ -138,6 +134,7 @@ export async function readPrivateProjectReport(
           body: JSON.stringify(scope)
         })
         const identity = issued.parse(await readResult(response, url, true))
+        await checkProfile()
         check(session.accessToken)
         const claims: unknown = JSON.parse(
           Buffer.from(identity.id_token.split('.')[1]!, 'base64url').toString('utf8')
@@ -173,6 +170,7 @@ export async function readPrivateProjectReport(
           headers: { authorization: `Bearer ${identity.id_token}` }
         })
         const value = report.parse(await readResult(answer, target, false))
+        await checkProfile()
         check(session.accessToken)
         if (value.projectId !== scope.projectId || identity.expires_at <= Date.now()) {
           throw new Error('project_report_mismatch')

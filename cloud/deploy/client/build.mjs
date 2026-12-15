@@ -9,11 +9,14 @@ import {
   NODE_RUNTIME_ASSETS
 } from '../../../src/shared/node-runtime/node-runtime-pin.ts'
 
+import { prepareOfflineInputs, installLocalBun } from './offline-inputs.mjs'
+
 const args = process.argv.slice(2)
-const offline = args[4] === '--pnpm-offline'
-if (args.length !== (offline ? 5 : 4)) {
+const cache = args[4] === '--offline-from' && args[5] ? resolve(args[5]) : null
+const offline = args[4] === '--pnpm-offline' || cache !== null
+if (args.length !== (cache ? 6 : offline ? 5 : 4)) {
   throw new Error(
-    'node cloud/deploy/client/build.mjs <public-dir> <fingerprint> <app.id> <new-directory> [--pnpm-offline]'
+    'node cloud/deploy/client/build.mjs <public-dir> <fingerprint> <app.id> <new-directory> [--pnpm-offline | --offline-from <verified-cache>]'
   )
 }
 const target = currentTarget()
@@ -40,6 +43,19 @@ for (const name of Object.keys(env)) {
     )
   )
     delete env[name]
+}
+if (cache) {
+  process.env.ORCA_ORCAD_OFFLINE = '1'
+  Object.assign(env, {
+    ORCA_ORCAD_OFFLINE: '1',
+    npm_config_offline: 'true',
+    CARGO_NET_OFFLINE: 'true',
+    RUSTUP_AUTO_INSTALL: '0',
+    EXPO_OFFLINE: '1',
+    EXPO_NO_TELEMETRY: '1',
+    EXPO_NO_DOTENV: '1',
+    BUN_DISABLE_TELEMETRY: '1'
+  })
 }
 if (process.platform === 'win32') env.TrackFileAccess = 'false'
 const options = { env, stdio: 'inherit', windowsHide: true }
@@ -70,7 +86,12 @@ execFileSync(
   options
 )
 pnpm(...install)
-pnpm('rebuild', 'bun')
+if (cache) {
+  env.npm_package_config_node_gyp_nodedir = await prepareOfflineInputs(cwd, target, cache)
+  installLocalBun(cwd, target, env)
+} else {
+  pnpm('rebuild', 'bun')
+}
 pnpm('--dir', 'mobile', ...install)
 pnpm('--dir', 'mobile', 'run', 'postinstall')
 node('config/scripts/workspace-package-build/build-workspace-packages.mjs')

@@ -1,5 +1,15 @@
 #!/usr/bin/env node
 import './runtime/app-launch/packaged-cli-interpreter'
+import { privateFolder } from '../shared/private-cloud/instance-folder'
+import { claimPrivateDesktopHome } from '../shared/private-cloud/windows-home'
+
+if (privateFolder && process.platform === 'win32') {
+  claimPrivateDesktopHome(
+    privateFolder,
+    process.env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1',
+    false
+  )
+}
 
 // The SSH bridge runs here, but ORCA_CLI_CWD carries the remote caller's directory.
 function resolveInvocationCwd(): string {

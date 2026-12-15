@@ -224,6 +224,35 @@ export function readOrcaCloudSession(
   }
 }
 
+export function cachedOrcaCloudSession(
+  profileId: string,
+  userDataPath: string
+): OrcaCloudSession | undefined {
+  const key = orcaCloudSessionKey(profileId, userDataPath)
+  return unsavedRotations.get(key)?.session ?? memorySessions.get(key)?.session
+}
+
+export async function warmOrcaCloudSession(
+  profileId: string,
+  userDataPath: string,
+  current: () => boolean
+): Promise<void> {
+  if (cachedOrcaCloudSession(profileId, userDataPath)) {
+    return
+  }
+  const raw = await readFile(getOrcaCloudSessionPath(profileId, userDataPath), 'utf8')
+  if (!current() || cachedOrcaCloudSession(profileId, userDataPath)) {
+    return
+  }
+  const stored = decodeStoredOrcaCloudSession(raw)
+  if (stored.status === 'found' && stored.persistence !== 'none') {
+    rememberMemorySession(orcaCloudSessionKey(profileId, userDataPath), {
+      session: stored.session,
+      persistence: stored.persistence
+    })
+  }
+}
+
 export async function readStoredTeamPolicySession(
   profileId: string,
   userDataPath: string

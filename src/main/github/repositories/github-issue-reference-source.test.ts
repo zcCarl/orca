@@ -15,6 +15,9 @@ import { resolveIssueGitHubApiRepositorySource } from './github-api-repository'
 it('uses the configured issue namespace and leaves it unresolved when upstream cannot be read', async () => {
   const checkout = mkdtempSync(join(tmpdir(), 'orca-issue-reference-'))
   try {
+    // A relative global override (e.g. NUL) keeps the unsigned remote listing until its TTL expires.
+    vi.stubEnv('GIT_CONFIG_GLOBAL', join(checkout, 'no-global-gitconfig'))
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
     const git = (...args: string[]) =>
       execFileSync('git', ['-C', checkout, ...args], { stdio: 'pipe' })
     const link = async (preference: IssueSourcePreference = 'auto') => {
@@ -60,6 +63,7 @@ it('uses the configured issue namespace and leaves it unresolved when upstream c
       'https://github.com/example-team/checklist-fork/issues/42'
     )
   } finally {
+    vi.unstubAllEnvs()
     rmSync(checkout, { recursive: true, force: true })
   }
 })

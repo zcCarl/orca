@@ -1,3 +1,4 @@
+import { allowsManagedAgentPath } from '../../../shared/private-cloud/windows-home'
 // Grok's, Cursor's and Droid's terminal CLIs read MCP servers only from their own file, so once the
 // user allows it per agent, Orca keeps one `orca mcp connect` entry per server there (on for that
 // agent), and takes them back out when the server goes, is turned off for the agent, or the consent
@@ -44,6 +45,7 @@ import {
   otherOrcasServerNames,
   withOrcaEntries,
   withoutOrcaEntries,
+  mcpAgentFileEditBase,
   type McpAgentFileEdit
 } from './mcp-agent-file-text'
 
@@ -123,6 +125,9 @@ async function syncFile(
   wanted: ReadonlyMap<string, McpAgentFileEntry>,
   deps: McpAgentFileSyncDeps
 ): Promise<void> {
+  if (!allowsManagedAgentPath(path)) {
+    return
+  }
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     if (await syncFileOnce(path, edit, wanted, deps)) {
       return
@@ -140,25 +145,6 @@ function markUnrecordedClean(key: string): void {
     checkedUnrecordedClean.clear()
   }
   checkedUnrecordedClean.add(key)
-}
-
-/** The text the edit starts from; only the real bytes are compared when publishing. */
-function editBase(
-  edit: McpAgentFileEdit,
-  current: string | null,
-  lastWritten: string | null
-): string | null {
-  if (current === null || !isBlankFileContent(current)) {
-    return current
-  }
-  // A crash can leave a file holding only NULs (#18766): Orca's last write keeps the user's text
-  // in its `before`; without one it is as if there were no file (empty text for TOML).
-  if (current.includes('\0')) {
-    return lastWritten ?? (edit.format === 'toml' ? '' : null)
-  }
-  // Whitespace still parses as TOML. An empty JSON file counts as none, so servers the user
-  // removed by emptying it are never written back.
-  return edit.format === 'toml' ? current : null
 }
 
 /** False when the file changed while it was being written, so the caller reads it again. */
@@ -190,7 +176,7 @@ async function syncFileOnce(
     (current !== null && isBlankFileContent(current) && current.includes('\0')
       ? await readAgentConfigBackupText(path)
       : null)
-  const base = editBase(edit, current, lastWritten)
+  const base = mcpAgentFileEditBase(edit, current, lastWritten)
   if (
     nothingToDo &&
     (base === null ||
