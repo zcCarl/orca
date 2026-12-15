@@ -5,6 +5,27 @@ import { resolveBundledRipgrepPathAsync } from '../ripgrep/bundled-ripgrep-path'
 import { toBundledRipgrepPlatform } from '../../shared/ripgrep/bundled-ripgrep'
 import { stripInheritedAgentSessionEnv } from '../../shared/agent-launch/startup/parent-agent-session-env'
 
+// Do not forward the launching pane, login credentials or arbitrary shell startup variables.
+const HOST_VARIABLES = new Set(
+  (
+    'PATH HOME USER LOGNAME SHELL LANG LC_ALL LC_CTYPE LC_MESSAGES TZ TERM TMP TEMP TMPDIR ' +
+    'APPDATA LOCALAPPDATA USERPROFILE USERNAME HOMEDRIVE HOMEPATH SYSTEMROOT SYSTEMDRIVE ' +
+    'WINDIR COMSPEC PATHEXT PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 ' +
+    'PROCESSOR_ARCHITECTURE NUMBER_OF_PROCESSORS OS GIT_INSTALL_ROOT'
+  ).split(' ')
+)
+
+function shellHostVariables(inherited: NodeJS.ProcessEnv): Record<string, string> {
+  const env: Record<string, string> = { ORCA_BACKGROUND_LAUNCH: '1' }
+  for (const [key, value] of Object.entries(inherited)) {
+    const name = process.platform === 'win32' ? key.toUpperCase() : key
+    if (value !== undefined && HOST_VARIABLES.has(name)) {
+      env[name] = value
+    }
+  }
+  return env
+}
+
 export async function firstFile(paths: string[]): Promise<string | null> {
   for (const path of paths) {
     if (
@@ -39,8 +60,8 @@ export async function shellRipgrep(): Promise<string | null> {
 export async function bashEnvironment(
   bash: string,
   inherited: NodeJS.ProcessEnv
-): Promise<NodeJS.ProcessEnv> {
-  const env: NodeJS.ProcessEnv = { ...inherited, ORCA_BACKGROUND_LAUNCH: '1' }
+): Promise<Record<string, string>> {
+  const env = shellHostVariables(inherited)
   stripInheritedAgentSessionEnv(env)
   for (const key of Object.keys(env)) {
     if (

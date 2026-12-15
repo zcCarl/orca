@@ -3,6 +3,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import { agentSessionScopeKey } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { ShellPool } from './pool'
 import { bashEnvironment, findBash } from './environment'
+import { sealSharedToolProcessChild } from '../runtime/agent-session/environment/structured-session-child-env'
 import {
   restrictedEnvironment,
   restrictedPreparer,
@@ -34,7 +35,7 @@ export class SessionShellService {
       enabled: () => boolean
       getRecord: (id: string) => AgentSessionRecord | null
       readOnly: (id: string) => boolean
-      environment: (agent: string) => Promise<NodeJS.ProcessEnv>
+      environment: () => Promise<NodeJS.ProcessEnv>
     }
   ) {}
 
@@ -68,6 +69,7 @@ export class SessionShellService {
       this.deps.enabled() &&
       !grant.lifetime.signal.aborted &&
       !!now &&
+      now.sessionId === grant.record.sessionId &&
       !this.deps.readOnly(now.sessionId) &&
       !now.sleptAt &&
       !now.lease.unreconciled &&
@@ -137,7 +139,7 @@ export class SessionShellService {
   }
 
   private async prepare(grant: Grant, signal = grant.turn.signal) {
-    const inherited = await this.deps.environment(grant.record.provider)
+    const inherited = await this.deps.environment()
     if (!this.current(grant)) {
       throw new Error('Command access changed before execution.')
     }
@@ -146,10 +148,7 @@ export class SessionShellService {
     if (!bash) {
       throw new Error('Bash is unavailable on this host. Use the native command tool.')
     }
-    const env = await bashEnvironment(
-      bash,
-      grant.mode === 'write' ? restrictedEnvironment(inherited, grant.cwd) : inherited
-    )
+    const env = await bashEnvironment(bash, inherited)
     signal.throwIfAborted()
     if (!this.current(grant)) {
       throw new Error('Command access changed before execution.')
@@ -157,7 +156,14 @@ export class SessionShellService {
     if (!grant.pool && [...this.grants.values()].filter((held) => held.pool).length >= 16) {
       throw new Error('Command workers are busy on this host. Use the native command tool.')
     }
-    grant.pool ??= new ShellPool(bash, env)
+    if (!grant.pool) {
+      // A shell grant is not an orchestration identity. Pin after Bash normalizes Windows PATH.
+      const child =
+        grant.mode === 'full'
+          ? sealSharedToolProcessChild(env, []).env
+          : restrictedEnvironment(env, grant.cwd)
+      grant.pool = new ShellPool(bash, child)
+    }
     return { pool: grant.pool, bash }
   }
 

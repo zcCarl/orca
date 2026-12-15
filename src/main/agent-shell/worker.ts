@@ -86,6 +86,16 @@ export class ShellWorker {
       this.active?.end({ exitCode: null, timedOut: false, error: '无法向 Git Bash 发送命令。' })
       void this.stop()
     })
+    // Git Bash does not find orca-dev.cmd as bare orca. Never fall through to another install.
+    if (env.ORCA_STRUCTURED_SESSION) {
+      const launch = env.ORCA_CLI_COMMAND
+        ? `command ${bashPath(env.ORCA_CLI_COMMAND)} "$@"`
+        : 'return 127'
+      child.stdin.write(`orca() { ${launch}; }\n`)
+      if (process.platform === 'win32' && /[\\/]orca-dev\.cmd$/i.test(env.ORCA_CLI_COMMAND ?? '')) {
+        child.stdin.write(`orca-dev() { ${launch}; }\n`)
+      }
+    }
     this.exit = exit
     this.ready = child.pid && jobs ? jobs.attach(child.pid) : Promise.resolve()
     void this.ready.catch(() => {

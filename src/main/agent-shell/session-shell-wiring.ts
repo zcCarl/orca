@@ -5,7 +5,10 @@ import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import { SessionShellService, supportsAgentShell } from './session-shell-service'
 import { ShellMcpServer } from './shell-mcp-server'
 import { closeCommandReceipts } from './command-receipts'
-import { hostShellEnvironment } from '../runtime/agent-session/environment/structured-agent-shell-environment'
+import {
+  hostShellEnvironment,
+  structuredAgentBaseEnvironment
+} from '../runtime/agent-session/environment/structured-agent-shell-environment'
 
 export function wireSessionShell(
   deps: StructuredAgentSessionRuntimeDeps,
@@ -15,10 +18,12 @@ export function wireSessionShell(
     enabled: () => deps.agentShell?.enabled() === true,
     getRecord: store.getRecord,
     readOnly: (id) => deps.readOnlySession?.(id) != null,
-    environment: async (agent) => ({
-      ...(await hostShellEnvironment()),
-      ...deps.resolveAgentLaunchEnv?.(agent)
-    })
+    // The provider overlay includes account and channel credentials, not shell defaults.
+    environment: async () =>
+      structuredAgentBaseEnvironment({
+        shellEnv: await hostShellEnvironment(),
+        policy: deps.resolveShellEnvironmentPolicy?.() ?? { inheritAll: true, names: [] }
+      })
   })
   const server = new ShellMcpServer(service)
   let unbind: (() => void) | undefined
