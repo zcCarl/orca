@@ -16,6 +16,7 @@ import type {
 import { presentsRelayToken, readRequestBody, relayErrorBody } from './agent-channel-http'
 import { checkAgentChannelHealth, type FetchLike } from './agent-channel-health'
 import { AgentChannelLedger } from './agent-channel-ledger'
+import { dumpRelayRequest } from './agent-channel-request-dump'
 
 export type AgentChannelRelayDeps = {
   fetch: FetchLike
@@ -190,6 +191,7 @@ export class AgentChannelRelay {
       reply(413, error instanceof Error ? error.message : 'Request body could not be read')
       return
     }
+    dumpRelayRequest(req, body)
     const route = agentChannelRelayRoute(match?.[2] || '/')
     if (!route) {
       reply(400, 'Invalid channel route')
