@@ -17,6 +17,7 @@ import { presentsRelayToken, readRequestBody, relayErrorBody } from './agent-cha
 import { checkAgentChannelHealth, type FetchLike } from './agent-channel-health'
 import { AgentChannelLedger } from './agent-channel-ledger'
 import { dumpRelayRequest } from './agent-channel-request-dump'
+import { standardResponsesRequest } from './agent-channel-responses-lite'
 
 export type AgentChannelRelayDeps = {
   fetch: FetchLike
@@ -192,6 +193,9 @@ export class AgentChannelRelay {
       return
     }
     dumpRelayRequest(req, body)
+    if (protocol === 'openai') {
+      body = standardResponsesRequest(body, req.headers) ?? body
+    }
     const route = agentChannelRelayRoute(match?.[2] || '/')
     if (!route) {
       reply(400, 'Invalid channel route')
