@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import type React from 'react'
-import { ExternalLink, Eye, EyeOff } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
 import { Label } from '../../../ui/label'
@@ -18,15 +17,11 @@ type Props = {
 
 export function AgentChannelApiKeyField(props: Props): React.JSX.Element {
   const t = useTranslate()
-  const [visible, setVisible] = useState(false)
-  const toggleLabel = visible
-    ? t('agentChannels.editor.hideKey', 'Hide key')
-    : t('agentChannels.editor.showKey', 'Show key')
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={props.id}>
-          {t('agentChannels.editor.apiKey', 'API key')}
+          {t('agentChannels.editor.apiKey', 'Channel API key')}
           {props.hasSavedKey ? null : ' *'}
         </Label>
         {props.getKeyUrl ? (
@@ -44,7 +39,7 @@ export function AgentChannelApiKeyField(props: Props): React.JSX.Element {
       <div className="relative">
         <Input
           id={props.id}
-          type={visible ? 'text' : 'password'}
+          type="password"
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
           placeholder={
@@ -57,21 +52,7 @@ export function AgentChannelApiKeyField(props: Props): React.JSX.Element {
           autoCorrect="off"
           spellCheck={false}
           variant="code"
-          adornment="trailing"
         />
-        {props.value ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="absolute top-1/2 right-1 -translate-y-1/2"
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? <EyeOff /> : <Eye />}
-          </Button>
-        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         {t(

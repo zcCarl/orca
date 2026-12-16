@@ -262,7 +262,10 @@ export function MiniMaxCredentials({
       </SearchableSetting>
 
       <SearchableSetting
-        title={t('auto.components.settings.AccountsPane.83b6a1f7c4', 'MiniMax API key')}
+        title={t(
+          'auto.components.settings.AccountsPane.83b6a1f7c4',
+          'MiniMax API key · usage only'
+        )}
         description={
           host.label === null
             ? t(
@@ -281,7 +284,10 @@ export function MiniMaxCredentials({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Label htmlFor="minimax-api-key">
-              {t('auto.components.settings.AccountsPane.83b6a1f7c4', 'MiniMax API key')}
+              {t(
+                'auto.components.settings.AccountsPane.83b6a1f7c4',
+                'MiniMax API key · usage only'
+              )}
             </Label>
             <Badge
               variant={miniMaxApiKeyConfigured ? 'secondary' : 'outline'}
@@ -300,7 +306,10 @@ export function MiniMaxCredentials({
         </div>
         <UnsealedCredentialNotice
           protection={miniMaxApiKeyProtection}
-          credentialName={t('auto.components.settings.AccountsPane.83b6a1f7c4', 'MiniMax API key')}
+          credentialName={t(
+            'auto.components.settings.AccountsPane.83b6a1f7c4',
+            'MiniMax API key · usage only'
+          )}
         />
         {apiKeyNotice ? <p className="text-xs text-muted-foreground">{apiKeyNotice}</p> : null}
         <div className="flex gap-2">

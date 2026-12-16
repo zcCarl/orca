@@ -6,17 +6,22 @@ function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
-/** Reads Anthropic (messages) and OpenAI (chat/responses) usage objects. */
+/** Reads Gemini, Anthropic (messages) and OpenAI (chat/responses) usage objects. */
 function usageFrom(u: unknown): AgentChannelTokenUsage | null {
   if (!isRecord(u)) {
     return null
   }
   const input =
+    num(u.promptTokenCount) +
     num(u.input_tokens) +
     num(u.prompt_tokens) +
     num(u.cache_read_input_tokens) +
     num(u.cache_creation_input_tokens)
-  const output = num(u.output_tokens) + num(u.completion_tokens)
+  const output =
+    num(u.candidatesTokenCount) +
+    num(u.thoughtsTokenCount) +
+    num(u.output_tokens) +
+    num(u.completion_tokens)
   return input || output ? { inputTokens: input, outputTokens: output } : null
 }
 
@@ -28,7 +33,12 @@ function usageInEvent(e: unknown): AgentChannelTokenUsage | null {
     const inner = e[key]
     return isRecord(inner) ? inner.usage : undefined
   }
-  return usageFrom(e.usage) ?? usageFrom(nested('message')) ?? usageFrom(nested('response'))
+  return (
+    usageFrom(e.usageMetadata) ??
+    usageFrom(e.usage) ??
+    usageFrom(nested('message')) ??
+    usageFrom(nested('response'))
+  )
 }
 
 /** Accumulates usage from a streamed (SSE) or buffered JSON response; streams report running totals. */

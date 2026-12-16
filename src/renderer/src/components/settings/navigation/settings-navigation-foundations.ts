@@ -70,6 +70,9 @@ export function getSettingsSectionId(
   repoIdToRepresentative: Map<string, string>,
   sectionId?: string
 ): string {
+  if (pane === 'agents' && sectionId === 'agent-channels') {
+    return 'accounts'
+  }
   if (pane === 'bots' && sectionId) {
     return botSettingsSectionId(sectionId)
   }

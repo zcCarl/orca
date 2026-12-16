@@ -1649,7 +1649,7 @@
     },
     "navigation": {
       "accounts": {
-        "description": "可以选择为 Claude、Codex、Antigravity、OpenCode Go、MiniMax 和 Grok 配置账户切换和用量"
+        "description": "管理官方登录、直连认证、账户切换和套餐用量。仅查额度的凭据不会用于请求路由。"
       }
     },
     "pairedServerAccess": {
@@ -2995,7 +2995,7 @@
         "cd50cec5d7": "通过 Orca 协调多个编码代理",
         "58a868e8e4": "编排",
         "7c79d3b7bf": "可选",
-        "f70ac54d38": "AI 提供商账户",
+        "f70ac54d38": "AI 账户与渠道",
         "4121f7a0a2": "管理代理、默认项与命令",
         "b49abbd2f7": "代理",
         "dev": "开发工具",
@@ -5518,6 +5518,7 @@
             "3bbf140864": "MiniMax 使用情况",
             "remoteServerLabel": "远程服务器",
             "grokUsageMenu": "Grok 使用情况",
+            "usageHistoryAndLimits": "使用记录和额度",
             "floatingTerminalNewActivity": "{{label}}，有新活动",
             "4fba7dc1e7": "余额 {{value0}}",
             "codexSignInSuccess": "已登录 Codex",
@@ -8406,7 +8407,7 @@
           "4d2c7b9e83": "MiniMax API 密钥已保存",
           "f8a4b9d210": "MiniMax 端点",
           "0b3a9f6c2e": "选择与你的账户匹配的端点，海外 (platform.minimax.io) 和中国 (platform.minimaxi.com) 均支持会话 Cookie 或 API 密钥",
-          "83b6a1f7c4": "MiniMax API 密钥",
+          "83b6a1f7c4": "MiniMax API 密钥 · 仅查额度",
           "4f2c8a7e1b": "粘贴你的 MiniMax API 密钥",
           "a7b1e3c5d2": "忘记密钥",
           "usageTracking": "为你的账户配置 MiniMax 用量跟踪",
@@ -8431,12 +8432,12 @@
           "opencodeGo": {
             "apiKey": {
               "description": "可选的覆盖设置，如果留空，Orca 将使用你运行 /connect 时 OpenCode 保存的密钥，其次使用 OPENCODE_API_KEY",
-              "label": "OpenCode Go API 密钥",
+              "label": "OpenCode Go API 密钥 · 仅查额度",
               "placeholder": "留空以使用 /connect 或 OPENCODE_API_KEY 保存的密钥",
               "help": "用于在状态栏中显示 OpenCode Go 使用情况，下面的会话 Cookie 仅旧版控制台 (OpenCode Black) 账号需要",
               "checking": "正在检查…",
               "unavailable": "状态不可用",
-              "9447604f08": "OpenCode Go API 密钥"
+              "9447604f08": "OpenCode Go API 密钥 · 仅查额度"
             }
           },
           "remoteScopeLocalAccountsKeptHostPicker": "在此桌面上管理的账户保持不变，请在设置顶部的“主机”菜单中选择此计算机以查看它们",
@@ -9744,7 +9745,7 @@
           "7118953f14": "让代理控制本机应用",
           "475980f53d": "通过 Orca 协调多个编码代理",
           "00c3a7950d": "编排",
-          "21f09426ea": "Orca 可直接使用你现有的提供商登录，需要在账户间切换时再添加账户",
+          "21f09426ea": "管理官方登录、直连认证、账户切换和套餐用量。仅查额度的凭据不会用于请求路由。",
           "ec1ba547f7": "管理代理、默认项与命令",
           "8afa676615": "代理",
           "c7ad095d96": "正在加载设置...",
@@ -9770,7 +9771,7 @@
           "022effa46f": "远程 Orca 服务器",
           "d09b9d8f00": "Git 和源代码控制",
           "3eac6fb97f": "开发工具",
-          "4198aae333": "AI 提供商账户",
+          "4198aae333": "AI 账户与渠道",
           "3f3e11cb5d": "计算机控制",
           "084f34826d": "统计和使用情况",
           "742ca66ea6": "隐私与遥测",
@@ -13575,7 +13576,7 @@
           "refreshUsage": "刷新用量",
           "siteTitle": "套餐站点",
           "siteDescription": "选择你的 Coding Plan 所属控制台：国际站选 Z.AI，国内站选智谱 BigModel",
-          "keyTitle": "API 密钥",
+          "keyTitle": "API 密钥 · 仅查额度",
           "keyDescription": "粘贴所选控制台“API Keys”页面中的 API 密钥。密钥保存在本地（系统支持时加密），只会发送到该站点以刷新用量",
           "saved": "已保存",
           "notSaved": "未保存",
@@ -14528,7 +14529,7 @@
           "notConfiguredOnHostHelpNoName": "在下方保存 DeepSeek API 密钥，或在远程服务器上设置 DEEPSEEK_API_KEY",
           "refreshBalance": "刷新余额",
           "hostOnly": "请在运行 Orca 的电脑上的桌面应用中更改 DeepSeek API 密钥",
-          "keyTitle": "API 密钥",
+          "keyTitle": "API 密钥 · 仅查额度",
           "saved": "已保存",
           "notSaved": "未保存",
           "keyPlaceholder": "粘贴你的 DeepSeek API 密钥（sk-...）",
@@ -25584,7 +25585,7 @@
       "apiKeySaveFailed": "Orca 无法保存密钥。请重试",
       "apiKeySaved": "密钥已加密保存在此主机上",
       "apiKeyFromEnvironment": "正在使用环境变量中的 GEMINI_API_KEY。如需改用其他密钥，请粘贴新密钥",
-      "apiKeyLabel": "Gemini API 密钥",
+      "apiKeyLabel": "Gemini API 密钥 · 直连认证",
       "apiKeyPlaceholder": "粘贴你的 API 密钥",
       "apiKeySave": "保存",
       "apiKeyReplace": "更换密钥",
@@ -25694,7 +25695,7 @@
         "keep": "保持不变",
         "restartOne": "重启会话",
         "title": "已切换到 {{account}}",
-        "dontAskAgainHint": "可在设置 → AI 服务商账户中关闭此选项",
+        "dontAskAgainHint": "可在设置 → AI 账户与渠道中关闭此选项",
         "listLabel": "待重启的 Claude 会话",
         "settingTitle": "Claude 在终端中运行期间切换账户时",
         "settingDescription": "空闲会话会自动在新账号上恢复。忙碌中的会话会继续运行并提供重启选项。",
@@ -31851,6 +31852,34 @@
     }
   },
   "agentChannels": {
+    "provider": {
+      "newOrigin": "切换到其他来源时，请新增渠道并单独保存密钥。",
+      "title": "供应商",
+      "add": "添加供应商",
+      "unknown": "未知",
+      "edit": "编辑供应商",
+      "switch": "切换以下代理的首选渠道？已锁定的会话保持原渠道。",
+      "prefer": "设为已启用代理的首选",
+      "balance": "可用额度",
+      "invalid": "请检查名称、HTTPS 或本机回环地址、密钥和 JSON 映射。不同来源必须单独提供密钥。",
+      "confirm": "确认修改以下渠道？公共密钥仅用于当前供应商中选择继承的渠道。",
+      "name": "供应商名称",
+      "secret": "公共密钥 · 留空保留原密钥",
+      "url": "继承公共地址",
+      "inherit": "使用公共密钥",
+      "own": "独立密钥 · 留空保留原密钥",
+      "map": "模型映射 · JSON",
+      "test": "测试模型",
+      "save": "保存供应商",
+      "cancel": "取消",
+      "example": "https://gateway.example.com",
+      "tokens": "令牌"
+    },
+    "agy": {
+      "active": "当前渠道：{{origin}}",
+      "disable": "恢复之前的登录方式",
+      "error": "无法恢复之前的登录方式。"
+    },
     "title": "自定义渠道",
     "description": "在模型菜单中选择「跟随首选渠道」，切换后从下一次请求生效。选择具体渠道会锁定当前对话。生成中的回复仍由原渠道完成。",
     "relay": {
@@ -31875,7 +31904,7 @@
       "label": "中转端口",
       "hint": "本机 127.0.0.1 上的端口。改端口前启动的代理仍使用旧地址"
     },
-    "add": "添加供应商",
+    "add": "添加单独渠道",
     "empty": "还没有渠道",
     "testAll": "全部测试",
     "resetStats": "重置统计",
@@ -31910,7 +31939,7 @@
       "name": "供应商名称",
       "namePlaceholder": "例如：我的中转",
       "baseUrl": "请求地址",
-      "apiKey": "API key",
+      "apiKey": "渠道 API 密钥",
       "keyKept": "已保存，留空则不修改",
       "keyHint": "加密保存在本机。代理只会拿到 Orca 本地中转的令牌",
       "authStyle": "认证字段",
@@ -31932,8 +31961,6 @@
       "website": "官网地址",
       "websitePlaceholder": "https://example.com（可选）",
       "getKey": "获取 API Key",
-      "showKey": "显示 Key",
-      "hideKey": "隐藏 Key",
       "authHint": "AUTH_TOKEN 以 Bearer 发给上游，API_KEY 以 x-api-key 发给上游；按供应商文档选择",
       "advanced": "高级设置"
     },
@@ -32003,6 +32030,11 @@
       "manage": "管理渠道…"
     },
     "hostUnavailable": "当前主机不可用。",
-    "loading": "正在加载自定义渠道…"
+    "loading": "正在加载自定义渠道…",
+    "destination": "前往「AI 账户与渠道」管理",
+    "accountsTab": "账户与用量",
+    "scope": "单独配置第三方请求地址、渠道密钥、模型映射和路由切换，不使用直连认证凭据。",
+    "restoreFirst": "当前使用旧渠道。请先在「自定义渠道」中恢复原登录，再修改直连认证。",
+    "oldAccounts": "AI 提供商账户"
   }
 }

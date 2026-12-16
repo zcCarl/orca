@@ -26,6 +26,8 @@ export type AcpStructuredSessionAdapterDeps = {
   atRestCommands?: StructuredAgentSessionAtRestCommands
   /** Sealed with the reservation's spawn token. */
   resolveLaunch: (input: {
+    channelSelection?: { model: string; useDefault: boolean }
+
     identity: AgentSessionJournalIdentity
     spawnToken: string
     /** Defaults to ask. */

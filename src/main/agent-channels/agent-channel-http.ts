@@ -27,6 +27,7 @@ export const REQUEST_HEADERS_NOT_FORWARDED = new Set([
   'content-length',
   'authorization',
   'x-api-key',
+  'x-goog-api-key',
   'accept-encoding',
   // Fetch-spec forbidden names; Chromium's net.fetch fails with ERR_INVALID_ARGUMENT on them.
   'accept-charset',
@@ -82,6 +83,10 @@ export function presentsRelayToken(req: IncomingMessage, token: string): boolean
   if (typeof apiKey === 'string') {
     presented.push(apiKey.trim())
   }
+  const google = req.headers['x-goog-api-key']
+  if (typeof google === 'string') {
+    presented.push(google.trim())
+  }
   const auth = req.headers.authorization
   if (typeof auth === 'string' && /^bearer\s+/i.test(auth)) {
     presented.push(auth.replace(/^bearer\s+/i, '').trim())
@@ -89,7 +94,14 @@ export function presentsRelayToken(req: IncomingMessage, token: string): boolean
   return presented.some((value) => safeEqual(value, token))
 }
 
-export function relayErrorBody(protocol: AgentChannelProtocol | null, message: string): string {
+export function relayErrorBody(
+  protocol: AgentChannelProtocol | null,
+  message: string,
+  code = 500
+): string {
+  if (protocol === 'gemini') {
+    return JSON.stringify({ error: { code, message } })
+  }
   return JSON.stringify(
     protocol === 'anthropic'
       ? { type: 'error', error: { type: 'api_error', message } }
@@ -204,9 +216,16 @@ export async function pipeUpstreamResponse(
 }
 
 export function agentChannelAuthHeaders(
-  channel: Pick<AgentChannel, 'authStyle' | 'protocol'>,
+  channel: Pick<AgentChannel, 'authStyle' | 'protocol' | 'baseUrl'>,
   key: string
 ): Record<string, string> {
+  if (channel.protocol === 'gemini') {
+    const headers: Record<string, string> = { 'x-goog-api-key': key }
+    if (new URL(channel.baseUrl).hostname !== 'generativelanguage.googleapis.com') {
+      headers.authorization = `Bearer ${key}`
+    }
+    return headers
+  }
   const style = channel.authStyle ?? defaultAgentChannelAuthStyle(channel.protocol)
   return {
     ...(style !== 'bearer' ? { 'x-api-key': key } : {}),

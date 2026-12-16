@@ -5467,6 +5467,7 @@
             "3bbf140864": "MiniMax 使用量",
             "remoteServerLabel": "リモートサーバー",
             "grokUsageMenu": "Grok の使用状況",
+            "usageHistoryAndLimits": "使用履歴と上限",
             "floatingTerminalNewActivity": "{{label}}、新規アクティビティ",
             "4fba7dc1e7": "残高 {{value0}}",
             "4025a6f62f": "無制限",

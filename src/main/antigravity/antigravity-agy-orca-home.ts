@@ -26,6 +26,7 @@ import { envHasGeminiApiKey } from './antigravity-chat-credential'
 import { copyAgyLoginIntoOrcaHome } from './agy-login-copy'
 import { shareAntigravityInstallationId } from './antigravity-installation-id'
 import {
+  agyHomeMayUseFileGateway,
   agyUserConfigPath,
   agyUserSettingsPath,
   classifyAgySettingsBytes
@@ -100,6 +101,16 @@ export async function prepareAntigravityOverrideAuth(
   auth: AntigravityChatAuthConfig,
   purpose: 'chat' | 'listing' = 'chat'
 ): Promise<void> {
+  if (
+    auth.method === 'gemini-api-key' &&
+    auth.channelUrl &&
+    (await agyHomeMayUseFileGateway(antigravityUserHome(env), env))
+  ) {
+    failListingBoundary(
+      purpose,
+      new Error('An existing agy gateway conflicts with the selected channel.')
+    )
+  }
   if (auth.method === 'gemini-api-key' && !envHasGeminiApiKey(env)) {
     throw refusal(await missingKey(), purpose)
   }
@@ -214,6 +225,14 @@ function orcaHomeAccount(folderName: string, role: 'chat' | 'naming' = 'chat'): 
       if (copied === 'pending') {
         const error = new Error('Antigravity is switching accounts; try again in a moment.')
         failListingBoundary(purpose, error)
+      }
+      if (auth.method === 'gemini-api-key' && auth.channelUrl) {
+        if (!copied || (await agyHomeMayUseFileGateway(user, env))) {
+          failListingBoundary(
+            purpose,
+            new Error('Cannot isolate the Antigravity channel from an existing login or gateway.')
+          )
+        }
       }
       // Non-Google listings must never proceed if a stale OAuth token copy could not be removed.
       if (!copied && purpose === 'listing' && !isGoogle(auth.method)) {

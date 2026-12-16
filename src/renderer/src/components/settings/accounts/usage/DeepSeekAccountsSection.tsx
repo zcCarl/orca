@@ -221,7 +221,10 @@ export function DeepSeekAccountsSection({
         ) : null}
 
         <SearchableSetting
-          title={t('auto.components.settings.DeepSeekAccountsSection.keyTitle', 'API key')}
+          title={t(
+            'auto.components.settings.DeepSeekAccountsSection.keyTitle',
+            'API key · usage only'
+          )}
           description={deepseekKeyDescription(host, t)}
           keywords={DEEPSEEK_ROW_SEARCH_KEYWORDS}
           className="space-y-2 py-3"
@@ -229,7 +232,10 @@ export function DeepSeekAccountsSection({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Label htmlFor="deepseek-api-key">
-                {t('auto.components.settings.DeepSeekAccountsSection.keyTitle', 'API key')}
+                {t(
+                  'auto.components.settings.DeepSeekAccountsSection.keyTitle',
+                  'API key · usage only'
+                )}
               </Label>
               {!detailsUnavailable ? (
                 <Badge variant={apiKeyConfigured ? 'secondary' : 'outline'}>

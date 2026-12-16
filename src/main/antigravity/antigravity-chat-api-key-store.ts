@@ -1,5 +1,6 @@
 // The Gemini API key a person pasted for Orca's Antigravity chat, sealed by the host's OS keyring.
 
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
@@ -9,28 +10,36 @@ import { ANTIGRAVITY_CHAT_HOME_FOLDER } from './antigravity-chat-home'
 
 const FILE = 'gemini-api-key.enc'
 
-const keyPath = (): string => join(getProfileUserDataPath(), ANTIGRAVITY_CHAT_HOME_FOLDER, FILE)
+function keyPath(channelUrl?: string): string {
+  const file = channelUrl
+    ? `channel-${createHash('sha256').update(channelUrl).digest('hex')}.enc`
+    : FILE
+  return join(getProfileUserDataPath(), ANTIGRAVITY_CHAT_HOME_FOLDER, file)
+}
 
 /** Existence only, so status reads never ask the keychain to decrypt. */
-export async function hasAntigravityChatApiKey(): Promise<boolean> {
-  return (await stat(keyPath()).catch(() => null)) !== null
+export async function hasAntigravityChatApiKey(channelUrl?: string): Promise<boolean> {
+  return (await stat(keyPath(channelUrl)).catch(() => null)) !== null
 }
 
 /** Null when none is saved or it no longer decrypts, so the environment's key can serve instead. */
-export async function readAntigravityChatApiKey(): Promise<string | null> {
-  const sealed = await readFile(keyPath(), 'utf8').catch(() => null)
+export async function readAntigravityChatApiKey(channelUrl?: string): Promise<string | null> {
+  const sealed = await readFile(keyPath(channelUrl), 'utf8').catch(() => null)
   if (!sealed) {
     return null
   }
   try {
     return getSecretStore().decryptString(Buffer.from(sealed, 'base64')).trim() || null
-  } catch (error) {
-    console.warn('[antigravity] saved Gemini API key could not be decrypted:', error)
+  } catch {
+    console.warn('[antigravity] saved Gemini API key could not be decrypted')
     return null
   }
 }
 
-export async function saveAntigravityChatApiKey(apiKey: string): Promise<void> {
+export async function saveAntigravityChatApiKey(
+  apiKey: string,
+  channelUrl?: string
+): Promise<void> {
   const trimmed = apiKey.trim()
   if (!trimmed) {
     throw new Error('Enter a Gemini API key.')
@@ -42,7 +51,7 @@ export async function saveAntigravityChatApiKey(apiKey: string): Promise<void> {
       "This host can't encrypt saved keys. Set GEMINI_API_KEY in your shell or in Antigravity's environment variables instead."
     )
   }
-  const path = keyPath()
+  const path = keyPath(channelUrl)
   await mkdir(dirname(path), { recursive: true, mode: 0o700 })
   await writeFileDurable(
     durableWriteTempPath(path),

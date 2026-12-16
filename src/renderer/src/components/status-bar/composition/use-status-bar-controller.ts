@@ -49,7 +49,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   )
   const statusBarUsageMode = normalizeStatusBarUsageMode(useAppStore((s) => s.statusBarUsageMode))
   const setStatusBarUsageMode = useAppStore((s) => s.setStatusBarUsageMode)
-  const [usageMenuOpen, setUsageMenuOpen] = useState(false)
+  const [usageMenuAnchor, setUsageMenuAnchor] = useState<'meters' | 'button' | null>(null)
   const usageMenuFocusHandoff = useStatusBarMenuFocusHandoff()
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const statusBarItems = useAppStore((s) => s.statusBarItems)
@@ -229,7 +229,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     if (!hostScope) {
       return
     }
-    setUsageMenuOpen(false)
+    setUsageMenuAnchor(null)
     openSettingsTarget({ pane: 'stats', repoId: null, hostScope })
     openSettingsPage()
   }
@@ -242,7 +242,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     if (provider && !sectionId && !remoteOwner) {
       return
     }
-    setUsageMenuOpen(false)
+    setUsageMenuAnchor(null)
     openSettingsTarget({
       pane: 'accounts',
       repoId: null,
@@ -253,12 +253,12 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   }
   const canSignInFromUsageRow = (provider: ProviderRateLimits['provider']): boolean =>
     hostScope !== null && usageRowSignInOpensSettings(provider, settings)
-  const handleUsageMenuOpenChange = (nextOpen: boolean): void => {
+  const handleUsageMenuOpenChange = (anchor: 'meters' | 'button', nextOpen: boolean): void => {
     if (nextOpen) {
       usageMenuFocusHandoff.reset()
       recordFeatureInteraction('usage-tracking')
     }
-    setUsageMenuOpen(nextOpen)
+    setUsageMenuAnchor((current) => (nextOpen ? anchor : current === anchor ? null : current))
   }
 
   return {
@@ -299,7 +299,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     statusBarUsageMode,
     toggleStatusBarItem,
     usageMenuFocusHandoff,
-    usageMenuOpen,
+    usageMenuAnchor,
     usagePercentageDisplay
   }
 }

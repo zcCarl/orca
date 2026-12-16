@@ -6261,6 +6261,7 @@
             "3bbf140864": "MiniMax-Nutzung",
             "remoteServerLabel": "Remote-Server",
             "grokUsageMenu": "Grok-Nutzung",
+            "usageHistoryAndLimits": "Nutzungsverlauf und Limits",
             "floatingTerminalNewActivity": "{{label}}, neue Aktivität",
             "4fba7dc1e7": "{{value0}} Guthaben",
             "codexSignInSuccess": "Bei Codex angemeldet",

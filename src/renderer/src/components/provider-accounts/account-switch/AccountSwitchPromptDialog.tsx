@@ -108,7 +108,7 @@ export default function AccountSwitchPromptDialog({
               <span className="block text-xs text-muted-foreground">
                 {t(
                   'accounts.claude.switchSessions.dontAskAgainHint',
-                  'You can turn this off in Settings → AI Provider Accounts.'
+                  'You can turn this off in Settings → AI accounts & channels.'
                 )}
               </span>
             </span>

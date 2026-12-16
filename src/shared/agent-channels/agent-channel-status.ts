@@ -73,7 +73,7 @@ export type AgentChannelEndpointProbe = {
 
 /** A channel being edited, for model listing before or after its key is saved. */
 export type AgentChannelModelQuery = {
-  protocol: 'anthropic' | 'openai'
+  protocol: AgentChannelProtocol
   baseUrl: string
   authStyle?: 'x-api-key' | 'bearer' | 'both'
   /** A key typed into the form; otherwise the saved key of channelId. */

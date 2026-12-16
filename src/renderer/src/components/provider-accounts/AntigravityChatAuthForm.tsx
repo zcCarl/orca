@@ -120,6 +120,8 @@ function AuthForm({
     }
   }, [])
   const [method, setMethod] = useState('oauth-personal')
+  const [channel, setChannel] = useState<AntigravityChatAuthConfig | null>(null)
+  const channelUrl = channel?.method === 'gemini-api-key' ? channel.channelUrl : undefined
   const [project, setProject] = useState('')
   const [location, setLocation] = useState('')
   const [pending, setPending] = useState(false)
@@ -144,6 +146,7 @@ function AuthForm({
         }
         setLoaded(true)
         if (!edited.current) {
+          setChannel(config)
           setMethod(config?.method ?? '')
           setProject(config?.gcpProject ?? '')
           setLocation(config?.gcpLocation ?? '')
@@ -187,6 +190,7 @@ function AuthForm({
   }, [supported, load])
   const draft = (nextMethod = method, nextProject = project, nextLocation = location) => ({
     method: nextMethod,
+    ...(nextMethod === 'gemini-api-key' && channelUrl ? channel : {}),
     ...(nextProject ? { gcpProject: nextProject } : {}),
     ...(nextLocation ? { gcpLocation: nextLocation } : {})
   })
@@ -200,7 +204,7 @@ function AuthForm({
   }
   // Incomplete Enterprise fields stay an unsaved draft so the host keeps its saved method.
   const valid = complete(draft())
-  const blocked = disabled || pending || preparing || !loaded || unavailable
+  const blocked = Boolean(channelUrl) || disabled || pending || preparing || !loaded || unavailable
   function save(value: unknown): Promise<boolean> {
     let config: AntigravityChatAuthConfig
     try {
@@ -229,6 +233,7 @@ function AuthForm({
         reads.current++
         edited.current = false
         setError(null)
+        setChannel(next)
         setMethod(next.method)
         setProject(next.gcpProject ?? '')
         setLocation(next.gcpLocation ?? '')
@@ -258,7 +263,7 @@ function AuthForm({
     return result
   }
   function start(): void {
-    if (starting.current || disabled || (!loaded && !unavailable)) {
+    if (starting.current || channelUrl || disabled || (!loaded && !unavailable)) {
       return
     }
     starting.current = true
@@ -266,7 +271,11 @@ function AuthForm({
     const prepare = async () => {
       if (unavailable) {
         const config = await load()
-        if (!config || !mounted.current) {
+        if (
+          !config ||
+          (config.method === 'gemini-api-key' && config.channelUrl) ||
+          !mounted.current
+        ) {
           return false
         }
         return save(edited.current ? draft() : config)
@@ -295,6 +304,7 @@ function AuthForm({
   const usesGcp = method === 'oauth-business' || method === 'agent-platform'
   const keyMissing =
     method === 'gemini-api-key' &&
+    !channelUrl &&
     keyStatus !== null &&
     !keyStatus.saved &&
     !keyStatus.inEnvironment
@@ -350,7 +360,15 @@ function AuthForm({
                 onCommit={commitText}
               />
             )}
-            {method === 'gemini-api-key' && keyAndAdc && (
+            {method === 'gemini-api-key' && channelUrl && (
+              <p className="break-all text-sm text-muted-foreground">
+                {t(
+                  'agentChannels.restoreFirst',
+                  'Restore your previous sign-in under Custom channels before changing direct authentication.'
+                )}
+              </p>
+            )}
+            {method === 'gemini-api-key' && !channelUrl && keyAndAdc && (
               <AntigravityChatApiKeyField
                 owner={owner}
                 disabled={blocked}
@@ -362,7 +380,12 @@ function AuthForm({
       {children({
         alert: error && !active ? error.message : (signInError ?? null),
         recovering: unavailable,
-        disabled: disabled || preparing || (!unavailable && (!loaded || !valid)) || keyMissing,
+        disabled:
+          Boolean(channelUrl) ||
+          disabled ||
+          preparing ||
+          (!unavailable && (!loaded || !valid)) ||
+          keyMissing,
         start,
         method: unavailable || !loaded ? null : methodName,
         pickedMethod: method,

@@ -6800,6 +6800,7 @@
             "3bbf140864": "Использование MiniMax",
             "remoteServerLabel": "Удалённый сервер",
             "grokUsageMenu": "Использование Grok",
+            "usageHistoryAndLimits": "История использования и лимиты",
             "floatingTerminalNewActivity": "{{label}}, новая активность",
             "4fba7dc1e7": "баланс {{value0}}",
             "4025a6f62f": "Без ограничений",

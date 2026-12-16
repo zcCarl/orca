@@ -5502,6 +5502,7 @@
             "3bbf140864": "MiniMax 사용량",
             "remoteServerLabel": "원격 서버",
             "grokUsageMenu": "Grok 사용량",
+            "usageHistoryAndLimits": "사용 기록 및 한도",
             "floatingTerminalNewActivity": "{{label}}, 새 활동",
             "4fba7dc1e7": "잔액 {{value0}}",
             "4025a6f62f": "무제한",

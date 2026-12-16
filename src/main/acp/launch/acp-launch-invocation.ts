@@ -26,6 +26,7 @@ export type AcpLaunchInvocationDeps = {
   /** Resolves relative PATH entries against the launch directory. */
   resolveWorkingDirectory?: () => Promise<string> | string
   /** The chat launching: one whose agent the terminal host kept reattaches without its program. */
+  selectedChannelModel?: string
   chat?: string
 } & Pick<
   AcpStructuredLaunchPartDeps,

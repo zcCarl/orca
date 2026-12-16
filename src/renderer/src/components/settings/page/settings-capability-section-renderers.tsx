@@ -1,4 +1,6 @@
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { HostAgentChannelsSection } from '../agents/channels/HostAgentChannelsSection'
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
@@ -100,46 +102,77 @@ export function renderAccountsSettingsSection(
   return (
     <SettingsSection
       id="accounts"
-      title={t('auto.components.settings.Settings.4198aae333', 'AI provider accounts')}
+      title={t('auto.components.settings.Settings.4198aae333', 'AI accounts & channels')}
       description={t(
         'auto.components.settings.Settings.21f09426ea',
-        'Optional. Orca works with your existing provider logins; add accounts only if you want Orca to help switch between them.'
+        'Sign in, switch accounts and check plan usage. Usage-only credentials are never used to route requests.'
       )}
       searchEntries={navigation.getSectionSearchEntries('accounts')}
     >
       {!view.isSectionMounted('accounts') ? null : !model.settingsHostScope.available ? (
         <SettingsHostScopeUnavailableNotice />
-      ) : wslHostDistro ? (
-        // A WSL host's orcad has no account services; this desktop owns its distro's accounts.
-        <AccountsPane
-          key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
-          nativeAccounts={model.nativeAccounts}
-          onAccountLocationChange={model.releaseNativeAccounts}
-          settings={model.settings}
-          updateSettings={model.updateSettings}
-          updateSettingsOrThrow={model.updateSettingsOrThrow}
-          hostScope={LOCAL_SETTINGS_HOST_SCOPE}
-          wslHostDistro={wslHostDistro}
-          wslSupportedPlatform={terminal.localWslSupportedPlatform}
-          wslAvailable={terminal.localWindowsRuntimeCapabilities.wslAvailable}
-          wslDistros={terminal.localWindowsRuntimeCapabilities.wslDistros}
-          wslCapabilitiesLoading={terminal.localWindowsRuntimeCapabilities.isLoading}
-        />
       ) : (
-        <AccountsPane
-          key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
-          nativeAccounts={model.nativeAccounts}
-          onAccountLocationChange={model.releaseNativeAccounts}
-          settings={model.settings}
-          updateSettings={model.updateSettings}
-          updateSettingsOrThrow={model.updateSettingsOrThrow}
-          hostScope={model.settingsHostScope}
-          wslSupportedPlatform={terminal.runtimeWslSupportedPlatform}
-          wslAvailable={terminal.windowsTerminalCapabilities.wslAvailable}
-          wslDistros={terminal.windowsTerminalCapabilities.wslDistros}
-          wslCapabilitiesLoading={terminal.windowsTerminalCapabilities.isLoading}
-          accountOwnerPlatform={terminal.windowsTerminalCapabilities.hostPlatform}
-        />
+        <Tabs
+          value={model.showChannels ? 'channels' : 'accounts'}
+          onValueChange={(value) => model.setShowChannels(value === 'channels')}
+          className="min-w-0"
+        >
+          <TabsList className="max-w-full group-data-[orientation=horizontal]/tabs:h-auto">
+            <TabsTrigger className="whitespace-normal" value="accounts">
+              {t('agentChannels.accountsTab', 'Accounts & usage')}
+            </TabsTrigger>
+            <TabsTrigger className="whitespace-normal" value="channels">
+              {t('agentChannels.title', 'Custom channels')}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="accounts" className="min-w-0">
+            <div id="accounts-usage">
+              {wslHostDistro ? (
+                // A WSL host's orcad has no account services; this desktop owns its distro's accounts.
+                <AccountsPane
+                  key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
+                  nativeAccounts={model.nativeAccounts}
+                  onAccountLocationChange={model.releaseNativeAccounts}
+                  settings={model.settings}
+                  updateSettings={model.updateSettings}
+                  updateSettingsOrThrow={model.updateSettingsOrThrow}
+                  hostScope={LOCAL_SETTINGS_HOST_SCOPE}
+                  wslHostDistro={wslHostDistro}
+                  wslSupportedPlatform={terminal.localWslSupportedPlatform}
+                  wslAvailable={terminal.localWindowsRuntimeCapabilities.wslAvailable}
+                  wslDistros={terminal.localWindowsRuntimeCapabilities.wslDistros}
+                  wslCapabilitiesLoading={terminal.localWindowsRuntimeCapabilities.isLoading}
+                />
+              ) : (
+                <AccountsPane
+                  key={wslHostDistro ?? getProviderAccountsOwnerKey(model.settingsHostScope.target)}
+                  nativeAccounts={model.nativeAccounts}
+                  onAccountLocationChange={model.releaseNativeAccounts}
+                  settings={model.settings}
+                  updateSettings={model.updateSettings}
+                  updateSettingsOrThrow={model.updateSettingsOrThrow}
+                  hostScope={model.settingsHostScope}
+                  wslSupportedPlatform={terminal.runtimeWslSupportedPlatform}
+                  wslAvailable={terminal.windowsTerminalCapabilities.wslAvailable}
+                  wslDistros={terminal.windowsTerminalCapabilities.wslDistros}
+                  wslCapabilitiesLoading={terminal.windowsTerminalCapabilities.isLoading}
+                  accountOwnerPlatform={terminal.windowsTerminalCapabilities.hostPlatform}
+                />
+              )}
+            </div>
+          </TabsContent>
+          <TabsContent value="channels" className="min-w-0">
+            <div id="agent-channels" className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  'agentChannels.scope',
+                  'Set third-party URLs, channel keys, model mappings and routing separately from direct sign-in.'
+                )}
+              </p>
+              <HostAgentChannelsSection hostScope={model.settingsHostScope} />
+            </div>
+          </TabsContent>
+        </Tabs>
       )}
     </SettingsSection>
   )

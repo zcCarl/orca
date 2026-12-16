@@ -34,7 +34,8 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
-import { HostAgentChannelsSection } from './channels/HostAgentChannelsSection'
+import { openAgentChannelSettings } from '@/components/provider-accounts/open-antigravity-sign-in-settings'
+import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 
 type AgentSettingProps = {
   settings: GlobalSettings
@@ -122,7 +123,13 @@ export function AgentsPane({
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
       </SettingsGroup>
-      <HostAgentChannelsSection hostScope={hostScope} />
+      <SettingsGroup>
+        <SettingsNavigationRow
+          title={t('agentChannels.title', 'Custom channels')}
+          description={t('agentChannels.destination', 'Manage in AI accounts & channels')}
+          onClick={() => openAgentChannelSettings(hostScope.target)}
+        />
+      </SettingsGroup>
       <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
     </div>
   )

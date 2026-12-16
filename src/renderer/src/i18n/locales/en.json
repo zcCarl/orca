@@ -2409,7 +2409,7 @@
     },
     "navigation": {
       "accounts": {
-        "description": "Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, and Grok."
+        "description": "Sign in, switch accounts and check plan usage. Usage-only credentials are never used to route requests."
       }
     },
     "mcpServers": {
@@ -4333,7 +4333,7 @@
         "cd50cec5d7": "Coordinate multiple coding agents through Orca.",
         "58a868e8e4": "Orchestration",
         "7c79d3b7bf": "Optional",
-        "f70ac54d38": "AI Provider Accounts",
+        "f70ac54d38": "AI accounts & channels",
         "4121f7a0a2": "Manage AI agents, set a default, and customize commands.",
         "b49abbd2f7": "Agents",
         "dev": "Dev Tools",
@@ -6931,6 +6931,7 @@
             "3bbf140864": "MiniMax Usage",
             "remoteServerLabel": "Remote server",
             "grokUsageMenu": "Grok Usage",
+            "usageHistoryAndLimits": "Usage history and limits",
             "floatingTerminalNewActivity": "{{label}}, new activity",
             "4fba7dc1e7": "{{value0}} bal",
             "4025a6f62f": "Unlimited",
@@ -10030,7 +10031,7 @@
           "4d2c7b9e83": "MiniMax API key saved.",
           "f8a4b9d210": "MiniMax endpoint",
           "0b3a9f6c2e": "Pick the host that matches your account. Both overseas (platform.minimax.io) and China (platform.minimaxi.com) accept either a session cookie or an API key.",
-          "83b6a1f7c4": "MiniMax API key",
+          "83b6a1f7c4": "MiniMax API key · usage only",
           "4f2c8a7e1b": "Paste your MiniMax API key",
           "a7b1e3c5d2": "Forget key",
           "usageTracking": "Configure MiniMax usage tracking for your account.",
@@ -10046,12 +10047,12 @@
           "opencodeGo": {
             "apiKey": {
               "description": "Optional override. Orca otherwise uses the key OpenCode saved when you ran /connect, then OPENCODE_API_KEY.",
-              "label": "OpenCode Go API key",
+              "label": "OpenCode Go API key · usage only",
               "placeholder": "Leave blank to use the key saved by /connect or OPENCODE_API_KEY",
               "help": "Used for OpenCode Go usage in the status bar. The session cookie below is only needed for legacy console (OpenCode Black) accounts.",
               "checking": "Checking…",
               "unavailable": "Status unavailable",
-              "9447604f08": "OpenCode Go API key"
+              "9447604f08": "OpenCode Go API key · usage only"
             }
           },
           "remoteScopeLocalAccountsKeptHostPicker": "Accounts managed on this desktop are unchanged. Choose this computer in the Host menu at the top of Settings to view them.",
@@ -11407,7 +11408,7 @@
           "7118953f14": "Enable agents to control any app on your computer.",
           "475980f53d": "Coordinate multiple coding agents through Orca.",
           "00c3a7950d": "Orchestration",
-          "21f09426ea": "Optional. Orca works with your existing provider logins; add accounts only if you want Orca to help switch between them.",
+          "21f09426ea": "Sign in, switch accounts and check plan usage. Usage-only credentials are never used to route requests.",
           "ec1ba547f7": "Manage AI agents, set a default, and customize commands.",
           "8afa676615": "Agents",
           "c7ad095d96": "Loading settings...",
@@ -11433,7 +11434,7 @@
           "022effa46f": "Remote Orca servers",
           "d09b9d8f00": "Git & source control",
           "3eac6fb97f": "Dev tools",
-          "4198aae333": "AI provider accounts",
+          "4198aae333": "AI accounts & channels",
           "3f3e11cb5d": "Computer use",
           "084f34826d": "Stats & usage",
           "742ca66ea6": "Privacy & telemetry",
@@ -15324,7 +15325,7 @@
           "refreshUsage": "Refresh usage",
           "siteTitle": "Plan site",
           "siteDescription": "Pick the console your Coding Plan belongs to: Z.AI for the international site, Zhipu BigModel for the mainland site.",
-          "keyTitle": "API key",
+          "keyTitle": "API key · usage only",
           "keyDescription": "Paste the API key from the selected console’s API Keys page. Stored locally, encrypted when the OS supports it, and sent only to that site for usage refreshes.",
           "saved": "Saved",
           "notSaved": "Not saved",
@@ -16200,7 +16201,7 @@
           "notConfiguredOnHostHelpNoName": "Save a DeepSeek API key below, or set DEEPSEEK_API_KEY on the remote server.",
           "refreshBalance": "Refresh balance",
           "hostOnly": "Change the DeepSeek API key in the desktop app on the computer running Orca.",
-          "keyTitle": "API key",
+          "keyTitle": "API key · usage only",
           "saved": "Saved",
           "notSaved": "Not saved",
           "keyPlaceholder": "Paste your DeepSeek API key (sk-...)",
@@ -27359,7 +27360,7 @@
       "apiKeySaveFailed": "Orca couldn't save the key. Try again.",
       "apiKeySaved": "Key saved on this host, encrypted.",
       "apiKeyFromEnvironment": "Using GEMINI_API_KEY from your environment. Paste a key to use a different one.",
-      "apiKeyLabel": "Gemini API key",
+      "apiKeyLabel": "Gemini API key · direct access",
       "apiKeyPlaceholder": "Paste your API key",
       "apiKeySave": "Save",
       "apiKeyReplace": "Replace key",
@@ -27466,7 +27467,7 @@
       "switchSessions": {
         "title": "Switched to {{account}}",
         "dontAskAgain": "Don't ask again (restart automatically)",
-        "dontAskAgainHint": "You can turn this off in Settings → AI Provider Accounts.",
+        "dontAskAgainHint": "You can turn this off in Settings → AI accounts & channels.",
         "keep": "Keep as is",
         "restartOne": "Restart session",
         "listLabel": "Claude sessions to restart",
@@ -34051,13 +34052,41 @@
     }
   },
   "agentChannels": {
+    "provider": {
+      "newOrigin": "Add a new channel to use a different origin.",
+      "title": "Providers",
+      "add": "Add provider",
+      "unknown": "Unknown",
+      "edit": "Edit provider",
+      "switch": "Change preferred routes for these agents? Locked chats stay on their current channels.",
+      "prefer": "Prefer for enabled agents",
+      "balance": "Remaining",
+      "invalid": "Check the provider name, HTTPS or loopback URL, keys and JSON model mappings. A different origin requires its own key.",
+      "confirm": "Save changes to the following routes? Shared credentials apply only to the selected provider.",
+      "name": "Provider name",
+      "secret": "Shared key · blank keeps saved key",
+      "url": "Inherit provider URL",
+      "inherit": "Use shared key",
+      "own": "Separate key · blank keeps saved key",
+      "map": "Model map · JSON",
+      "test": "Test model",
+      "save": "Save provider",
+      "cancel": "Cancel",
+      "example": "https://gateway.example.com",
+      "tokens": "tokens"
+    },
+    "agy": {
+      "active": "Active channel: {{origin}}",
+      "disable": "Restore previous sign-in",
+      "error": "Could not restore sign-in."
+    },
     "editor": {
       "invalidUrl": "Enter a valid http(s) base URL",
       "keyRequired": "Enter the API key for this channel",
       "name": "Provider name",
       "namePlaceholder": "e.g. My relay",
       "baseUrl": "Request URL",
-      "apiKey": "API key",
+      "apiKey": "Channel API key",
       "keyKept": "Saved. Leave empty to keep it",
       "keyPlaceholder": "sk-...",
       "keyHint": "Stored encrypted on this computer. Agents only ever see Orca’s local relay token.",
@@ -34071,8 +34100,6 @@
       "modelMapPlaceholder": "claude-sonnet-4-5=relay-sonnet\n*=default-model",
       "cancel": "Cancel",
       "save": "Save",
-      "hideKey": "Hide key",
-      "showKey": "Show key",
       "getKey": "Get API key",
       "nameRequired": "Enter a provider name",
       "notes": "Notes",
@@ -34203,6 +34230,11 @@
       "manage": "Manage channels…"
     },
     "hostUnavailable": "This host is unavailable.",
-    "loading": "Loading custom channels…"
+    "loading": "Loading custom channels…",
+    "destination": "Manage in AI accounts & channels",
+    "accountsTab": "Accounts & usage",
+    "scope": "Set third-party URLs, channel keys, model mappings and routing separately from direct sign-in.",
+    "restoreFirst": "Restore your previous sign-in under Custom channels before changing direct authentication.",
+    "oldAccounts": "AI Provider Accounts"
   }
 }

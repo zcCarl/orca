@@ -6270,6 +6270,7 @@
             "3bbf140864": "MiniMax Kullanımı",
             "remoteServerLabel": "Uzak sunucu",
             "grokUsageMenu": "Grok Kullanımı",
+            "usageHistoryAndLimits": "Kullanım geçmişi ve limitler",
             "floatingTerminalNewActivity": "{{label}}, yeni etkinlik",
             "4fba7dc1e7": "{{value0}} bakiye",
             "4025a6f62f": "Sınırsız",

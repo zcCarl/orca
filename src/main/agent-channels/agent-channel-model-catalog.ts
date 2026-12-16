@@ -1,3 +1,4 @@
+import { channelKeyId } from '../../shared/agent-channels/channel-provider'
 import { createHash } from 'node:crypto'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
 import {
@@ -28,7 +29,7 @@ async function channelListing(channel: AgentChannel, signal?: AbortSignal) {
     ...Object.values(channel.modelMap ?? {}),
     ...Object.keys(channel.modelMap ?? {}).filter((id) => id !== '*')
   ]
-  const key = await readAgentChannelKey(channel.id)
+  const key = await readAgentChannelKey(channelKeyId(channel))
   let listed = new Map<string, Record<string, unknown>>()
   try {
     if (!key) {
@@ -37,7 +38,7 @@ async function channelListing(channel: AgentChannel, signal?: AbortSignal) {
     listed = await readAgentChannelModelRows(channel, key, fetchAgentChannel, signal)
   } catch (error) {
     signal?.throwIfAborted()
-    if (!declared.length) {
+    if (!declared.length && channel.protocol !== 'gemini') {
       throw error
     }
   }
@@ -49,6 +50,17 @@ function channelModels(
   { ids, channel, listed }: Awaited<ReturnType<typeof channelListing>>,
   official: readonly AgentSessionModelOption[]
 ): AgentSessionModelOption[] {
+  if (channel.protocol === 'gemini' && official.length) {
+    return official.map((row) => ({
+      ...row,
+      id: agentChannelModelId(channel.id, row.id),
+      ...(row.resolvedModel
+        ? { resolvedModel: agentChannelModelId(channel.id, row.resolvedModel) }
+        : {}),
+      channel: { id: channel.id, name: channel.name },
+      isDefault: false
+    }))
+  }
   return ids.map((id) => ({
     id: agentChannelModelId(channel.id, id),
     label: id,
@@ -63,13 +75,15 @@ export function withAgentChannelCatalog(
   original: AgentModelCatalogProbe,
   settings: () => AgentChannelSettings
 ): AgentModelCatalogProbe {
-  if (agent !== 'codex' && agent !== 'claude') {
+  if (agent !== 'codex' && agent !== 'claude' && agent !== 'antigravity') {
     return original
   }
   const channels = () =>
     (settings().agentChannels ?? []).filter(
       (channel) =>
-        channel.enabled && channel.protocol === (agent === 'claude' ? 'anthropic' : 'openai')
+        channel.enabled &&
+        channel.protocol ===
+          (agent === 'claude' ? 'anthropic' : agent === 'antigravity' ? 'gemini' : 'openai')
     )
   const aggregate = async (
     official: () => Promise<AgentModelCatalogSuccess>,
@@ -122,11 +136,17 @@ export function withAgentChannelCatalog(
       }
       models.unshift(...routed.values())
     }
-    const defaultModel = active?.models?.main
-      ? agentChannelModelId(PREFERRED_CHANNEL, active.models.main)
-      : base?.configured?.model
-        ? agentChannelModelId(null, base.configured.model)
+    const preferredNative =
+      agent === 'antigravity' && active
+        ? (base?.configured?.model ?? base?.models.find((row) => row.isDefault)?.id)
         : undefined
+    const defaultModel = preferredNative
+      ? agentChannelModelId(PREFERRED_CHANNEL, preferredNative)
+      : active?.models?.main
+        ? agentChannelModelId(PREFERRED_CHANNEL, active.models.main)
+        : base?.configured?.model
+          ? agentChannelModelId(null, base.configured.model)
+          : undefined
     return {
       ...base,
       models: models.map((model) => ({
@@ -157,7 +177,9 @@ export function withAgentChannelCatalog(
       (error: unknown) => ({ error })
     )
     const snapshot = settings()
-    const keys = await Promise.all(channels().map((channel) => readAgentChannelKey(channel.id)))
+    const keys = await Promise.all(
+      channels().map((channel) => readAgentChannelKey(channelKeyId(channel)))
+    )
     const identity = {
       official: 'value' in resolved ? resolved.value.identity : null,
       channelModelVersion: 3,

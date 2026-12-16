@@ -5,6 +5,7 @@ import type { AgentChannelSettings } from '../../../../../../shared/agent-channe
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import { AntigravityChannelSettings } from '../../../provider-accounts/AntigravityChannelSettings'
 import { AgentChannelsSection } from './AgentChannelsSection'
 import { AgentChannelsApiContext, createHostAgentChannelsApi } from './agent-channels-api'
 
@@ -73,6 +74,7 @@ export function HostAgentChannelsSection({ hostScope }: { hostScope: SettingsHos
   }
   return (
     <AgentChannelsApiContext value={api}>
+      <AntigravityChannelSettings key={`${owner}legacy`} owner={target} />
       <AgentChannelsSection
         key={owner}
         settings={loaded.settings}

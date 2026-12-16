@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import type { AntigravityChatAuthConfig } from '../../agent-accounts/antigravity/antigravity-chat-auth-config'
+import {
+  validAgyChannelUrl,
+  type AntigravityChatAuthConfig
+} from '../../agent-accounts/antigravity/antigravity-chat-auth-config'
 
 export const AntigravityAccountTargetParams = lazyZodSchema(() =>
   z
@@ -90,6 +93,7 @@ export const AntigravityChatSignInCompleteParams = lazyZodSchema(() =>
 
 export const AntigravityChatApiKeySaveParams = lazyZodSchema(() =>
   z.strictObject({
+    channelUrl: z.string().max(512).refine(validAgyChannelUrl).optional(),
     apiKey: z.string().trim().min(1).max(512)
   })
 )
@@ -99,6 +103,7 @@ export type AntigravityChatApiKeyStatus = { saved: boolean; inEnvironment: boole
 
 /** Credentials the host's Antigravity chat could use, as flags and labels; never a secret. */
 export type AntigravityChatAuthDetection = {
+  channelUrl?: string
   /** The saved sign-in method; null while it is malformed or being saved. */
   method: AntigravityChatAuthConfig['method'] | null
   /** Saved Google sign-ins of Orca's managed server, one per Google method. */

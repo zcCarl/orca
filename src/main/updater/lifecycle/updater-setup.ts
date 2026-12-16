@@ -1,3 +1,4 @@
+import { canSelfUpdate } from './updater-local-build'
 import { privateOrigins } from '../../../shared/private-cloud/instance'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
@@ -198,7 +199,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       })
     }
 
-    if (!app.isPackaged) {
+    if (!canSelfUpdate()) {
       return
     }
 

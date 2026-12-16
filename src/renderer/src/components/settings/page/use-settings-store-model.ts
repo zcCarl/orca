@@ -165,6 +165,7 @@ export function useSettingsStoreModel() {
     [fontSuggestions]
   )
   const [activeSectionId, setActiveSectionId] = useState('general')
+  const [showChannels, setShowChannels] = useState(false)
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
   const [projectSubPage, setProjectSubPage] = useState<ProjectSettingsSubpage | null>(null)
@@ -218,6 +219,8 @@ export function useSettingsStoreModel() {
 
   return {
     hookSettingsGroups,
+    showChannels,
+    setShowChannels,
     generalSubPage,
     setGeneralSubPage,
     mcpServerSubPage,

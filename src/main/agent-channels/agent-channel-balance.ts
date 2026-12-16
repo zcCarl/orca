@@ -178,6 +178,7 @@ class MissingRoute extends Error {}
 
 async function readJson(query: Query, key: string, fetch: FetchLike): Promise<unknown> {
   const response = await fetch(query.url, {
+    redirect: 'error',
     method: 'GET',
     headers: {
       authorization: query.auth === 'raw' ? key : `Bearer ${key}`,

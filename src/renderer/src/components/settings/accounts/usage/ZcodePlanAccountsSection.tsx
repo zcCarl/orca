@@ -279,7 +279,10 @@ export function ZcodePlanAccountsSection({
         </SearchableSetting>
 
         <SearchableSetting
-          title={t('auto.components.settings.ZcodePlanAccountsSection.keyTitle', 'API key')}
+          title={t(
+            'auto.components.settings.ZcodePlanAccountsSection.keyTitle',
+            'API key · usage only'
+          )}
           description={zcodePlanKeyDescription(host, t)}
           keywords={SEARCH_KEYWORDS}
           className="space-y-2 py-3"
@@ -287,7 +290,10 @@ export function ZcodePlanAccountsSection({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Label htmlFor="zcode-plan-api-key">
-                {t('auto.components.settings.ZcodePlanAccountsSection.keyTitle', 'API key')}
+                {t(
+                  'auto.components.settings.ZcodePlanAccountsSection.keyTitle',
+                  'API key · usage only'
+                )}
               </Label>
               {!detailsUnavailable ? (
                 <Badge variant={apiKeyConfigured ? 'secondary' : 'outline'}>

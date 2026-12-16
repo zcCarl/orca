@@ -5582,6 +5582,7 @@
             "3bbf140864": "Uso de MiniMax",
             "remoteServerLabel": "Servidor remoto",
             "grokUsageMenu": "Uso de Grok",
+            "usageHistoryAndLimits": "Historial de uso y límites",
             "floatingTerminalNewActivity": "{{label}}, nueva actividad",
             "4fba7dc1e7": "saldo {{value0}}",
             "codexSignInSuccess": "Sesión iniciada en Codex",

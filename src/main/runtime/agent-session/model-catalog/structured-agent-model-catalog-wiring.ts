@@ -63,7 +63,7 @@ export function registeredModelCatalogDiscovery(
         ? agentChannelModelId(null, 'default')
         : undefined
     const discovery = registration.modelCatalog(
-      agent === 'codex' || agent === 'claude'
+      agent === 'codex' || agent === 'claude' || agent === 'antigravity'
         ? {
             ...context,
             deps: {

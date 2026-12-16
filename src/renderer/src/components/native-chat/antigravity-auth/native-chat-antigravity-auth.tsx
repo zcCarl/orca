@@ -32,7 +32,10 @@ import {
   subscribeAntigravityChatSignIns
 } from '@/runtime/provider-accounts/sign-in/antigravity-chat-sign-in-status'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
-import { openAntigravitySignInSettings } from '@/components/provider-accounts/open-antigravity-sign-in-settings'
+import {
+  openAntigravitySignInSettings,
+  openAgentChannelSettings
+} from '@/components/provider-accounts/open-antigravity-sign-in-settings'
 import { useAntigravityChatSignIn } from '@/components/provider-accounts/use-antigravity-chat-sign-in'
 import { antigravityChatAuthMethodLabel } from '@/components/provider-accounts/AntigravityChatAuthMethodItems'
 import { isAntigravityGoogleMethod } from '@/components/provider-accounts/antigravity-chat-runtime-sign-in-policy'
@@ -91,6 +94,10 @@ async function applyAntigravityChatAuthMethod(
     // Keep a saved project and location across switches, as detection does; Enterprise's
     // project is its license's, not one gcloud should use.
     const current = await callAntigravityChatAuthConfig(target)
+    if (current?.method === 'gemini-api-key' && current.channelUrl) {
+      openAgentChannelSettings(target)
+      return
+    }
     const saved = current?.method === 'oauth-business' ? null : current
     await callAntigravityChatAuthConfig(target, {
       method,

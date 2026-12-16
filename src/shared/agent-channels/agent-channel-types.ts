@@ -4,14 +4,19 @@ import {
   parseAgentChannelModelId
 } from './agent-channel-model-selection'
 
-export type AgentChannelProtocol = 'anthropic' | 'openai'
+export type AgentChannelProtocol = 'anthropic' | 'openai' | 'gemini'
 export type AgentChannelAuthStyle = 'x-api-key' | 'bearer' | 'both'
 export type AgentChannelRelayMode = 'failover' | 'manual'
 
-export const AGENT_CHANNEL_PROTOCOLS: readonly AgentChannelProtocol[] = ['anthropic', 'openai']
+export const AGENT_CHANNEL_PROTOCOLS: readonly AgentChannelProtocol[] = [
+  'anthropic',
+  'openai',
+  'gemini'
+]
 
 /** A saved upstream; its API key lives in the encrypted channel key file, never in settings. */
 export type AgentChannel = {
+  provider?: { id: string; baseUrl: string; revision: string; override?: string; ownUrl?: boolean }
   id: string
   name: string
   protocol: AgentChannelProtocol
@@ -58,7 +63,8 @@ export const DEFAULT_AGENT_CHANNEL_COOLDOWN_SECONDS = 60
 /** Agents the relay can front, and the protocol each speaks. */
 const AGENT_CHANNEL_AGENT_PROTOCOL: Readonly<Record<string, AgentChannelProtocol>> = {
   claude: 'anthropic',
-  codex: 'openai'
+  codex: 'openai',
+  antigravity: 'gemini'
 }
 
 export type AgentChannelSettings = {
@@ -72,7 +78,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function isAgentChannelProtocol(value: unknown): value is AgentChannelProtocol {
-  return value === 'anthropic' || value === 'openai'
+  return value === 'anthropic' || value === 'openai' || value === 'gemini'
 }
 
 export function defaultAgentChannelAuthStyle(
@@ -126,6 +132,20 @@ function normalizeChannel(item: Record<string, unknown>): AgentChannel | null {
   const iconColor = /^#[0-9a-f]{6}$/i.test(text(item.iconColor)) ? text(item.iconColor) : ''
   return {
     id,
+    ...(isRecord(item.provider) &&
+    text(item.provider.id) &&
+    text(item.provider.revision) &&
+    normalizeAgentChannelBaseUrl(item.provider.baseUrl)
+      ? {
+          provider: {
+            id: text(item.provider.id),
+            baseUrl: text(item.provider.baseUrl),
+            revision: text(item.provider.revision),
+            ...(text(item.provider.override) ? { override: text(item.provider.override) } : {}),
+            ...(item.provider.ownUrl === true ? { ownUrl: true } : {})
+          }
+        }
+      : {}),
     name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : baseUrl,
     protocol: item.protocol,
     baseUrl,
@@ -234,6 +254,9 @@ export function agentChannelRelayEnv(
     selected?.channelId && selected.channelId !== PREFERRED_CHANNEL
       ? `/channel/${encodeURIComponent(selected.channelId)}`
       : ''
+  if (protocol === 'gemini') {
+    return { GOOGLE_GEMINI_BASE_URL: `${origin}/gemini${route}`, GEMINI_API_KEY: relay.token }
+  }
   return protocol === 'anthropic'
     ? {
         ANTHROPIC_BASE_URL: `${origin}/anthropic${route}`,
@@ -268,6 +291,9 @@ export function orderAgentChannelCandidates(
 /** Upstream URL for a relay path; tolerates base URLs that already end in /v1. */
 export function agentChannelUpstreamUrl(baseUrl: string, path: string): string {
   const base = baseUrl.replace(/\/+$/, '')
+  if (path.startsWith('/v1beta/')) {
+    return base.replace(/\/v1(?:beta)?$/i, '') + path
+  }
   const rest = path.startsWith('/') ? path : `/${path}`
   if (/\/v1$/i.test(base) && /^\/v1(\/|$|\?)/i.test(rest)) {
     return `${base}${rest.slice(3)}`
@@ -288,7 +314,10 @@ export function mapAgentChannelModel(
   model: string,
   channel: Pick<AgentChannel, 'modelMap' | 'models'>
 ): string {
-  const mapped = channel.modelMap?.[model] ?? channel.modelMap?.['*']
+  const mapped =
+    channel.modelMap && Object.hasOwn(channel.modelMap, model)
+      ? channel.modelMap[model]
+      : channel.modelMap?.['*']
   if (mapped) {
     return mapped
   }

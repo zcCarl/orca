@@ -59,7 +59,7 @@ export function OpenCodeGoCredentials({ onSaved }: { onSaved: () => void }): Rea
     <SearchableSetting
       title={t(
         'auto.components.settings.AccountsPane.opencodeGo.apiKey.9447604f08',
-        'OpenCode Go API key'
+        'OpenCode Go API key · usage only'
       )}
       description={t(
         'auto.components.settings.AccountsPane.opencodeGo.apiKey.description',
@@ -72,7 +72,7 @@ export function OpenCodeGoCredentials({ onSaved }: { onSaved: () => void }): Rea
         <Label htmlFor="opencode-go-api-key">
           {t(
             'auto.components.settings.AccountsPane.opencodeGo.apiKey.label',
-            'OpenCode Go API key'
+            'OpenCode Go API key · usage only'
           )}
         </Label>
         <Badge variant={configured ? 'secondary' : 'outline'}>

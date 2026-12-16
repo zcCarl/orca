@@ -1,3 +1,4 @@
+import { channelKeyId } from '../../shared/agent-channels/channel-provider'
 import { ChannelReceipts } from './channel-receipts'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
@@ -15,10 +16,7 @@ import { loadStats, saveStats } from './agent-channel-stats-store'
 import { dirname, join } from 'node:path'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
-import type {
-  AgentChannelBalance,
-  AgentChannelRelayStatus
-} from '../../shared/agent-channels/agent-channel-status'
+import type { AgentChannelRelayStatus } from '../../shared/agent-channels/agent-channel-status'
 import {
   isAgentChannelAuthStyle,
   isAgentChannelProtocol,
@@ -32,7 +30,7 @@ import {
   type FetchLike
 } from './agent-channel-health'
 import { AgentChannelRelay } from './agent-channel-relay'
-import { queryAgentChannelBalance } from './agent-channel-balance'
+import { BalanceBook } from './agent-channel-balance-book'
 import {
   agentChannelKeyIds,
   clearAgentChannelKeys,
@@ -59,58 +57,6 @@ function modelQueryChannel(query: Record<string, unknown>) {
   }
   const authStyle = isAgentChannelAuthStyle(query.authStyle) ? query.authStyle : undefined
   return { baseUrl, protocol: query.protocol, ...(authStyle ? { authStyle } : {}) }
-}
-
-// Balances are re-read in the background once a status read finds them older than this.
-const BALANCE_MAX_AGE_MS = 5 * 60_000
-
-/** Last balance per channel, refreshed lazily so a status poll never waits on the network. */
-class BalanceBook {
-  private readonly balances = new Map<string, AgentChannelBalance>()
-  private readonly pending = new Map<string, Promise<void>>()
-
-  constructor(private readonly store: ChannelStore) {}
-
-  refresh(id: string): Promise<void> {
-    const running = this.pending.get(id)
-    if (running) {
-      return running
-    }
-    const work = (async () => {
-      const channel = (this.store.getSettings().agentChannels ?? []).find((c) => c.id === id)
-      const key = channel ? await readAgentChannelKey(id) : null
-      if (!channel || !key) {
-        this.balances.delete(id)
-        return
-      }
-      this.balances.set(
-        id,
-        await queryAgentChannelBalance(channel.baseUrl, key, fetchUpstream, Date.now)
-      )
-    })().finally(() => this.pending.delete(id))
-    this.pending.set(id, work)
-    return work
-  }
-
-  async refreshAll(): Promise<void> {
-    const ids = (this.store.getSettings().agentChannels ?? []).map((c) => c.id)
-    await Promise.all(ids.map((id) => this.refresh(id)))
-  }
-
-  /** Adds known balances to a status and starts refreshing stale ones. */
-  attach(status: AgentChannelRelayStatus): AgentChannelRelayStatus {
-    const now = Date.now()
-    const channels = Object.fromEntries(
-      Object.entries(status.channels).map(([id, state]) => {
-        const balance = this.balances.get(id)
-        if (state.hasKey && (!balance || now - balance.checkedAt > BALANCE_MAX_AGE_MS)) {
-          void this.refresh(id).catch(() => undefined)
-        }
-        return [id, balance ? { ...state, balance } : state]
-      })
-    )
-    return { ...status, channels }
-  }
 }
 
 function channelSettings(
@@ -157,7 +103,7 @@ function createAgentChannelService(store: ChannelStore) {
       console.warn('[agent-channels] failed to apply relay settings', error)
     )
   }
-  const balances = new BalanceBook(store)
+  const balances = new BalanceBook(store, fetchAgentChannel)
   const status = async (): Promise<AgentChannelRelayStatus> => {
     await pending
     return balances.attach(await relay.status())
@@ -166,7 +112,9 @@ function createAgentChannelService(store: ChannelStore) {
   const unbind = store.onSettingsChanged?.((updates) => {
     if ('agentChannels' in updates || 'agentChannelRelay' in updates) {
       apply()
-      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
+      agentModelCatalogStore.expireLaunchScopes(
+        (agent) => agent === 'claude' || agent === 'codex' || agent === 'antigravity'
+      )
     }
   })
   return {
@@ -200,7 +148,37 @@ function createAgentChannelService(store: ChannelStore) {
       if (!store.updateSettings || !store.runDurableMutation) {
         throw new Error('Host settings are unavailable')
       }
-      const priorIds = (store.getSettings().agentChannels ?? []).map((c) => c.id)
+      if (Array.isArray(patch.agentChannels)) {
+        const rows = normalizeAgentChannels(patch.agentChannels)
+        if (rows.length !== patch.agentChannels.length) {
+          throw new Error('Invalid or duplicate channel')
+        }
+        const owners = new Map<string, string>()
+        for (const row of rows) {
+          const slot = channelKeyId(row)
+          const owner = row.provider ? `provider:${row.provider.id}` : `channel:${row.id}`
+          if (owners.has(slot) && owners.get(slot) !== owner) {
+            throw new Error('Duplicate channel credential reference')
+          }
+          owners.set(slot, owner)
+          const old = store.getSettings().agentChannels?.find((c) => c.id === row.id)
+          if (
+            old &&
+            !row.provider &&
+            (old.provider || new URL(old.baseUrl).origin !== new URL(row.baseUrl).origin)
+          ) {
+            throw new Error('A new origin requires a new channel')
+          }
+          if (
+            row.provider &&
+            !row.provider.override &&
+            new URL(row.provider.baseUrl).origin !== new URL(row.baseUrl).origin
+          ) {
+            throw new Error('A different origin requires a separate key')
+          }
+        }
+      }
+      const priorIds = (store.getSettings().agentChannels ?? []).map(channelKeyId)
       const update = store.updateSettings.bind(store)
       await store.runDurableMutation(() => {
         const before = store.getSettings()
@@ -225,7 +203,7 @@ function createAgentChannelService(store: ChannelStore) {
           rollback: () => update(channelSettings(before), { notifyListeners: true })
         }
       })
-      const currentIds = new Set((store.getSettings().agentChannels ?? []).map((c) => c.id))
+      const currentIds = new Set((store.getSettings().agentChannels ?? []).map(channelKeyId))
       await clearAgentChannelKeys(priorIds.filter((id) => !currentIds.has(id)))
       await pending
     },
@@ -246,7 +224,9 @@ function createAgentChannelService(store: ChannelStore) {
         throw new Error('Channel id must be a string')
       }
       await saveAgentChannelKey(id, key)
-      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
+      agentModelCatalogStore.expireLaunchScopes(
+        (agent) => agent === 'claude' || agent === 'codex' || agent === 'antigravity'
+      )
       relay.clearCooldown(id)
       void balances.refresh(id).catch(() => undefined)
       return status()
@@ -256,7 +236,9 @@ function createAgentChannelService(store: ChannelStore) {
         throw new Error('Channel id must be a string')
       }
       await clearAgentChannelKeys([id])
-      agentModelCatalogStore.expireLaunchScopes((agent) => agent === 'claude' || agent === 'codex')
+      agentModelCatalogStore.expireLaunchScopes(
+        (agent) => agent === 'claude' || agent === 'codex' || agent === 'antigravity'
+      )
       return status()
     },
     test: async (id: unknown) => {
@@ -281,9 +263,16 @@ function createAgentChannelService(store: ChannelStore) {
         throw new Error('Enter a valid base URL first')
       }
       const typed = isRecord(query) && typeof query.key === 'string' ? query.key.trim() : ''
+      const row = store
+        .getSettings()
+        .agentChannels?.find((c) => isRecord(query) && c.id === query.channelId)
       const saved =
-        isRecord(query) && typeof query.channelId === 'string'
-          ? await readAgentChannelKey(query.channelId)
+        row &&
+        row.protocol === channel.protocol &&
+        new URL(row.baseUrl).origin === new URL(channel.baseUrl).origin &&
+        isRecord(query) &&
+        typeof query.channelId === 'string'
+          ? await readAgentChannelKey(channelKeyId(row))
           : null
       const key = typed || saved
       if (!key) {

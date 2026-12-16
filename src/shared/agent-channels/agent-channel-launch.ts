@@ -4,6 +4,8 @@ import {
   type AgentChannelSettings
 } from './agent-channel-types'
 import {
+  PREFERRED_CHANNEL,
+  PREFERRED_CHANNEL_NAME,
   agentChannelSelectionSettings,
   parseAgentChannelModelId
 } from './agent-channel-model-selection'
@@ -12,7 +14,7 @@ export function activeAgentChannel(agent: string, settings: AgentChannelSettings
   if (Object.keys(agentChannelRelayEnv(agent, settings, false)).length === 0) {
     return null
   }
-  const protocol = agent === 'claude' ? 'anthropic' : 'openai'
+  const protocol = agent === 'claude' ? 'anthropic' : agent === 'antigravity' ? 'gemini' : 'openai'
   return (
     orderAgentChannelCandidates(
       settings.agentChannels ?? [],
@@ -50,4 +52,23 @@ export function agentChannelLaunchArgs(
     ...(channel.models?.main ? { model: channel.models.main } : {})
   }
   return Object.entries(values).flatMap(([key, value]) => ['-c', `${key}=${JSON.stringify(value)}`])
+}
+
+export function agentChannelRoute(agent: string, settings: AgentChannelSettings, model?: string) {
+  const selected = parseAgentChannelModelId(model)
+  const channel = selected
+    ? settings.agentChannels?.find((row) => row.id === selected.channelId)
+    : activeAgentChannel(agent, settings)
+  const id = selected ? selected.channelId : channel ? PREFERRED_CHANNEL : null
+  return {
+    id,
+    name: id === PREFERRED_CHANNEL ? PREFERRED_CHANNEL_NAME : (channel?.name ?? 'Official'),
+    qualified:
+      selected !== null ||
+      Boolean(
+        settings.agentChannels?.some((c) =>
+          agent === 'antigravity' ? c.protocol === 'gemini' : c.protocol !== 'gemini'
+        )
+      )
+  }
 }

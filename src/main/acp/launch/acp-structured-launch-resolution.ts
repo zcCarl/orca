@@ -1,7 +1,10 @@
+import { acpChannelAuth } from './acp-channel-auth'
+import { agentChannelRelayEnv } from '../../../shared/agent-channels/agent-channel-types'
 import {
-  antigravityChatAuthEnvironment,
-  launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
+  antigravityAgyOrcaAccountHome,
+  isAntigravityAgyOrcaAccountHome
+} from '../../antigravity/antigravity-agy-orca-home'
+import { antigravityChatAuthEnvironment } from '../../antigravity/antigravity-chat-auth-environment'
 import { resolveAcpVersionedSpec } from './acp-launch-version'
 import { dshShellArgs, providerShellEnvironment } from '../../agent-shell/provider-shell'
 
@@ -86,6 +89,7 @@ async function readAcpLaunchInvocation(
   accountHome: AgentSessionAccountHome,
   deps: AcpLaunchInvocationDeps
 ): Promise<AcpLaunchInvocation> {
+  const commandSettings = deps.resolveCommandSettings?.()
   const baseSpec = acpLaunchSpecForAccount(agentSpec, accountHome)
   assertStructuredAgentResolutionCurrent(deps.operation)
   const base = await deps.resolveEnvironment()
@@ -94,13 +98,12 @@ async function readAcpLaunchInvocation(
     accountHome,
     overlayEnvironmentVariables(base, deps.resolveLaunchEnv?.(baseSpec.agent), process.platform)
   )
-  const commandSettings = deps.resolveCommandSettings?.()
-  const auth = launchAntigravityChatAuth(baseSpec, commandSettings?.antigravityChatAuth)
+  const { auth, relayEnv } = acpChannelAuth(baseSpec, commandSettings, deps)
   const spec = baseSpec.dialectForAuth
     ? { ...baseSpec, dialect: baseSpec.dialectForAuth(auth) }
     : baseSpec
   const scrubbed = spec.scrubEnvironment?.(env, deps.inheritedEnv ?? process.env, auth) ?? []
-  const authEnv = auth ? await antigravityChatAuthEnvironment(auth, env) : undefined
+  const authEnv = relayEnv ?? (auth ? await antigravityChatAuthEnvironment(auth, env) : undefined)
   if (auth) {
     assertStructuredAgentResolutionCurrent(deps.operation)
   }
@@ -135,10 +138,20 @@ export function acpStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<AcpStructuredLaunch> {
   return withAcpToolFreeFolder(deps, async (basis, identity) => {
     const { record } = basis
-    const movedHome = await homeBeforeFirstTurn(agentSpec, record, basis, deps.dataDirectory)
+    const useRelayHome =
+      agentSpec.agent === 'antigravity' &&
+      !record.providerHandleChain.length &&
+      agentChannelRelayEnv('antigravity', basis.commandSettings(), false, basis.selectedModel)
+        .GOOGLE_GEMINI_BASE_URL
+    const movedHome = useRelayHome
+      ? isAntigravityAgyOrcaAccountHome(record.accountHome)
+        ? null
+        : antigravityAgyOrcaAccountHome(deps.dataDirectory)
+      : await homeBeforeFirstTurn(agentSpec, record, basis, deps.dataDirectory)
     const accountHome = movedHome ?? record.accountHome
     const invocation = await resolveAcpLaunchInvocation(agentSpec, accountHome, {
       chat: identity.sessionId,
+      selectedChannelModel: basis.selectedModel,
       resolveEnvironment: basis.baseEnvironment,
       resolveLaunchEnv: () => basis.launchEnv(),
       resolveCommandSettings: basis.commandSettings,

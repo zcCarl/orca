@@ -1,4 +1,5 @@
 import {
+  switchAgyChannel,
   resolveAntigravityChatAuthConfig,
   AntigravityChatAuthConfigSchema,
   type AntigravityChatAuthConfig
@@ -6,6 +7,7 @@ import {
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { ANTIGRAVITY_LAUNCH_GATE, antigravityChatSignIn } from './antigravity-chat-account'
+import { hasAntigravityChatApiKey } from './antigravity-chat-api-key-store'
 import { notifyAntigravityChatAuthChanged } from './antigravity-chat-route'
 import {
   assertAntigravityChatAuthPublished,
@@ -24,14 +26,22 @@ export function readAntigravityChatAuthConfig(store: AuthStore): AntigravityChat
   return parsed.success ? parsed.data : null
 }
 
-export function applyAntigravityChatAuthConfig(
+export async function applyAntigravityChatAuthConfig(
   store: AuthStore,
   value: unknown,
   stopLiveChats: () => Promise<void>
 ): Promise<AntigravityChatAuthConfig> {
   const next = { ...resolveAntigravityChatAuthConfig(value) }
+  if (
+    next.method === 'gemini-api-key' &&
+    next.channelUrl &&
+    !(await hasAntigravityChatApiKey(next.channelUrl))
+  ) {
+    throw new Error('Save a dedicated key for this Antigravity channel first.')
+  }
   const read = ANTIGRAVITY_LAUNCH_GATE.enter(undefined)
   let unchanged: boolean
+  let restoringChannel = false
   try {
     // A malformed saved choice must still be repairable from Account settings.
     const value = store.getSettings().antigravityChatAuth
@@ -39,12 +49,17 @@ export function applyAntigravityChatAuthConfig(
     const previous = AntigravityChatAuthConfigSchema.safeParse(
       value === undefined ? { method: 'oauth-personal' } : value
     )
+    restoringChannel =
+      previous.success &&
+      previous.data.method === 'gemini-api-key' &&
+      !!previous.data.channelUrl &&
+      JSON.stringify(switchAgyChannel(previous.data)) === JSON.stringify(next)
     unchanged = previous.success && JSON.stringify(previous.data) === JSON.stringify(next)
   } finally {
     read.leave()
   }
   if (unchanged) {
-    return Promise.resolve(next)
+    return next
   }
   if (!store.updateSettingsAndFlush || !store.updateSettings) {
     throw new Error(
@@ -53,7 +68,7 @@ export function applyAntigravityChatAuthConfig(
   }
   const flush = store.updateSettingsAndFlush.bind(store)
   const restore = store.updateSettings.bind(store)
-  return ANTIGRAVITY_LAUNCH_GATE.run(stopLiveChats, () => {
+  return ANTIGRAVITY_LAUNCH_GATE.run(restoringChannel ? async () => {} : stopLiveChats, () => {
     const previous = store.getSettings().antigravityChatAuth
     return publishAntigravityChatAuth(next, async () => {
       try {

@@ -1,3 +1,4 @@
+import { channelKeyId } from '../../shared/agent-channels/channel-provider'
 import { AgentChannelForwarder } from './agent-channel-forwarder'
 import { agentChannelRelayRoute } from './agent-channel-relay-route'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
@@ -55,6 +56,7 @@ export class AgentChannelRelay {
       const next = settings.agentChannels?.find((row) => row.id === old.id)
       if (
         !next ||
+        channelKeyId(old) !== channelKeyId(next) ||
         old.baseUrl !== next.baseUrl ||
         old.enabled !== next.enabled ||
         old.authStyle !== next.authStyle
@@ -127,7 +129,7 @@ export class AgentChannelRelay {
       const until = this.ledger.cooldownUntil(channel.id)
       const health = this.ledger.health.get(channel.id)
       channels[channel.id] = {
-        hasKey: keys.has(channel.id),
+        hasKey: keys.has(channelKeyId(channel)),
         ...(until > now ? { cooldownUntil: until } : {}),
         stats: this.ledger.statsFor(channel.id),
         ...(health ? { health } : {})
@@ -173,7 +175,7 @@ export class AgentChannelRelay {
     const protocol = isAgentChannelProtocol(match?.[1]) ? match[1] : null
     const reply = (status: number, message: string): void => {
       res.writeHead(status, { 'content-type': 'application/json' })
-      res.end(relayErrorBody(protocol, message))
+      res.end(relayErrorBody(protocol, message, status))
     }
     const settings = this.settings
     const relay = settings.agentChannelRelay
@@ -202,6 +204,19 @@ export class AgentChannelRelay {
       return
     }
     const { channelId, path } = route
+    if (protocol === 'openai' && /^\/(?:v1\/)?chat\/completions(?:[/?]|$)/i.test(path)) {
+      reply(400, 'This channel uses OpenAI Responses. Chat Completions is unsupported.')
+      return
+    }
+    if (
+      protocol === 'gemini' &&
+      !/^\/v1beta\/models(?:\/[\w.-]+:(?:generateContent|streamGenerateContent|countTokens))?(?:\?.*)?$/.test(
+        path
+      )
+    ) {
+      reply(400, 'Invalid Gemini request path')
+      return
+    }
     const candidates =
       channelId !== undefined
         ? (settings.agentChannels ?? []).filter(
@@ -235,7 +250,7 @@ export class AgentChannelRelay {
     if (!channel) {
       return { ok: false, error: 'Channel not found', checkedAt: this.now() }
     }
-    const key = await this.deps.readKey(id)
+    const key = await this.deps.readKey(channelKeyId(channel))
     const health = key
       ? await checkAgentChannelHealth(channel, key, this.deps.fetch, this.now)
       : { ok: false, error: 'No API key saved', checkedAt: this.now() }

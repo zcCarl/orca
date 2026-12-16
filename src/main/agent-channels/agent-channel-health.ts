@@ -1,5 +1,6 @@
 import {
   agentChannelUpstreamUrl,
+  mapAgentChannelModel,
   isRecord,
   type AgentChannel
 } from '../../shared/agent-channels/agent-channel-types'
@@ -37,26 +38,40 @@ export async function readAgentChannelModelRows(
   fetch: FetchLike,
   signal?: AbortSignal
 ): Promise<Map<string, Record<string, unknown>>> {
-  const response = await fetch(agentChannelUpstreamUrl(channel.baseUrl, '/v1/models'), {
-    method: 'GET',
-    headers: {
-      ...agentChannelAuthHeaders(channel, key),
-      ...(channel.protocol === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {})
-    },
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
-      : AbortSignal.timeout(15_000)
-  })
+  const response = await fetch(
+    agentChannelUpstreamUrl(
+      channel.baseUrl,
+      channel.protocol === 'gemini' ? '/v1beta/models' : '/v1/models'
+    ),
+    {
+      method: 'GET',
+      headers: {
+        ...agentChannelAuthHeaders(channel, key),
+        ...(channel.protocol === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {})
+      },
+      redirect: 'error',
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+        : AbortSignal.timeout(15_000)
+    }
+  )
   if (!response.ok) {
     throw new Error(
       `HTTP ${response.status}: ${(await response.text().catch(() => '')).slice(0, 160)}`
     )
   }
   const body: unknown = await response.json()
-  const data = isRecord(body) && Array.isArray(body.data) ? body.data : []
+  const data =
+    channel.protocol === 'gemini' && isRecord(body) && Array.isArray(body.models)
+      ? body.models
+      : isRecord(body) && Array.isArray(body.data)
+        ? body.data
+        : []
   const rows = new Map<string, Record<string, unknown>>()
   for (const item of data) {
-    if (isRecord(item) && typeof item.id === 'string' && item.id.trim()) {
+    if (channel.protocol === 'gemini' && isRecord(item) && typeof item.name === 'string') {
+      rows.set(item.name.replace(/^models\//, ''), item)
+    } else if (isRecord(item) && typeof item.id === 'string' && item.id.trim()) {
       rows.set(item.id, item)
     }
   }
@@ -77,14 +92,31 @@ export async function checkAgentChannelHealth(
   now: () => number
 ): Promise<AgentChannelHealth> {
   const checkedAt = now()
-  const model = channel.testModel
+  const model =
+    channel.protocol === 'gemini' && channel.testModel
+      ? mapAgentChannelModel(channel.testModel, channel)
+      : channel.testModel
   const anthropic = channel.protocol === 'anthropic'
-  const path = model ? (anthropic ? '/v1/messages' : '/v1/responses') : '/v1/models'
+  const gemini = channel.protocol === 'gemini'
+  const path = gemini
+    ? model
+      ? `/v1beta/models/${encodeURIComponent(model)}:generateContent`
+      : '/v1beta/models'
+    : model
+      ? anthropic
+        ? '/v1/messages'
+        : '/v1/responses'
+      : '/v1/models'
   const body = model
     ? JSON.stringify(
-        anthropic
-          ? { model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }
-          : { model, max_output_tokens: 16, input: 'ping' }
+        gemini
+          ? {
+              contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+              generationConfig: { maxOutputTokens: 1 }
+            }
+          : anthropic
+            ? { model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }
+            : { model, max_output_tokens: 16, input: 'ping' }
       )
     : undefined
   const timeout = AbortSignal.timeout(20_000)
@@ -97,6 +129,7 @@ export async function checkAgentChannelHealth(
         'content-type': 'application/json',
         ...(anthropic ? { 'anthropic-version': '2023-06-01' } : {})
       },
+      redirect: 'error',
       ...(body ? { body } : {}),
       signal: timeout
     })

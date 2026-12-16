@@ -45,10 +45,10 @@ export function agentChannelSelectionSettings<T extends AgentChannelSettings>(
   model?: string
 ): T {
   const selection = parseAgentChannelModelId(model)
-  if (!selection || (agent !== 'codex' && agent !== 'claude')) {
+  if (!selection || (agent !== 'codex' && agent !== 'claude' && agent !== 'antigravity')) {
     return settings
   }
-  const protocol = agent === 'claude' ? 'anthropic' : 'openai'
+  const protocol = agent === 'claude' ? 'anthropic' : agent === 'antigravity' ? 'gemini' : 'openai'
   if (selection.channelId === null) {
     return { ...settings, agentChannels: [] }
   }

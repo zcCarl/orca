@@ -1,3 +1,4 @@
+import { ProviderList } from './ProviderList'
 import { useAgentChannelsApi } from './agent-channels-api'
 import type { AgentChannelsApi } from '../../../../../../preload/api/agent-channels/agent-channels-bridge'
 import { useEffect, useState } from 'react'
@@ -37,7 +38,8 @@ type Props = {
 
 const PROTOCOL_LABEL: Record<AgentChannelProtocol, string> = {
   anthropic: 'Anthropic · Claude Code',
-  openai: 'OpenAI · Codex'
+  openai: 'OpenAI Responses · Codex',
+  gemini: 'Gemini · AGY'
 }
 
 function relayOf(settings: AgentChannelSettings): AgentChannelRelaySettings {
@@ -89,6 +91,23 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
   const relay = relayOf(settings)
   const [status, setStatus] = useState<AgentChannelRelayStatus | null>(null)
   const [editing, setEditing] = useState<AgentChannel | null>(null)
+  const [provider, setProvider] = useState<AgentChannel[] | null>(null)
+  const groups = new Map<string, AgentChannel[]>()
+  for (const row of channels) {
+    if (row.provider) {
+      const id = row.provider.id
+      groups.set(id, [...(groups.get(id) ?? []), row])
+    }
+  }
+  async function saveProvider(next: AgentChannel[]) {
+    const existing = new Map(next.map((row) => [row.id, row]))
+    const merged = channels.map((row) => existing.get(row.id) ?? row)
+    await updateSettings({
+      agentChannels: [...merged, ...next.filter((row) => !channels.some((c) => c.id === row.id))],
+      ...(!settings.agentChannelRelay ? { agentChannelRelay: relay } : {})
+    })
+    setStatus(await api.getStatus())
+  }
   const [testing, setTesting] = useState(false)
 
   useEffect(
@@ -114,6 +133,12 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
   }
 
   const saveEdited = async (channel: AgentChannel, key: string | null): Promise<void> => {
+    const old = channels.find((c) => c.id === channel.id)
+    if (old && new URL(old.baseUrl).origin !== new URL(channel.baseUrl).origin) {
+      throw new Error(
+        t('agentChannels.provider.newOrigin', 'Add a new channel to use a different origin.')
+      )
+    }
     if (key) {
       setStatus(await api.saveKey(channel.id, key))
     }
@@ -185,7 +210,9 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
       }
       onTest={() => test([channel.id])}
       onMove={(direction) => move(channel, direction)}
-      onEdit={() => setEditing(channel)}
+      onEdit={() =>
+        channel.provider ? setProvider(groups.get(channel.provider.id) ?? []) : setEditing(channel)
+      }
       onDelete={() => remove(channel)}
       onEnabledChange={(enabled) =>
         saveChannels(channels.map((c) => (c.id === channel.id ? { ...c, enabled } : c)))
@@ -196,7 +223,6 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
   return (
     <>
       <SettingsGroup
-        id="agent-channels"
         title={t('agentChannels.title', 'Custom channels')}
         description={t(
           'agentChannels.description',
@@ -261,30 +287,41 @@ export function AgentChannelsSection({ settings, updateSettings }: Props): React
           integer
           onChange={(port) => updateRelay({ port })}
         />
+        <ProviderList
+          provider={provider}
+          setProvider={setProvider}
+          groups={groups}
+          status={status}
+          relay={relay}
+          updateRelay={updateRelay}
+          saveProvider={saveProvider}
+        />
         {AGENT_CHANNEL_PROTOCOLS.map((protocol) => {
           const list = channels.filter((c) => c.protocol === protocol)
           return (
             <div key={protocol} className="space-y-2 py-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium">{PROTOCOL_LABEL[protocol]}</p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={editing !== null}
-                  onClick={() =>
-                    setEditing({
-                      id: createNonSecureContextUuid(),
-                      name: '',
-                      protocol,
-                      baseUrl: '',
-                      enabled: true
-                    })
-                  }
-                >
-                  <Plus className="size-3.5" />
-                  {t('agentChannels.add', 'Add channel')}
-                </Button>
+                {protocol !== 'gemini' && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={editing !== null || !!provider}
+                    onClick={() =>
+                      setEditing({
+                        id: createNonSecureContextUuid(),
+                        name: '',
+                        protocol,
+                        baseUrl: '',
+                        enabled: true
+                      })
+                    }
+                  >
+                    <Plus className="size-3.5" />
+                    {t('agentChannels.add', 'Add channel')}
+                  </Button>
+                )}
               </div>
               <SettingsSegmentedControl
                 value={relay.official?.includes(protocol) ? 'official' : 'channel'}

@@ -186,7 +186,9 @@ async function composedPart<L>(
   const savedRecord = admittedRecord(definition, sources.store, identity.sessionId)
   const selectedModel = channelSelection?.model ?? savedRecord.options?.model
   const qualified =
-    (definition.agent === 'codex' || definition.agent === 'claude') &&
+    (definition.agent === 'codex' ||
+      definition.agent === 'claude' ||
+      definition.agent === 'antigravity') &&
     parseAgentChannelModelId(selectedModel)
   const record = qualified
     ? {

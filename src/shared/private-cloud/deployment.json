@@ -1,1 +1,28 @@
-{ "kind": "upstream" }
+{
+  "kind": "selfHosted",
+  "bundle": {
+    "payload": "eyJzY2hlbWEiOjEsInJldmlzaW9uIjoxLCJpbnN0YW5jZUlkIjoicHJpdmF0ZS0zYTM3NTliZTNhNDNiZTY4ZmE4MiIsImlzc3VlciI6Imh0dHBzOi8vY2xvdWQub3JjYS5kb2dsaWtlY29kaW5nLmNvbSIsIm9yaWdpbnMiOnsiYXV0aCI6Imh0dHBzOi8vY2xvdWQub3JjYS5kb2dsaWtlY29kaW5nLmNvbSIsImNvbnNvbGUiOiJodHRwczovL2Nsb3VkLm9yY2EuZG9nbGlrZWNvZGluZy5jb20iLCJyZWxheSI6Imh0dHBzOi8vcmVsYXkub3JjYS5kb2dsaWtlY29kaW5nLmNvbSIsInB1c2giOiJodHRwczovL3B1c2gub3JjYS5kb2dsaWtlY29kaW5nLmNvbSIsImNvbm5lY3RvciI6Imh0dHBzOi8vY29ubmVjdC5vcmNhLmRvZ2xpa2Vjb2RpbmcuY29tIiwic2hhcmUiOiJodHRwczovL3NoYXJlLm9yY2EuZG9nbGlrZWNvZGluZy5jb20iLCJjb250ZW50IjoiaHR0cHM6Ly9maWxlcy5kb2dsaWtlZHJvcC5jb20iLCJkaXN0cmlidXRpb24iOiJodHRwczovL2Rpc3Qub3JjYS5kb2dsaWtlY29kaW5nLmNvbSIsInN1cHBvcnQiOiJodHRwczovL2Nsb3VkLm9yY2EuZG9nbGlrZWNvZGluZy5jb20iLCJwcm9qZWN0T2lkYyI6Imh0dHBzOi8vb2lkYy5vcmNhLmRvZ2xpa2Vjb2RpbmcuY29tIn0sInJlbGVhc2VLZXkiOiItLS0tLUJFR0lOIFBVQkxJQyBLRVktLS0tLVxuTUNvd0JRWURLMlZ3QXlFQVBycVhyQ0VPMzh1RWEvdkY4MEgvVUdJeDVvb2NsaW9hLzNHNGtqbzRCYUk9XG4tLS0tLUVORCBQVUJMSUMgS0VZLS0tLS1cbiJ9",
+    "signature": "Y3j07o98xJJ0CsUiQrjipYEYs1H_2NxP02d3c_iyg1PcqUPHD4UUufroxRpg-JzrEmByxrdCWZ_9Qc_FEfIgDQ"
+  },
+  "projectReports": {},
+  "alternates": {},
+  "instanceId": "private-3a3759be3a43be68fa82",
+  "issuer": "https://cloud.orca.doglikecoding.com",
+  "origins": {
+    "auth": "https://cloud.orca.doglikecoding.com",
+    "console": "https://cloud.orca.doglikecoding.com",
+    "relay": "https://relay.orca.doglikecoding.com",
+    "push": "https://push.orca.doglikecoding.com",
+    "connector": "https://connect.orca.doglikecoding.com",
+    "share": "https://share.orca.doglikecoding.com",
+    "content": "https://files.doglikedrop.com",
+    "distribution": "https://dist.orca.doglikecoding.com",
+    "support": "https://cloud.orca.doglikecoding.com",
+    "projectOidc": "https://oidc.orca.doglikecoding.com"
+  },
+  "configKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA0udrHzZxh1L98hIRjHUAiLwFEpdzKuOP9pgpLbBkcow=\n-----END PUBLIC KEY-----",
+  "releaseKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAPrqXrCEO38uEa/vF80H/UGIx5ooclioa/3G4kjo4BaI=\n-----END PUBLIC KEY-----\n",
+  "revision": 1,
+  "mobileId": "com.doglikecoding.orca.test",
+  "namespace": "cb92b66f442aa13b"
+}

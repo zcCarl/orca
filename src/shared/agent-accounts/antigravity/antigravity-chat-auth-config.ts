@@ -1,6 +1,19 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
+export function validAgyChannelUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (
+      value === url.origin &&
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)))
+    )
+  } catch {
+    return false
+  }
+}
+
 export const AntigravityChatAuthConfigSchema = lazyZodSchema(() =>
   z.discriminatedUnion('method', [
     z.strictObject({
@@ -16,6 +29,10 @@ export const AntigravityChatAuthConfigSchema = lazyZodSchema(() =>
     // A key saved in Settings, else GEMINI_API_KEY from the chat's launch environment.
     z.strictObject({
       method: z.literal('gemini-api-key'),
+      previousMethod: z
+        .enum(['oauth-personal', 'oauth-business', 'gemini-api-key', 'agent-platform'])
+        .optional(),
+      channelUrl: z.string().max(512).refine(validAgyChannelUrl).optional(),
       gcpProject: z.string().trim().max(255).optional(),
       gcpLocation: z.string().trim().max(255).optional()
     }),
@@ -29,6 +46,24 @@ export const AntigravityChatAuthConfigSchema = lazyZodSchema(() =>
 )
 
 export type AntigravityChatAuthConfig = z.infer<typeof AntigravityChatAuthConfigSchema>
+
+export function switchAgyChannel(
+  current: AntigravityChatAuthConfig,
+  channelUrl?: string
+): AntigravityChatAuthConfig {
+  const previousMethod =
+    current.method === 'gemini-api-key' && current.channelUrl
+      ? (current.previousMethod ?? 'oauth-personal')
+      : current.method
+  const { gcpProject, gcpLocation } = current
+  return resolveAntigravityChatAuthConfig({
+    gcpProject,
+    gcpLocation,
+    ...(channelUrl === undefined
+      ? { method: previousMethod }
+      : { method: 'gemini-api-key', channelUrl, previousMethod })
+  })
+}
 
 export type AntigravityChatAuthSettings = { antigravityChatAuth?: AntigravityChatAuthConfig }
 

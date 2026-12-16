@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { RefreshCw, Settings2, UserRound } from 'lucide-react'
+import { Network, RefreshCw, Settings2, UserRound } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +26,9 @@ import { AgentChannelIcon } from '../../settings/agents/channels/AgentChannelIco
 import { agentChannelBalanceLabel } from './agent-channel-balance-label'
 
 function agentLabel(protocol: AgentChannelProtocol, t: Translate): string {
+  if (protocol === 'gemini') {
+    return 'AGY'
+  }
   return protocol === 'anthropic'
     ? t('agentChannels.statusBar.claude', 'Claude Code')
     : t('agentChannels.statusBar.codex', 'Codex')
@@ -109,7 +112,12 @@ export function StatusBarChannelMenu(): React.JSX.Element | null {
       .finally(() => setRefreshing(false))
   }
   const openSettings = (): void => {
-    openSettingsTarget({ pane: 'agents', repoId: null, sectionId: 'agent-channels' })
+    openSettingsTarget({
+      pane: 'accounts',
+      hostScope: { kind: 'local' },
+      repoId: null,
+      sectionId: 'agent-channels'
+    })
     openSettingsPage()
   }
 
@@ -118,16 +126,17 @@ export function StatusBarChannelMenu(): React.JSX.Element | null {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex shrink-0 items-center gap-3 rounded px-1 py-0.5 hover:bg-accent"
+          className="inline-flex min-w-6 items-center gap-3 overflow-hidden rounded px-1 py-0.5 hover:bg-accent"
           aria-label={t('agentChannels.statusBar.menu', 'Custom channels')}
         >
+          <Network className="size-3.5 shrink-0 md:hidden" aria-hidden="true" />
           {protocols.map((protocol) => {
             const channel = activeChannel(channels, relay, protocol)
             const balance = channel
               ? agentChannelBalanceLabel(status?.channels[channel.id]?.balance)
               : null
             return (
-              <span key={protocol} className="inline-flex items-center gap-1.5">
+              <span key={protocol} className="hidden min-w-0 items-center gap-1.5 md:inline-flex">
                 {channel ? (
                   <AgentChannelIcon
                     name={channel.name}

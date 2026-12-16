@@ -1,6 +1,8 @@
+import { channelKeyId } from '../../shared/agent-channels/channel-provider'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   agentChannelUpstreamUrl,
+  mapAgentChannelModel,
   type AgentChannel
 } from '../../shared/agent-channels/agent-channel-types'
 import {
@@ -88,7 +90,7 @@ export class AgentChannelForwarder {
         this.recovering.add(channel.id)
       }
       try {
-        const key = await this.deps.readKey(channel.id)
+        const key = await this.deps.readKey(channelKeyId(channel))
         if (!key) {
           throw new UpstreamFailure('No API key saved for this channel')
         }
@@ -159,16 +161,33 @@ export class AgentChannelForwarder {
     key: string
   ): Promise<Response> {
     const headers = { ...forwardedRequestHeaders(req), ...agentChannelAuthHeaders(channel, key) }
+    if (channel.protocol === 'gemini') {
+      const url = new URL(path, 'http://localhost')
+      for (const name of new Set(url.searchParams.keys())) {
+        if (name.toLowerCase() === 'key') {
+          url.searchParams.delete(name)
+        }
+      }
+      path =
+        url.pathname.replace(
+          /\/models\/([\w.-]+):/,
+          (_, model: string) =>
+            `/models/${encodeURIComponent(mapAgentChannelModel(model, channel))}:`
+        ) + url.search
+    }
     const method = req.method ?? 'GET'
     const payload =
       method === 'GET' || method === 'HEAD'
         ? undefined
-        : rewriteRequestModel(body, channel, headers['content-type'] ?? '')
+        : channel.protocol === 'gemini'
+          ? body
+          : rewriteRequestModel(body, channel, headers['content-type'] ?? '')
     const timeout = new AbortController()
     const timer = setTimeout(() => timeout.abort(), this.deps.headerTimeoutMs ?? 180_000)
     try {
       return await this.deps.fetch(agentChannelUpstreamUrl(channel.baseUrl, path), {
         method,
+        redirect: 'error',
         headers,
         ...(payload ? { body: new Uint8Array(payload) } : {}),
         signal: AbortSignal.any([signal, timeout.signal])

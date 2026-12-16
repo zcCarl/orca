@@ -13,6 +13,15 @@ export async function antigravityChatAuthEnvironment(
   env: Readonly<Record<string, string>>
 ): Promise<Record<string, string>> {
   if (auth.method === 'gemini-api-key') {
+    if (auth.channelUrl) {
+      const key = await readAntigravityChatApiKey(auth.channelUrl)
+      if (!key) {
+        throw new Error(
+          'Antigravity channel key unavailable. Save the key again in Custom channels.'
+        )
+      }
+      return { GEMINI_API_KEY: key, GOOGLE_GEMINI_BASE_URL: auth.channelUrl }
+    }
     // A key pasted in Settings wins over GEMINI_API_KEY.
     const saved = await readAntigravityChatApiKey()
     return saved ? { GEMINI_API_KEY: saved } : {}

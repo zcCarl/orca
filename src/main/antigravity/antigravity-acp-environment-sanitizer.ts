@@ -23,7 +23,8 @@ export function scrubAntigravityAcpEnvironment(
   inherited: NodeJS.ProcessEnv,
   chatAuth?: AntigravityChatAuthConfig
 ): string[] {
-  const kept = chatAuth ? AUTH_ENVIRONMENT_KEYS[chatAuth.method] : undefined
+  const custom = chatAuth?.method === 'gemini-api-key' && chatAuth.channelUrl
+  const kept = chatAuth && !custom ? AUTH_ENVIRONMENT_KEYS[chatAuth.method] : undefined
   const removed = [...new Set([...Object.keys(env), ...Object.keys(inherited)])].filter((key) => {
     const normalized = process.platform === 'win32' ? key.toUpperCase() : key
     return (

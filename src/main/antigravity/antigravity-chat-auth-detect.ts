@@ -19,7 +19,7 @@ type DetectSources = {
   /** The saved config; null while it is malformed or being saved. */
   config: () => AntigravityChatAuthConfig | null
   launchEnv: () => Promise<Readonly<Record<string, string>>>
-  apiKeyStatus: () => Promise<AntigravityChatApiKeyStatus>
+  apiKeyStatus: (channelUrl?: string) => Promise<AntigravityChatApiKeyStatus>
   /** Whether agy keeps a Google login on this host, which both Google methods use. */
   agyLogin?: (homePath: string) => Promise<boolean>
   /** Whether agy on this host routes through a configured gateway or custom provider. */
@@ -49,7 +49,8 @@ export async function detectAntigravityChatAuth(
     sources.agyLogin ??
     (async (homePath: string) => (await agyCredentialPresence(homePath)) === 'present')
   const agyGateway = sources.agyGateway ?? agyHomeUsesGateway
-  const [env, key] = await Promise.all([sources.launchEnv(), sources.apiKeyStatus()])
+  const channelUrl = config?.method === 'gemini-api-key' ? config.channelUrl : undefined
+  const [env, key] = await Promise.all([sources.launchEnv(), sources.apiKeyStatus(channelUrl)])
   const homePath = antigravityUserHome(env)
   // Enterprise also needs its license's project, which only Settings knows, so only a Google
   // account reads as ready from the login alone.
@@ -66,6 +67,7 @@ export async function detectAntigravityChatAuth(
   const project = adcAvailable ? (await resolveAgentPlatformProject(saved, env)).project : null
   return {
     method,
+    ...(channelUrl ? { channelUrl } : {}),
     googleSignIn: { personal, business: false },
     apiKey: {
       available: key.saved || key.inEnvironment,

@@ -7,7 +7,7 @@ export const ChannelId = lazyZodSchema(() => z.object({ id }).strict())
 export const OptionalChannelId = lazyZodSchema(() => z.object({ id: id.optional() }).strict())
 
 export const ChannelKey = lazyZodSchema(() =>
-  z.object({ id, key: z.string().min(1).max(16384) }).strict()
+  z.object({ id: z.string().min(1).max(4096), key: z.string().min(1).max(16384) }).strict()
 )
 
 export const ChannelUpdate = lazyZodSchema(() =>
@@ -26,7 +26,7 @@ export const ChannelEndpoints = lazyZodSchema(() =>
 export const ChannelModels = lazyZodSchema(() =>
   z
     .object({
-      protocol: z.enum(['anthropic', 'openai']),
+      protocol: z.enum(['anthropic', 'openai', 'gemini']),
       baseUrl: z.string().max(4096),
       authStyle: z.enum(['x-api-key', 'bearer', 'both']).optional(),
       key: z.string().max(16384).optional(),

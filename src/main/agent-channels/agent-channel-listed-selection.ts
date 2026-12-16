@@ -17,7 +17,7 @@ export function withAgentChannelSelection(
   settings?: () => AgentChannelSettings
 ): StructuredAgentDefinition {
   const { agent, restingOptions } = definition
-  if (!settings || (agent !== 'codex' && agent !== 'claude')) {
+  if (!settings || (agent !== 'codex' && agent !== 'claude' && agent !== 'antigravity')) {
     return definition
   }
   return {

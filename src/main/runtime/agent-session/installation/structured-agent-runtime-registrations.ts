@@ -289,7 +289,10 @@ function registrationWithAdapter(
           createAgentChannelSessionAdapter('claude', context, createClaudeAdapter)
       })
     case 'acp':
-      return Object.assign(entry.metadata, { createAdapter: createAcpAdapter(entry.spec) })
+      return Object.assign(entry.metadata, {
+        createAdapter: (context: StructuredAgentAdapterContext) =>
+          createAgentChannelSessionAdapter(entry.spec.agent, context, createAcpAdapter(entry.spec))
+      })
   }
 }
 

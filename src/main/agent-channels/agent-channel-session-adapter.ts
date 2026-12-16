@@ -1,7 +1,5 @@
-import { activeAgentChannel } from '../../shared/agent-channels/agent-channel-launch'
+import { agentChannelRoute } from '../../shared/agent-channels/agent-channel-launch'
 import {
-  PREFERRED_CHANNEL,
-  PREFERRED_CHANNEL_NAME,
   agentChannelModelId,
   nativeAgentChannelModel,
   parseAgentChannelModelId
@@ -28,23 +26,12 @@ export function createAgentChannelSessionAdapter(
   context: StructuredAgentAdapterContext,
   create: (context: StructuredAgentAdapterContext) => StructuredAgentRuntimeAdapter
 ): StructuredAgentRuntimeAdapter {
-  if (agent !== 'codex' && agent !== 'claude') {
+  if (agent !== 'codex' && agent !== 'claude' && agent !== 'antigravity') {
     return create(context)
   }
   const routes = new Map<string, Route>()
   const settings = () => context.deps.resolveAgentCommandSettings?.() ?? {}
-  const resolveRoute = (model: string | undefined): Route => {
-    const selected = parseAgentChannelModelId(model)
-    const channel = selected
-      ? settings().agentChannels?.find((row) => row.id === selected.channelId)
-      : activeAgentChannel(agent, settings())
-    const id = selected ? selected.channelId : channel ? PREFERRED_CHANNEL : null
-    return {
-      id,
-      name: id === PREFERRED_CHANNEL ? PREFERRED_CHANNEL_NAME : (channel?.name ?? 'Official'),
-      qualified: selected !== null || Boolean(settings().agentChannels?.length)
-    }
-  }
+  const resolveRoute = (model?: string) => agentChannelRoute(agent, settings(), model)
   const routeFor = (id: string) =>
     routes.get(id) ?? resolveRoute(context.store.getRecord(id)?.options?.model)
   const encode = (route: Route, model: string) =>

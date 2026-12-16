@@ -77,7 +77,9 @@ export function AntigravityChatApiKeyField({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={`${id}-key`}>{t('accounts.antigravity.apiKeyLabel', 'Gemini API key')}</Label>
+      <Label htmlFor={`${id}-key`}>
+        {t('accounts.antigravity.apiKeyLabel', 'Gemini API key · direct access')}
+      </Label>
       {editing ? (
         <form
           className="flex items-center gap-2"

@@ -13,6 +13,7 @@ import {
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import { antigravityChatAuthMethodLabel } from '@/components/provider-accounts/AntigravityChatAuthMethodItems'
+import { openAgentChannelSettings } from '@/components/provider-accounts/open-antigravity-sign-in-settings'
 import type { AntigravityChatAuthConfig } from '../../../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { useNativeChatAntigravityAuth } from './native-chat-antigravity-auth'
 import { antigravityChatAuthMenuItems } from './antigravity-chat-auth-choices'
@@ -45,7 +46,7 @@ export function NativeChatAntigravityAuthChip({
   const chatMethod = auth.ownLogin && method === 'oauth-business' ? 'oauth-personal' : method
   const label = antigravityChatAuthMethodLabel(chatMethod, t, { gateway }) ?? ''
   const project = chatMethod === 'agent-platform' ? auth.detection?.adc.project : null
-  const shown = project ? `${label} · ${project}` : label
+  const shown = auth.detection?.channelUrl ?? (project ? `${label} · ${project}` : label)
   // The host's current version; a chat started before an upgrade runs the older one until it restarts.
   const program = antigravityProgramLabel(auth.detection?.agyVersion, t)
   const Icon = chatMethod === 'oauth-personal' && gateway ? Globe : ICONS[chatMethod]
@@ -129,6 +130,12 @@ export function NativeChatAntigravityAuthChip({
             })}
           </p>
         ) : null}
+        {auth.keyAndAdc && (
+          <DropdownMenuItem onSelect={() => openAgentChannelSettings(auth.host)}>
+            <Globe className="size-3.5" aria-hidden />
+            {t('agentChannels.title', 'Custom channels')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={auth.openSettings}>
           <Settings2 className="size-3.5" aria-hidden />
           {t('components.native-chat.antigravityAuth.settings', 'Sign-in settings…')}

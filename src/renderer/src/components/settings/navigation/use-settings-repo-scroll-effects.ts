@@ -55,6 +55,8 @@ export function useSettingsRepoScrollEffects(
 ): void {
   const {
     activeSectionId,
+    showChannels,
+    setShowChannels,
     generalSubPage,
     setGeneralSubPage,
     setHighlightedSettingsTarget,
@@ -192,11 +194,16 @@ export function useSettingsRepoScrollEffects(
 
     if (scrollTargetId && pendingNavSectionId && visibleSectionIds.has(pendingNavSectionId)) {
       // Inactive panes have no DOM; activate before locating the subsection next render.
+      const requestedChannels = scrollTargetId === 'agent-channels'
       const requestedGeneralSubPage = resolveGeneralSubPage(scrollTargetId)
       if (
         activeSectionId !== pendingNavSectionId ||
+        (pendingNavSectionId === 'accounts' && Boolean(showChannels) !== requestedChannels) ||
         (pendingNavSectionId === 'general' && generalSubPage !== requestedGeneralSubPage)
       ) {
+        if (pendingNavSectionId === 'accounts') {
+          setShowChannels(requestedChannels)
+        }
         if (pendingNavSectionId === 'general') {
           setGeneralSubPage(requestedGeneralSubPage)
         }
@@ -261,6 +268,8 @@ export function useSettingsRepoScrollEffects(
     }
   }, [
     activeSectionId,
+    showChannels,
+    setShowChannels,
     generalSubPage,
     setGeneralSubPage,
     setHighlightedSettingsTarget,

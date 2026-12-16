@@ -1,3 +1,4 @@
+import { searchKeywordTranslator } from '../search/settings-search-keywords'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
@@ -40,6 +41,7 @@ export function buildCapabilitySettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
+  const translateSearchKeyword = searchKeywordTranslator(t)
   return [
     {
       id: 'agents',
@@ -76,13 +78,47 @@ export function buildCapabilitySettingsSections(
       : []),
     {
       id: 'accounts',
-      title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI Provider Accounts'),
+      title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI accounts & channels'),
       description: t(
         'settings.navigation.accounts.description',
-        'Optional account switching and usage setup for Claude, Codex, Gemini, Antigravity, OpenCode Go, MiniMax, and Grok.'
+        'Sign in, switch accounts and check plan usage. Usage-only credentials are never used to route requests.'
       ),
       icon: UserCog,
-      searchEntries: getAccountsPaneSearchEntries(),
+      searchEntries: [
+        {
+          targetSectionId: 'agent-channels',
+          title: t('agentChannels.title', 'Custom channels'),
+          description: t(
+            'agentChannels.scope',
+            'Set third-party URLs, channel keys, model mappings and routing separately from direct sign-in.'
+          ),
+          keywords: translateSearchKeyword('agentChannels.title', 'Custom channels', {
+            aliases: [
+              'base URL',
+              'API key',
+              'relay',
+              'routing',
+              'model mapping',
+              'Claude',
+              'Codex',
+              'AGY',
+              'Gemini'
+            ]
+          })
+        },
+        {
+          targetSectionId: 'accounts-usage',
+          title: t('agentChannels.accountsTab', 'Accounts & usage'),
+          description: t(
+            'auto.components.settings.Settings.21f09426ea',
+            'Sign in, switch accounts and check plan usage. Usage-only credentials are never used to route requests.'
+          ),
+          keywords: translateSearchKeyword('agentChannels.oldAccounts', 'AI Provider Accounts', {
+            aliases: ['login', 'quota', 'usage']
+          })
+        },
+        ...getAccountsPaneSearchEntries()
+      ],
       group: 'capabilities',
       badge: t('auto.hooks.useSettingsNavigationMetadata.7c79d3b7bf', 'Optional')
     },

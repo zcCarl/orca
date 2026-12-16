@@ -80,8 +80,8 @@ export function AgentChannelRow(props: Props): React.JSX.Element {
     </Button>
   )
   return (
-    <div className="flex items-start justify-between gap-3 rounded-md border border-border/60 px-3 py-2.5">
-      <div className="flex min-w-0 items-start gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border/60 px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 basis-52 items-start gap-3">
         <AgentChannelIcon
           name={channel.name}
           icon={channel.icon}
@@ -136,7 +136,7 @@ export function AgentChannelRow(props: Props): React.JSX.Element {
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex flex-wrap items-center gap-0.5">
         {iconButton(
           t('agentChannels.action.prefer', 'Make preferred'),
           <Pin className={props.preferred ? 'size-3.5 fill-current' : 'size-3.5'} />,

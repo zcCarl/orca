@@ -23,6 +23,7 @@ export function useSettingsNavigationActions(
     SettingsStoreModel,
     | 'setHighlightedSettingsTarget'
     | 'generalSubPage'
+    | 'setShowChannels'
     | 'setGeneralSubPage'
     | 'setMcpServerSubPage'
     | 'setProjectSubPage'
@@ -41,6 +42,7 @@ export function useSettingsNavigationActions(
   const {
     activeSectionId,
     setHighlightedSettingsTarget,
+    setShowChannels,
     setGeneralSubPage,
     setMcpServerSubPage,
     setProjectSubPage,
@@ -104,6 +106,7 @@ export function useSettingsNavigationActions(
       cancelPendingSettingsDeepLinkTargetWatch(pendingScrollTargetWatchRef)
       cancelPendingSettingsTargetFocus({ pendingFocusTargetRef, pendingFocusWatchRef })
       setHighlightedSettingsTarget(null)
+      setShowChannels(false)
       setGeneralSubPage(null)
       setMcpServerSubPage(null)
       setProjectSubPage(null)
@@ -125,6 +128,7 @@ export function useSettingsNavigationActions(
       pendingFocusWatchRef,
       setActiveSectionId,
       setSettingsProjectHostSelection,
+      setShowChannels,
       setGeneralSubPage,
       setMcpServerSubPage,
       setProjectSubPage,

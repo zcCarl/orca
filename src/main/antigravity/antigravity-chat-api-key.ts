@@ -31,13 +31,26 @@ async function assertGoogleAcceptsKey(apiKey: string): Promise<void> {
 }
 
 export async function readAntigravityChatApiKeyStatus(
-  launchEnv: () => Promise<Readonly<Record<string, string>>>
+  launchEnv: () => Promise<Readonly<Record<string, string>>>,
+  channelUrl?: string
 ): Promise<AntigravityChatApiKeyStatus> {
+  if (channelUrl) {
+    return { saved: await hasAntigravityChatApiKey(channelUrl), inEnvironment: false }
+  }
   const [saved, env] = await Promise.all([hasAntigravityChatApiKey(), launchEnv()])
   return { saved, inEnvironment: envHasGeminiApiKey(env) }
 }
 
-export async function storeAntigravityChatApiKey(apiKey: string): Promise<void> {
+export async function storeAntigravityChatApiKey(
+  apiKey: string,
+  channelUrl?: string
+): Promise<void> {
+  if (channelUrl) {
+    if (!/^[!-~]+$/.test(apiKey)) {
+      throw new Error('Invalid channel key.')
+    }
+    return saveAntigravityChatApiKey(apiKey, channelUrl)
+  }
   await assertGoogleAcceptsKey(apiKey.trim())
   await saveAntigravityChatApiKey(apiKey)
 }

@@ -247,7 +247,10 @@ export async function callAntigravityChatAuthConfig(
 /** Reads, saves or clears the Gemini API key the host's Antigravity chat uses; never returns the key. */
 export async function callAntigravityChatApiKey(
   owner: RuntimeClientTarget,
-  action: { kind: 'status' } | { kind: 'save'; apiKey: string } | { kind: 'clear' }
+  action:
+    | { kind: 'status' }
+    | { kind: 'save'; apiKey: string; channelUrl?: string }
+    | { kind: 'clear' }
 ): Promise<AntigravityChatApiKeyStatus> {
   if (owner.kind === 'environment') {
     await assertRuntimeEnvironmentCapability(
@@ -260,7 +263,7 @@ export async function callAntigravityChatApiKey(
     ? callRuntimeRpc(
         owner,
         'accounts.antigravityChatApiKeySave',
-        { apiKey: action.apiKey },
+        { apiKey: action.apiKey, channelUrl: action.channelUrl },
         {
           timeoutMs: 20_000
         }

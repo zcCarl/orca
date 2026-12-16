@@ -6247,6 +6247,7 @@
             "3bbf140864": "MiniMax 用量",
             "remoteServerLabel": "遠端伺服器",
             "grokUsageMenu": "Grok 用量",
+            "usageHistoryAndLimits": "使用紀錄和額度",
             "floatingTerminalNewActivity": "{{label}}，有新活動",
             "4fba7dc1e7": "餘額 {{value0}}",
             "4025a6f62f": "無限制",

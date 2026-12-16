@@ -35,13 +35,17 @@ type StoreLaunchBase = AcpSessionMigrationLaunch & {
 
 export function prepareAcpStructuredLaunch(
   deps: Pick<AcpStructuredSessionAdapterDeps, 'resolveLaunch'>,
-  acquire: Pick<StructuredAgentSessionAcquireInput, 'identity' | 'spawnToken' | 'permissionMode'>,
+  acquire: Pick<
+    StructuredAgentSessionAcquireInput,
+    'identity' | 'spawnToken' | 'permissionMode' | 'channelSelection'
+  >,
   closedBeforeSpawn: () => void
 ): Promise<AcpStructuredLaunch> {
   const resolveLaunch = () =>
     deps.resolveLaunch({
       identity: acquire.identity,
       spawnToken: acquire.spawnToken,
+      channelSelection: acquire.channelSelection,
       ...(acquire.permissionMode ? { permissionMode: acquire.permissionMode } : {})
     })
   return prepareAcpLaunch(resolveLaunch, closedBeforeSpawn)

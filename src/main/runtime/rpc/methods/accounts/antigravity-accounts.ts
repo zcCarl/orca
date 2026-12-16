@@ -48,7 +48,7 @@ function detectChatAuth(runtime: OrcaRuntimeService) {
   return detectAntigravityChatAuth({
     config: () => chatAuth.readAntigravityChatAuthConfig(runtime.requireStore()),
     launchEnv,
-    apiKeyStatus: () => chatApiKey.readAntigravityChatApiKeyStatus(launchEnv),
+    apiKeyStatus: (url) => chatApiKey.readAntigravityChatApiKeyStatus(launchEnv, url),
     liveChats: () => chatStop.countStructuredAgentChats('antigravity'),
     agyVersion: readyAntigravityHostAcpVersion,
     agySignedOut: chatRoute.lastAntigravityAgySignedOut
@@ -311,8 +311,12 @@ export const ANTIGRAVITY_ACCOUNT_METHODS = [
     name: 'accounts.antigravityChatApiKeySave',
     ...notShared('accounts-admin'),
     params: paramsSchema.AntigravityChatApiKeySaveParams,
-    handler: ({ apiKey }, ctx) =>
-      applyApiKeyChange(ctx.runtime, () => chatApiKey.storeAntigravityChatApiKey(apiKey), true)
+    handler: ({ apiKey, channelUrl }, ctx) =>
+      applyApiKeyChange(
+        ctx.runtime,
+        () => chatApiKey.storeAntigravityChatApiKey(apiKey, channelUrl),
+        true
+      )
   }),
   defineMethod({
     name: 'accounts.antigravityChatApiKeyClear',
